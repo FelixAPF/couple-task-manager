@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Manrope:wght@400;500;600;700;800&display=swap');
+
 .admin-shell {
   max-width: 1200px;
   margin: 0 auto;
@@ -785,15 +787,6 @@
   50% { opacity: 1; }
   100% { transform: translateY(70%) rotate(25deg); opacity: 0.2; }
 }
-
-
-
-
-
-
-
-
-@import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Manrope:wght@400;500;600;700;800&display=swap');
 
 :host {
   --void: #0b0a10;

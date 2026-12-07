@@ -54,7 +54,7 @@ public class BlindBoxService {
     }
 
 
-    @Scheduled(cron = "0 9 11 * * *", zone = "America/Toronto")
+    @Scheduled(cron = "0 0 6 * * *", zone = "America/Toronto")
     @Transactional
     public void grantDailyKeysToUsers() {
         List<BlindBoxKey> keys = keyRepository.findAllActivatedTrue();

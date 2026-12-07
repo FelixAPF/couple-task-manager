@@ -25,12 +25,12 @@
           appendTo="body">
         </p-select>
 
-        <p-button pRipple
+        <p-button
           type="submit"
           icon="pi pi-plus"
           label="Ajouter au modèle"
           [disabled]="newItemForm.invalid"
-          class="p-button-primary p-button-rounded font-bold w-full sm:w-auto shrink-0 shadow-md shadow-primary-500/20 whitespace-nowrap">
+          class="w-full sm:w-auto shrink-0" [rounded]="true" [fluid]="true" styleClass="font-bold shadow-md shadow-primary-500/20 whitespace-nowrap">
         </p-button>
       </form>
     </div>
@@ -72,12 +72,11 @@
               {{ getCategoryLabel(item.category) }}
             </span>
           </div>
-          <p-button pRipple
+          <p-button
             icon="pi pi-trash"
-            class="p-button-rounded p-button-text p-button-danger !w-8 !h-8 text-surface-400 hover:text-red-500"
             (click)="confirmDeleteItem($event, item.id!, item.name)"
             pTooltip="Supprimer du modèle"
-            tooltipPosition="left">
+            tooltipPosition="left" [rounded]="true" [text]="true" severity="danger" styleClass="!w-8 !h-8 text-surface-400 hover:text-red-500">
           </p-button>
         </div>
       }

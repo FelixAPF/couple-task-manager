@@ -35,7 +35,7 @@ export class ContactsComponent implements OnInit, OnDestroy {
   private messageService = inject(MessageService);
   private dialogService = inject(DialogService);
 
-  dialogRef: DynamicDialogRef | undefined;
+  dialogRef: DynamicDialogRef | null;
   
   contacts = signal<Contact[]>([]);
   isLoading = signal<boolean>(true);
@@ -67,7 +67,7 @@ export class ContactsComponent implements OnInit, OnDestroy {
       dismissableMask: true
     });
 
-    this.dialogRef.onClose.subscribe((wasSuccessful) => {
+    this.dialogRef?.onClose.subscribe((wasSuccessful) => {
       if (wasSuccessful) {
         this.loadContacts();
       }
@@ -84,7 +84,7 @@ export class ContactsComponent implements OnInit, OnDestroy {
       dismissableMask: true
     });
 
-    this.dialogRef.onClose.subscribe((result) => {
+    this.dialogRef?.onClose.subscribe((result) => {
       if (result) {
         this.loadContacts();
       }

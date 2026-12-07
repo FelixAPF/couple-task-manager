@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
@@ -14,11 +14,17 @@ import { MultiSelectModule } from 'primeng/multiselect';
 @Component({
   selector: 'app-ai-meal-planner-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, ButtonModule, SharedModule, MultiSelectModule],
-  templateUrl: './ai-meal-planner-dialog.component.html'
+  imports: [
+    CommonModule,
+    FormsModule,
+    ButtonModule,
+    SharedModule,
+    MultiSelectModule,
+  ],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  templateUrl: './ai-meal-planner-dialog.component.html',
 })
 export class AiMealPlannerDialogComponent implements OnInit {
-
   selectedCuisines: string[] = [];
   cuisineOptions: any[] = [
     { label: 'Surprenez-moi (Variée)', value: '' },
@@ -30,7 +36,7 @@ export class AiMealPlannerDialogComponent implements OnInit {
     { label: 'Française 🇫🇷', value: 'French' },
     { label: 'Thaïlandaise 🇹🇭', value: 'Thai' },
     { label: 'Végétarienne 🥦', value: 'Vegetarian' },
-    { label: 'BBQ / Grillades 🥩', value: 'BBQ and Grill' }
+    { label: 'BBQ / Grillades 🥩', value: 'BBQ and Grill' },
   ];
   step: number = 1;
   generateNew: boolean = false;
@@ -54,34 +60,47 @@ export class AiMealPlannerDialogComponent implements OnInit {
     this.generateNew = val;
   }
 
- nextStep1(): void {
+  nextStep1(): void {
     if (this.generateNew && this.recipeCount > 0) {
       this.loading = true;
       const countToFetch: number = this.recipeCount * 2;
-      
+
       // NEW: Pass the array of selected cuisines
-      this.recipeService.generateRandomRecipes(countToFetch, this.selectedCuisines).subscribe({
-        next: (recipes: Recipe[]) => {
-          this.generatedRecipes = recipes;
-          this.step = 2;
-          this.loading = false;
-        },
-        error: (err) => {
-          this.loading = false;
-          if (err.status === 429) {
-              this.messageService.add({severity:'warn', summary:'Limite atteinte', detail:'L\'IA a besoin d\'une pause ! Veuillez patienter environ une minute.'});
-          } else {
-              this.messageService.add({severity:'error', summary:'Erreur', detail:'Impossible de générer les recettes.'});
-          }
-        }
-      });
+      this.recipeService
+        .generateRandomRecipes(countToFetch, this.selectedCuisines)
+        .subscribe({
+          next: (recipes: Recipe[]) => {
+            this.generatedRecipes = recipes;
+            this.step = 2;
+            this.loading = false;
+          },
+          error: (err) => {
+            this.loading = false;
+            if (err.status === 429) {
+              this.messageService.add({
+                severity: 'warn',
+                summary: 'Limite atteinte',
+                detail:
+                  "L'IA a besoin d'une pause ! Veuillez patienter environ une minute.",
+              });
+            } else {
+              this.messageService.add({
+                severity: 'error',
+                summary: 'Erreur',
+                detail: 'Impossible de générer les recettes.',
+              });
+            }
+          },
+        });
     } else {
       this.generateWeekPreviewFromExisting();
     }
   }
 
   toggleRecipeSelection(recipe: Recipe): void {
-    const index: number = this.selectedRecipes.findIndex((r: Recipe) => r.name === recipe.name);
+    const index: number = this.selectedRecipes.findIndex(
+      (r: Recipe) => r.name === recipe.name
+    );
     if (index > -1) {
       this.selectedRecipes.splice(index, 1);
     } else {
@@ -101,8 +120,12 @@ export class AiMealPlannerDialogComponent implements OnInit {
         },
         error: () => {
           this.loading = false;
-          this.messageService.add({severity:'error', summary:'Error', detail:'Failed to save recipes'});
-        }
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Error',
+            detail: 'Failed to save recipes',
+          });
+        },
       });
     }
   }
@@ -112,20 +135,22 @@ export class AiMealPlannerDialogComponent implements OnInit {
     this.recipeService.getAllRecipes().subscribe((allRecipes: Recipe[]) => {
       const pool: Recipe[] = [...prioritizedRecipes, ...allRecipes];
       this.weekPreview = [];
-      
-      const baseDate: Date = this.dialogConfig.data?.startDate ? new Date(this.dialogConfig.data.startDate) : new Date();
+
+      const baseDate: Date = this.dialogConfig.data?.startDate
+        ? new Date(this.dialogConfig.data.startDate)
+        : new Date();
 
       for (let i = 0; i < 7; i++) {
         const mealDate: Date = new Date(baseDate);
         mealDate.setDate(baseDate.getDate() + i);
-        mealDate.setHours(12, 0, 0, 0); 
-        
+        mealDate.setHours(12, 0, 0, 0);
+
         const recipe: Recipe = pool[i % pool.length];
         this.weekPreview.push({
           date: mealDate,
           recipe: recipe,
           location: 'Maison',
-          isThawingNeeded: false
+          isThawingNeeded: false,
         } as Meal);
       }
       this.step = 3;
@@ -137,13 +162,21 @@ export class AiMealPlannerDialogComponent implements OnInit {
     this.loading = true;
     this.mealService.saveMultipleMeals(this.weekPreview).subscribe({
       next: () => {
-        this.messageService.add({severity:'success', summary:'Succès', detail:'Repas planifiés avec succès.'});
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Succès',
+          detail: 'Repas planifiés avec succès.',
+        });
         this.dialogRef.close(true);
       },
       error: () => {
         this.loading = false;
-        this.messageService.add({severity:'error', summary:'Erreur', detail:'Impossible d\'assigner les repas.'});
-      }
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur',
+          detail: "Impossible d'assigner les repas.",
+        });
+      },
     });
   }
 }

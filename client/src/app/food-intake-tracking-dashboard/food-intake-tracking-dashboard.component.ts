@@ -1,10 +1,21 @@
-import { Component, inject, LOCALE_ID, Inject, OnInit } from '@angular/core';
+import {
+  Component,
+  inject,
+  LOCALE_ID,
+  Inject,
+  OnInit,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { HouseholdMemberSelectorComponent } from '../shared/household-member-selector/household-member-selector.component';
 import { HouseholdMember } from '../model/household';
 import { SharedModule } from '../shared.module';
-import { WeekDayContext, WeekNavigationControlComponent, WeekRangeEvent } from '../shared/week-navigation-control/week-navigation-control.component';
+import {
+  WeekDayContext,
+  WeekNavigationControlComponent,
+  WeekRangeEvent,
+} from '../shared/week-navigation-control/week-navigation-control.component';
 import { HouseholdService } from '../service/household.service';
 import { FoodIntakeService } from '../service/food-intake.service';
 import { ChartModule } from 'primeng/chart';
@@ -14,10 +25,10 @@ import { ButtonModule } from 'primeng/button';
 import { RippleModule } from 'primeng/ripple';
 
 export enum FoodIntakeMealType {
-  BREAKFAST = "breakfast",
-  LUNCH = "lunch",
-  DINNER = "dinner",
-  SNACK = "snack"
+  BREAKFAST = 'breakfast',
+  LUNCH = 'lunch',
+  DINNER = 'dinner',
+  SNACK = 'snack',
 }
 
 export interface FoodIntakeUnit {
@@ -56,14 +67,14 @@ export interface FoodIntakeUnitGoal {
     TooltipModule,
     DialogModule,
     ButtonModule,
-    RippleModule
+    RippleModule,
   ],
   templateUrl: './food-intake-tracking-dashboard.component.html',
   styleUrl: './food-intake-tracking-dashboard.component.css',
-  providers: [DatePipe]
+  changeDetection: ChangeDetectionStrategy.Eager,
+  providers: [DatePipe],
 })
 export class FoodIntakeTrackingDashboardComponent implements OnInit {
-
   public FoodIntakeMealType = FoodIntakeMealType;
 
   private householdService: HouseholdService = inject(HouseholdService);
@@ -71,7 +82,7 @@ export class FoodIntakeTrackingDashboardComponent implements OnInit {
 
   initialSelectedDay: Date | null = null;
   selectedDay: WeekDayContext | null = null;
-  formatedTodayDate: string = "";
+  formatedTodayDate: string = '';
   householdMembers: HouseholdMember[] = [];
   householdMembersBirthdays: Date[] = [];
   selectedMember: HouseholdMember | null = null;
@@ -98,17 +109,42 @@ export class FoodIntakeTrackingDashboardComponent implements OnInit {
   displayImageViewer: boolean = false;
   viewerImageUrl: string = '';
 
-  constructor(private datePipe: DatePipe, @Inject(LOCALE_ID) private locale: string) {}
+  constructor(
+    private datePipe: DatePipe,
+    @Inject(LOCALE_ID) private locale: string
+  ) {}
 
   get filteredIntakeData() {
     if (!this.selectedMember || !this.selectedMember.id) return [];
-    return this.intakeData.filter(m => m.assigneeId === this.selectedMember!.id);
+    return this.intakeData.filter(
+      (m) => m.assigneeId === this.selectedMember!.id
+    );
   }
 
-  get proteinCount() { return this.filteredIntakeData.reduce((prev, current) => prev + current.porteinPortion, 0); }
-  get vegetableCount() { return this.filteredIntakeData.reduce((prev, current) => prev + current.vegetablePortion, 0); }
-  get carbohydrateCount() { return this.filteredIntakeData.reduce((prev, current) => prev + current.carbohydratePortion, 0); }
-  get fatCount() { return this.filteredIntakeData.reduce((prev, current) => prev + current.fatPortion, 0); }
+  get proteinCount() {
+    return this.filteredIntakeData.reduce(
+      (prev, current) => prev + current.porteinPortion,
+      0
+    );
+  }
+  get vegetableCount() {
+    return this.filteredIntakeData.reduce(
+      (prev, current) => prev + current.vegetablePortion,
+      0
+    );
+  }
+  get carbohydrateCount() {
+    return this.filteredIntakeData.reduce(
+      (prev, current) => prev + current.carbohydratePortion,
+      0
+    );
+  }
+  get fatCount() {
+    return this.filteredIntakeData.reduce(
+      (prev, current) => prev + current.fatPortion,
+      0
+    );
+  }
 
   /** Goal that applies to the currently selected day, for the selected member. Falls back to today's goal if no day is selected yet. */
   get selectedDayGoal(): FoodIntakeUnitGoal | null {
@@ -118,20 +154,27 @@ export class FoodIntakeTrackingDashboardComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    if(this.initialSelectedDay){
+    if (this.initialSelectedDay) {
       this.selectedDay = {
         id: -1,
         date: this.initialSelectedDay,
-        formattedDate: this.datePipe.transform(this.initialSelectedDay, 'EEEE d MMMM', this.locale) || '',
-        isoDate: this.datePipe.transform(this.initialSelectedDay, 'yyyy-MM-dd') || '',
+        formattedDate:
+          this.datePipe.transform(
+            this.initialSelectedDay,
+            'EEEE d MMMM',
+            this.locale
+          ) || '',
+        isoDate:
+          this.datePipe.transform(this.initialSelectedDay, 'yyyy-MM-dd') || '',
         isBirthday: false,
-        isToday: false
+        isToday: false,
       };
     }
 
-    this.formatedTodayDate = this.datePipe.transform(new Date(), 'EEEE d MMMM', this.locale) || '';
+    this.formatedTodayDate =
+      this.datePipe.transform(new Date(), 'EEEE d MMMM', this.locale) || '';
 
-    this.householdService.retrieveHousehold().subscribe(household => {
+    this.householdService.retrieveHousehold().subscribe((household) => {
       if (household?.members && household.members.length > 0) {
         this.householdMembers = household.members;
         this.selectedMember = household.currentUser ?? household.members[0];
@@ -146,7 +189,7 @@ export class FoodIntakeTrackingDashboardComponent implements OnInit {
               birthday.setHours(0, 0, 0, 0);
               return birthday;
             } catch (error) {
-                return null;
+              return null;
             }
           })
           .filter((date): date is Date => date !== null);
@@ -161,15 +204,18 @@ export class FoodIntakeTrackingDashboardComponent implements OnInit {
   loadMeals(): void {
     if (!this.currentStartDate || !this.currentEndDate) return;
 
-    const startStr = this.datePipe.transform(this.currentStartDate, 'yyyy-MM-dd')!;
+    const startStr = this.datePipe.transform(
+      this.currentStartDate,
+      'yyyy-MM-dd'
+    )!;
     const endStr = this.datePipe.transform(this.currentEndDate, 'yyyy-MM-dd')!;
 
     this.foodIntakeService.getIntakeUnits(startStr, endStr).subscribe({
-      next: (data:any) => {
+      next: (data: any) => {
         this.intakeData = data;
         this.updateChartData();
       },
-      error: (err:any) => console.error('Failed to load intake data', err)
+      error: (err: any) => console.error('Failed to load intake data', err),
     });
 
     this.loadGoals(startStr, endStr);
@@ -178,57 +224,58 @@ export class FoodIntakeTrackingDashboardComponent implements OnInit {
   loadGoals(startStr: string, endStr: string): void {
     if (!this.selectedMember?.id) return;
 
-    this.foodIntakeService.getGoals(this.selectedMember.id, startStr, endStr).subscribe({
-      next: (data:any) => this.goalsData = data,
-      error: (err:any) => console.error('Failed to load goals', err)
-    });
+    this.foodIntakeService
+      .getGoals(this.selectedMember.id, startStr, endStr)
+      .subscribe({
+        next: (data: any) => (this.goalsData = data),
+        error: (err: any) => console.error('Failed to load goals', err),
+      });
   }
 
   updateChartData(): void {
     const documentStyle = getComputedStyle(document.documentElement);
     const textColor = documentStyle.getPropertyValue('--p-text-color');
-    const surfaceBorder = documentStyle.getPropertyValue('--p-content-border-color');
+    const surfaceBorder = documentStyle.getPropertyValue(
+      '--p-content-border-color'
+    );
 
     this.chartData = {
-      labels: [
-        `🍗 Protéines`,
-        `🥕 Légumes`,
-        `🌾 Glucides`,
-        `💧 Lipides`
-      ],
-      datasets: [{
+      labels: [`🍗 Protéines`, `🥕 Légumes`, `🌾 Glucides`, `💧 Lipides`],
+      datasets: [
+        {
           data: [
             this.proteinCount,
             this.vegetableCount,
             this.carbohydrateCount,
-            this.fatCount
+            this.fatCount,
           ],
           backgroundColor: [
-              'rgba(239, 68, 68, 0.7)',
-              'rgba(34, 197, 94, 0.7)',
-              'rgba(245, 158, 11, 0.7)',
-              'rgba(59, 130, 246, 0.7)'
+            'rgba(239, 68, 68, 0.7)',
+            'rgba(34, 197, 94, 0.7)',
+            'rgba(245, 158, 11, 0.7)',
+            'rgba(59, 130, 246, 0.7)',
           ],
           borderColor: [
-              'rgb(239, 68, 68)',
-              'rgb(34, 197, 94)',
-              'rgb(245, 158, 11)',
-              'rgb(59, 130, 246)'
+            'rgb(239, 68, 68)',
+            'rgb(34, 197, 94)',
+            'rgb(245, 158, 11)',
+            'rgb(59, 130, 246)',
           ],
-          borderWidth: 2
-      }]
+          borderWidth: 2,
+        },
+      ],
     };
 
     this.options = {
       plugins: { legend: { labels: { color: textColor } } },
-      scales: { r: { grid: { color: surfaceBorder } } }
+      scales: { r: { grid: { color: surfaceBorder } } },
     };
   }
 
   onWeekChanged(event: WeekRangeEvent): void {
     this.currentStartDate = event.startDate;
     this.currentEndDate = event.endDate;
-    this.selectedDay = event.days.find(d => d.isToday) || event.days[0];
+    this.selectedDay = event.days.find((d) => d.isToday) || event.days[0];
     this.loadMeals();
   }
 
@@ -236,13 +283,19 @@ export class FoodIntakeTrackingDashboardComponent implements OnInit {
     this.selectedDay = day;
   }
 
-  onHouseholdMemberSelected(householdMember: HouseholdMember | null){
+  onHouseholdMemberSelected(householdMember: HouseholdMember | null) {
     this.selectedMember = householdMember;
     this.updateChartData();
 
     if (this.currentStartDate && this.currentEndDate) {
-      const startStr = this.datePipe.transform(this.currentStartDate, 'yyyy-MM-dd')!;
-      const endStr = this.datePipe.transform(this.currentEndDate, 'yyyy-MM-dd')!;
+      const startStr = this.datePipe.transform(
+        this.currentStartDate,
+        'yyyy-MM-dd'
+      )!;
+      const endStr = this.datePipe.transform(
+        this.currentEndDate,
+        'yyyy-MM-dd'
+      )!;
       this.loadGoals(startStr, endStr);
     }
   }
@@ -262,7 +315,9 @@ export class FoodIntakeTrackingDashboardComponent implements OnInit {
     if (!this.selectedMember || !this.selectedMember.id) return;
 
     this.isEditMode = false;
-    const targetDate = this.selectedDay ? this.selectedDay.isoDate : this.datePipe.transform(new Date(), 'yyyy-MM-dd')!;
+    const targetDate = this.selectedDay
+      ? this.selectedDay.isoDate
+      : this.datePipe.transform(new Date(), 'yyyy-MM-dd')!;
 
     this.editingMeal = {
       date: targetDate,
@@ -273,7 +328,7 @@ export class FoodIntakeTrackingDashboardComponent implements OnInit {
       vegetablePortion: 0.0,
       carbohydratePortion: 0.0,
       fatPortion: 0.0,
-      imageUrl: null
+      imageUrl: null,
     };
     this.displayMealDialog = true;
   }
@@ -284,7 +339,14 @@ export class FoodIntakeTrackingDashboardComponent implements OnInit {
     this.displayMealDialog = true;
   }
 
-  adjustPortion(macro: 'porteinPortion' | 'vegetablePortion' | 'carbohydratePortion' | 'fatPortion', delta: number) {
+  adjustPortion(
+    macro:
+      | 'porteinPortion'
+      | 'vegetablePortion'
+      | 'carbohydratePortion'
+      | 'fatPortion',
+    delta: number
+  ) {
     const currentValue = this.editingMeal[macro] || 0;
     const newValue = currentValue + delta;
     if (newValue >= 0) {
@@ -309,13 +371,15 @@ export class FoodIntakeTrackingDashboardComponent implements OnInit {
   }
 
   saveMeal() {
-    this.foodIntakeService.saveIntakeUnit(this.editingMeal as FoodIntakeUnit).subscribe({
-      next: () => {
-        this.displayMealDialog = false;
-        this.loadMeals();
-      },
-      error: (err:any) => console.error("Error saving meal:", err)
-    });
+    this.foodIntakeService
+      .saveIntakeUnit(this.editingMeal as FoodIntakeUnit)
+      .subscribe({
+        next: () => {
+          this.displayMealDialog = false;
+          this.loadMeals();
+        },
+        error: (err: any) => console.error('Error saving meal:', err),
+      });
   }
 
   deleteMeal() {
@@ -325,7 +389,7 @@ export class FoodIntakeTrackingDashboardComponent implements OnInit {
           this.displayMealDialog = false;
           this.loadMeals();
         },
-        error: (err:any) => console.error("Error deleting meal:", err)
+        error: (err: any) => console.error('Error deleting meal:', err),
       });
     }
   }
@@ -347,12 +411,19 @@ export class FoodIntakeTrackingDashboardComponent implements OnInit {
       proteinTarget: existing?.proteinTarget ?? 0,
       vegetableTarget: existing?.vegetableTarget ?? 0,
       carbohydrateTarget: existing?.carbohydrateTarget ?? 0,
-      fatTarget: existing?.fatTarget ?? 0
+      fatTarget: existing?.fatTarget ?? 0,
     };
     this.displayGoalDialog = true;
   }
 
-  adjustGoal(macro: 'proteinTarget' | 'vegetableTarget' | 'carbohydrateTarget' | 'fatTarget', delta: number) {
+  adjustGoal(
+    macro:
+      | 'proteinTarget'
+      | 'vegetableTarget'
+      | 'carbohydrateTarget'
+      | 'fatTarget',
+    delta: number
+  ) {
     const currentValue = this.editingGoal[macro] || 0;
     const newValue = currentValue + delta;
     if (newValue >= 0) {
@@ -361,33 +432,44 @@ export class FoodIntakeTrackingDashboardComponent implements OnInit {
   }
 
   saveGoal() {
-    this.foodIntakeService.upsertGoal(this.editingGoal as FoodIntakeUnitGoal).subscribe({
-      next: () => {
-        this.displayGoalDialog = false;
-        if (this.currentStartDate && this.currentEndDate) {
-          const startStr = this.datePipe.transform(this.currentStartDate, 'yyyy-MM-dd')!;
-          const endStr = this.datePipe.transform(this.currentEndDate, 'yyyy-MM-dd')!;
-          this.loadGoals(startStr, endStr);
-        }
-      },
-      error: (err:any) => console.error("Error saving goal:", err)
-    });
+    this.foodIntakeService
+      .upsertGoal(this.editingGoal as FoodIntakeUnitGoal)
+      .subscribe({
+        next: () => {
+          this.displayGoalDialog = false;
+          if (this.currentStartDate && this.currentEndDate) {
+            const startStr = this.datePipe.transform(
+              this.currentStartDate,
+              'yyyy-MM-dd'
+            )!;
+            const endStr = this.datePipe.transform(
+              this.currentEndDate,
+              'yyyy-MM-dd'
+            )!;
+            this.loadGoals(startStr, endStr);
+          }
+        },
+        error: (err: any) => console.error('Error saving goal:', err),
+      });
   }
 
   // --- Helper Methods for Template Display ---
 
   getMealsForDay(isoDate: string): FoodIntakeUnit[] {
-    return this.filteredIntakeData.filter(meal => meal.date === isoDate);
+    return this.filteredIntakeData.filter((meal) => meal.date === isoDate);
   }
 
   getDailyTotals(meals: FoodIntakeUnit[]) {
-    return meals.reduce((acc, curr) => {
-      acc.protein += curr.porteinPortion;
-      acc.vegetable += curr.vegetablePortion;
-      acc.carbohydrate += curr.carbohydratePortion;
-      acc.fat += curr.fatPortion;
-      return acc;
-    }, { protein: 0, vegetable: 0, carbohydrate: 0, fat: 0 });
+    return meals.reduce(
+      (acc, curr) => {
+        acc.protein += curr.porteinPortion;
+        acc.vegetable += curr.vegetablePortion;
+        acc.carbohydrate += curr.carbohydratePortion;
+        acc.fat += curr.fatPortion;
+        return acc;
+      },
+      { protein: 0, vegetable: 0, carbohydrate: 0, fat: 0 }
+    );
   }
 
   getGoalForDay(isoDate: string): FoodIntakeUnitGoal | null {
@@ -395,22 +477,32 @@ export class FoodIntakeTrackingDashboardComponent implements OnInit {
   }
 
   getMealIcon(mealType: FoodIntakeMealType): string {
-    switch(mealType) {
-      case FoodIntakeMealType.BREAKFAST: return 'pi-sun text-orange-500';
-      case FoodIntakeMealType.LUNCH: return 'pi-clock text-green-500';
-      case FoodIntakeMealType.DINNER: return 'pi-moon text-indigo-500';
-      case FoodIntakeMealType.SNACK: return 'pi-apple text-pink-500';
-      default: return 'pi-calendar text-surface-500';
+    switch (mealType) {
+      case FoodIntakeMealType.BREAKFAST:
+        return 'pi-sun text-orange-500';
+      case FoodIntakeMealType.LUNCH:
+        return 'pi-clock text-green-500';
+      case FoodIntakeMealType.DINNER:
+        return 'pi-moon text-indigo-500';
+      case FoodIntakeMealType.SNACK:
+        return 'pi-apple text-pink-500';
+      default:
+        return 'pi-calendar text-surface-500';
     }
   }
 
   getMealName(mealType: FoodIntakeMealType): string {
-    switch(mealType) {
-      case FoodIntakeMealType.BREAKFAST: return 'Déjeuner';
-      case FoodIntakeMealType.LUNCH: return 'Dîner';
-      case FoodIntakeMealType.DINNER: return 'Souper';
-      case FoodIntakeMealType.SNACK: return 'Collation';
-      default: return 'Repas';
+    switch (mealType) {
+      case FoodIntakeMealType.BREAKFAST:
+        return 'Déjeuner';
+      case FoodIntakeMealType.LUNCH:
+        return 'Dîner';
+      case FoodIntakeMealType.DINNER:
+        return 'Souper';
+      case FoodIntakeMealType.SNACK:
+        return 'Collation';
+      default:
+        return 'Repas';
     }
   }
 }

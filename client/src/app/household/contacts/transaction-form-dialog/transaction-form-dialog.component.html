@@ -8,22 +8,22 @@
     <div class="grid grid-cols-2 gap-3">
       <div class="flex flex-col gap-2">
         <label for="amount">Amount</label>
-        <p-inputNumber inputId="amount" formControlName="amount" mode="currency" currency="CAD"></p-inputNumber>
+        <p-inputnumber inputId="amount" formControlName="amount" mode="currency" currency="CAD"></p-inputnumber>
       </div>
       <div class="flex flex-col gap-2">
         <label for="date">Date</label>
-        <p-calendar inputId="date" formControlName="date" [showIcon]="true"></p-calendar>
+        <p-datepicker inputId="date" formControlName="date" [showIcon]="true"></p-datepicker>
       </div>
     </div>
 
     <div class="flex flex-col gap-2">
       <label for="note">Note (Optional)</label>
-      <textarea pInputTextarea id="note" formControlName="note" [autoResize]="true" rows="3"></textarea>
+      <textarea pTextarea id="note" formControlName="note" [autoResize]="true" rows="3"></textarea>
     </div>
   </div>
 
   <div class="flex justify-end gap-2 pt-6">
-    <button pButton pRipple type="button" label="Cancel" icon="pi pi-times" class="p-button-text" (click)="closeDialog()"></button>
-    <button pButton pRipple type="submit" label="Save Transaction" icon="pi pi-check" [disabled]="transactionForm.invalid"></button>
+    <p-button type="button" label="Cancel" icon="pi pi-times" (click)="closeDialog()" [text]="true"></p-button>
+    <p-button pRipple type="submit" label="Save Transaction" icon="pi pi-check" [disabled]="transactionForm.invalid"></p-button>
   </div>
 </form>

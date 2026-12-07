@@ -1,4 +1,9 @@
-import { Component, inject, OnInit } from '@angular/core';
+import {
+  Component,
+  inject,
+  OnInit,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { DynamicDialogRef } from 'primeng/dynamicdialog';
 import { SharedModule } from '../../shared.module';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -12,7 +17,8 @@ import { SelectItem } from 'primeng/api';
   imports: [SharedModule, ReactiveFormsModule, FormsModule],
   templateUrl: './select-store.component.html',
   styleUrl: './select-store.component.css',
-  providers: [TitleCasePipe]
+  changeDetection: ChangeDetectionStrategy.Eager,
+  providers: [TitleCasePipe],
 })
 export class SelectStoreComponent implements OnInit {
   dialogRef = inject(DynamicDialogRef);
@@ -23,24 +29,24 @@ export class SelectStoreComponent implements OnInit {
   store = '';
   quantity = null;
 
-  ngOnInit(){
+  ngOnInit() {
     this.loadStoreOptions();
   }
 
   loadStoreOptions(): void {
-    this.storeOptions = this.shoppingService.getStoreEnumValues().map(store => ({
-      label: this.titleCasePipe.transform(store.replace(/_/g, ' ')),
-      value: store
-    }));
+    this.storeOptions = this.shoppingService
+      .getStoreEnumValues()
+      .map((store) => ({
+        label: this.titleCasePipe.transform(store.replace(/_/g, ' ')),
+        value: store,
+      }));
   }
 
-
-
-  closeDialog(){
+  closeDialog() {
     this.dialogRef.close();
   }
 
-  submitStore(){
-    this.dialogRef.close({store: this.store, quantity: this.quantity});
+  submitStore() {
+    this.dialogRef.close({ store: this.store, quantity: this.quantity });
   }
 }

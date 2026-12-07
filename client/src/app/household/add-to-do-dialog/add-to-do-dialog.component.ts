@@ -1,5 +1,10 @@
-import { Component, inject } from '@angular/core';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { Component, inject, ChangeDetectionStrategy } from '@angular/core';
+import {
+  FormBuilder,
+  FormGroup,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { MessageService } from 'primeng/api';
 import { DynamicDialogRef } from 'primeng/dynamicdialog';
 import { finalize } from 'rxjs';
@@ -10,10 +15,11 @@ import { InputNumberModule } from 'primeng/inputnumber';
 
 @Component({
   selector: 'app-add-to-do-dialog',
-  imports: [SharedModule, ReactiveFormsModule,InputNumberModule],
+  imports: [SharedModule, ReactiveFormsModule, InputNumberModule],
   templateUrl: './add-to-do-dialog.component.html',
   styleUrl: './add-to-do-dialog.component.css',
-  providers: [MessageService]
+  changeDetection: ChangeDetectionStrategy.Eager,
+  providers: [MessageService],
 })
 export class AddToDoDialogComponent {
   private fb = inject(FormBuilder);
@@ -28,13 +34,14 @@ export class AddToDoDialogComponent {
     this.addToDoForm = this.fb.group({
       title: ['', Validators.required],
       description: [''], // Optional
-      cost: [null],      // Optional, default to null or 0
-      location: ['']     // Optional
+      cost: [null], // Optional, default to null or 0
+      location: [''], // Optional
     });
-    
   }
 
-  get title() { return this.addToDoForm.get('title'); }
+  get title() {
+    return this.addToDoForm.get('title');
+  }
 
   saveToDoItem(): void {
     this.addToDoForm.markAllAsTouched();
@@ -53,24 +60,32 @@ export class AddToDoDialogComponent {
       cost: formValue.cost ?? 0, // Default cost to 0 if null
       location: formValue.location?.trim() || '', // Ensure empty string
       status: ToDoStatus.TO_DO, // New items always start as TO_DO
-      rating: null // <-- ADD THIS LINE
+      rating: null, // <-- ADD THIS LINE
     };
     // --- END FIX ---
 
-    this.toDoListService.createToDoItem(newToDoItem)
-      .pipe(finalize(() => this.isSaving = false))
+    this.toDoListService
+      .createToDoItem(newToDoItem)
+      .pipe(finalize(() => (this.isSaving = false)))
       .subscribe({
         next: (createdItem) => {
-          this.messageService.add({ severity: 'success', summary: 'Succès', detail: 'Nouvelle tâche ajoutée.' });
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Succès',
+            detail: 'Nouvelle tâche ajoutée.',
+          });
           this.ref.close(createdItem); // Close dialog and return the new item
         },
         error: (err) => {
-          console.error("Error creating ToDo item:", err);
-          this.messageService.add({ severity: 'error', summary: 'Erreur', detail: 'Impossible d\'ajouter la tâche.' });
-        }
+          console.error('Error creating ToDo item:', err);
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Erreur',
+            detail: "Impossible d'ajouter la tâche.",
+          });
+        },
       });
   }
-
 
   closeDialog(): void {
     this.ref.close(); // Close without returning data

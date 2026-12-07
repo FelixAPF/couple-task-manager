@@ -1,7 +1,18 @@
-import { Component, OnInit, ViewChild, ElementRef, inject } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  ViewChild,
+  ElementRef,
+  inject,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { DialogService, DynamicDialogRef, DynamicDialogConfig } from 'primeng/dynamicdialog';
+import {
+  DialogService,
+  DynamicDialogRef,
+  DynamicDialogConfig,
+} from 'primeng/dynamicdialog';
 import { MessageService } from 'primeng/api';
 import { ToastModule } from 'primeng/toast';
 import { ButtonModule } from 'primeng/button';
@@ -9,7 +20,7 @@ import { MessageModule } from 'primeng/message';
 import { RippleModule } from 'primeng/ripple';
 import { TooltipModule } from 'primeng/tooltip';
 import { InputTextModule } from 'primeng/inputtext';
-import { InputSwitchModule } from 'primeng/inputswitch';
+import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { TagModule } from 'primeng/tag';
 
 import { SharedModule } from '../../shared.module';
@@ -33,12 +44,13 @@ import { AiMealPlannerDialogComponent } from '../../ai-meal-planner-dialog/ai-me
     TooltipModule,
     FormsModule,
     InputTextModule,
-    InputSwitchModule,
-    TagModule
+    ToggleSwitchModule,
+    TagModule,
   ],
   templateUrl: './assign-meal.component.html',
   styleUrls: ['./assign-meal.component.css'],
-  providers: [MessageService, DatePipe]
+  changeDetection: ChangeDetectionStrategy.Eager,
+  providers: [MessageService, DatePipe],
 })
 export class AssignMealComponent implements OnInit {
   @ViewChild('locationInput') locationInputRef!: ElementRef<HTMLInputElement>;
@@ -52,16 +64,16 @@ export class AssignMealComponent implements OnInit {
   private datePipe = inject(DatePipe);
 
   recipes: Recipe[] = [];
-  filteredRecipes: Recipe[] = []; 
+  filteredRecipes: Recipe[] = [];
   householdMembers: HouseholdMember[] = [];
   errorLoading: boolean = false;
-  
+
   selectedRecipe: Recipe | null = null;
   isChangingRecipe: boolean = false;
   targetDate!: Date;
   formattedTargetDate: string = '';
   selectedLocation: string = 'Maison';
-  searchTerm: string = ''; 
+  searchTerm: string = '';
   selectedCategory: string = 'ALL';
   isThawingNeeded: boolean = false;
   assignee: HouseholdMember | null = null;
@@ -75,14 +87,16 @@ export class AssignMealComponent implements OnInit {
     { label: '🥗 Santé', value: 'SANTE' },
     { label: '🐟 Poisson', value: 'POISSON' },
     { label: '🍔 Burgers', value: 'BURGER' },
-    { label: '🍲 Soupes', value: 'SOUPE' }
+    { label: '🍲 Soupes', value: 'SOUPE' },
   ];
 
   ngOnInit(): void {
     if (this.dialogConfig.data?.date) {
       this.targetDate = this.dialogConfig.data.date;
-      this.formattedTargetDate = this.datePipe.transform(this.targetDate, 'EEEE d MMMM yyyy') || 'Date inconnue';
-      
+      this.formattedTargetDate =
+        this.datePipe.transform(this.targetDate, 'EEEE d MMMM yyyy') ||
+        'Date inconnue';
+
       const meal = this.dialogConfig.data.meal;
       if (meal) {
         this.isEditMode = true;
@@ -94,14 +108,18 @@ export class AssignMealComponent implements OnInit {
       this.loadHouseholdMembers();
       this.loadRecipes();
     } else {
-      console.error("Target date not provided to AssignMealComponent dialog.");
+      console.error('Target date not provided to AssignMealComponent dialog.');
       this.errorLoading = true;
-      this.messageService.add({ severity: 'error', summary: 'Erreur', detail: 'Date cible manquante.' });
+      this.messageService.add({
+        severity: 'error',
+        summary: 'Erreur',
+        detail: 'Date cible manquante.',
+      });
     }
   }
 
   loadHouseholdMembers(): void {
-    this.householdService.retrieveHousehold().subscribe(household => {
+    this.householdService.retrieveHousehold().subscribe((household) => {
       this.householdMembers = household?.members || [];
     });
   }
@@ -115,7 +133,9 @@ export class AssignMealComponent implements OnInit {
 
         const existingMealRecipeId = this.dialogConfig.data?.meal?.recipe?.id;
         if (existingMealRecipeId) {
-          const matched = this.recipes.find(r => r.id === existingMealRecipeId);
+          const matched = this.recipes.find(
+            (r) => r.id === existingMealRecipeId
+          );
           if (matched) {
             this.selectedRecipe = matched;
           }
@@ -123,8 +143,12 @@ export class AssignMealComponent implements OnInit {
       },
       error: () => {
         this.errorLoading = true;
-        this.messageService.add({ severity: 'error', summary: 'Erreur', detail: 'Impossible de charger les recettes.' });
-      }
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur',
+          detail: 'Impossible de charger les recettes.',
+        });
+      },
     });
   }
 
@@ -135,9 +159,12 @@ export class AssignMealComponent implements OnInit {
 
   filterRecipes(): void {
     const term = this.searchTerm.toLowerCase().trim();
-    this.filteredRecipes = this.recipes.filter(recipe => {
-      const matchCat = this.selectedCategory === 'ALL' || recipe.category === this.selectedCategory;
-      const matchSearch = !term ||
+    this.filteredRecipes = this.recipes.filter((recipe) => {
+      const matchCat =
+        this.selectedCategory === 'ALL' ||
+        recipe.category === this.selectedCategory;
+      const matchSearch =
+        !term ||
         recipe.name.toLowerCase().includes(term) ||
         (recipe.category && recipe.category.toLowerCase().includes(term));
       return matchCat && matchSearch;
@@ -156,10 +183,14 @@ export class AssignMealComponent implements OnInit {
         date: this.targetDate,
         location: this.selectedLocation || 'Maison',
         isThawingNeeded: this.isThawingNeeded,
-        assignee: this.assignee
+        assignee: this.assignee,
       });
     } else {
-      this.messageService.add({ severity: 'warn', summary: 'Sélection requise', detail: 'Veuillez sélectionner une recette.' });
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Sélection requise',
+        detail: 'Veuillez sélectionner une recette.',
+      });
     }
   }
 
@@ -167,13 +198,17 @@ export class AssignMealComponent implements OnInit {
     const createRef = this.dialogService.open(RecipeCreationComponent, {
       header: 'Créer une nouvelle recette',
       width: '90%',
-      contentStyle: { "max-height": "80vh", "overflow": "auto" },
-      baseZIndex: 10001
+      contentStyle: { 'max-height': '80vh', overflow: 'auto' },
+      baseZIndex: 10001,
     });
 
-    createRef.onClose.subscribe((newRecipe?: Recipe) => {
+    createRef?.onClose.subscribe((newRecipe?: Recipe) => {
       if (newRecipe) {
-        this.messageService.add({ severity: 'success', summary: 'Succès', detail: `Recette "${newRecipe.name}" créée.` });
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Succès',
+          detail: `Recette "${newRecipe.name}" créée.`,
+        });
         this.recipes.unshift(newRecipe);
         this.filterRecipes();
         this.selectRecipe(newRecipe);
@@ -187,12 +222,12 @@ export class AssignMealComponent implements OnInit {
       width: '90%',
       modal: true,
       dismissableMask: true,
-      contentStyle: { "max-height": "80vh", "overflow": "auto" },
+      contentStyle: { 'max-height': '80vh', overflow: 'auto' },
       baseZIndex: 10001,
-      data: { startDate: this.targetDate }
+      data: { startDate: this.targetDate },
     });
 
-    aiRef.onClose.subscribe((success: boolean) => {
+    aiRef?.onClose.subscribe((success: boolean) => {
       if (success) {
         this.closeDialog();
       }

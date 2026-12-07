@@ -1,5 +1,16 @@
-import { Component, inject, OnInit } from '@angular/core';
-import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  Component,
+  inject,
+  OnInit,
+  ChangeDetectionStrategy,
+} from '@angular/core';
+import {
+  FormBuilder,
+  FormGroup,
+  FormsModule,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { SharedModule } from '../../shared.module';
 import { TaskService } from '../../service/task-service.service';
 import { Frequency, Room, Task, TaskCreationRqst } from '../../model/task';
@@ -22,18 +33,19 @@ enum FormControlName {
   DESCRIPTION = 'description',
   FREQUENCY = 'frequency',
   ROOM = 'room',
-  ASSIGNEE = "assignee"
+  ASSIGNEE = 'assignee',
 }
 
 @Component({
   selector: 'app-add-task',
   standalone: true,
-  imports: [SharedModule, ReactiveFormsModule, FormsModule ],
+  imports: [SharedModule, ReactiveFormsModule, FormsModule],
   templateUrl: './add-task.component.html',
-  styleUrl: './add-task.component.css'
+  changeDetection: ChangeDetectionStrategy.Eager,
+  styleUrl: './add-task.component.css',
 })
 export class AddTaskComponent implements OnInit {
-  display:boolean = false;
+  display: boolean = false;
 
   FORM_CONTROL_NAME = FormControlName;
   ROOM = Room;
@@ -45,16 +57,28 @@ export class AddTaskComponent implements OnInit {
   loadedTask: Task | null = null;
   showAssignee = false;
   householdMembers: HouseholdMember[] = [];
-  householdMembersOptions: { label: string, value: number | null }[] = [];
+  householdMembersOptions: { label: string; value: number | null }[] = [];
 
-  get titleFormControl(){ return this.formGroup.get(FormControlName.TITLE) }
-  get idFormControl(){ return this.formGroup.get(FormControlName.ID) }
-  get descriptionFormControl(){ return this.formGroup.get(FormControlName.DESCRIPTION) }
-  get frequencyFormControl(){ return this.formGroup.get(FormControlName.FREQUENCY) }
-  get roomFormControl(){ return this.formGroup.get(FormControlName.ROOM) }
-  get assigneeFormControl(){ return this.formGroup.get(FormControlName.ASSIGNEE) }
+  get titleFormControl() {
+    return this.formGroup.get(FormControlName.TITLE);
+  }
+  get idFormControl() {
+    return this.formGroup.get(FormControlName.ID);
+  }
+  get descriptionFormControl() {
+    return this.formGroup.get(FormControlName.DESCRIPTION);
+  }
+  get frequencyFormControl() {
+    return this.formGroup.get(FormControlName.FREQUENCY);
+  }
+  get roomFormControl() {
+    return this.formGroup.get(FormControlName.ROOM);
+  }
+  get assigneeFormControl() {
+    return this.formGroup.get(FormControlName.ASSIGNEE);
+  }
 
-  get rooms(): { label: string, value: Room }[]{
+  get rooms(): { label: string; value: Room }[] {
     return [
       { label: 'Salon', value: Room.LIVING_ROOM },
       { label: 'Chambre', value: Room.BEDROOM },
@@ -65,10 +89,10 @@ export class AddTaskComponent implements OnInit {
       { label: 'Autre', value: Room.OTHER },
       { label: 'Partout', value: Room.EVERYWHERE },
       { label: 'Dehors', value: Room.OUTSIDE },
-      { label: 'Couloir', value: Room.HALLWAY }
-    ]
+      { label: 'Couloir', value: Room.HALLWAY },
+    ];
   }
-  get frequencies(): { label: string, value: Frequency }[]{
+  get frequencies(): { label: string; value: Frequency }[] {
     return [
       { label: 'Quotidien', value: Frequency.DAILY },
       { label: 'Hebdomadaire', value: Frequency.WEEKLY },
@@ -76,48 +100,67 @@ export class AddTaskComponent implements OnInit {
       { label: 'Mensuel', value: Frequency.MONTHLY },
       { label: 'Trimestriel', value: Frequency.QUARTERLY },
       { label: 'Bi-annuel', value: Frequency.BIYEARLY },
-      { label: 'Annuel', value: Frequency.YEARLY }
-    ]
+      { label: 'Annuel', value: Frequency.YEARLY },
+    ];
   }
 
-
-  constructor(private taskService: TaskService, private ref: DynamicDialogRef, private householdService: HouseholdService, private config: DynamicDialogConfig, private router: Router, private _location: Location, private route: ActivatedRoute
-    , private platform: Platform
-  ){
+  constructor(
+    private taskService: TaskService,
+    private ref: DynamicDialogRef,
+    private householdService: HouseholdService,
+    private config: DynamicDialogConfig,
+    private router: Router,
+    private _location: Location,
+    private route: ActivatedRoute,
+    private platform: Platform
+  ) {
     this.buildFormGroup();
   }
 
-  buildFormGroup(task: Task | null = null, assignee: HouseholdMember | undefined = undefined){
-    if(assignee){
+  buildFormGroup(
+    task: Task | null = null,
+    assignee: HouseholdMember | undefined = undefined
+  ) {
+    if (assignee) {
       this.showAssignee = true;
     }
     this.formGroup = this.fb.group({
       [FormControlName.ID]: [task?.id || null],
-      [FormControlName.TITLE]: [task?.title || "", [Validators.required]],
-      [FormControlName.DESCRIPTION]: [task?.description || "", [Validators.required]],
-      [FormControlName.FREQUENCY]: [task?.frequency || "", [Validators.required]],
-      [FormControlName.ROOM]: [task?.room || "", [Validators.required]],
+      [FormControlName.TITLE]: [task?.title || '', [Validators.required]],
+      [FormControlName.DESCRIPTION]: [
+        task?.description || '',
+        [Validators.required],
+      ],
+      [FormControlName.FREQUENCY]: [
+        task?.frequency || '',
+        [Validators.required],
+      ],
+      [FormControlName.ROOM]: [task?.room || '', [Validators.required]],
       [FormControlName.ASSIGNEE]: [assignee?.id || null, []],
-    })
+    });
   }
 
   ngOnInit(): void {
-    this.buildFormGroup(this.config.data?.taskToEdit, this.config.data.assignee);
+    this.buildFormGroup(
+      this.config.data?.taskToEdit,
+      this.config.data.assignee
+    );
 
-    this.subscription.add(this.householdService.retrieveHousehold().subscribe((household) => {
-      this.householdMembers = household?.members || [];
-      this.getHouseholdMemberOptions();
-    }));
+    this.subscription.add(
+      this.householdService.retrieveHousehold().subscribe((household) => {
+        this.householdMembers = household?.members || [];
+        this.getHouseholdMemberOptions();
+      })
+    );
   }
 
-  getHouseholdMemberOptions(){
+  getHouseholdMemberOptions() {
     this.householdMembersOptions = this.householdMembers.map((member) => {
       return { label: member.name, value: member.id };
     });
   }
 
   backButtonListener: PluginListenerHandle;
-
 
   async setupBackButtonListener(): Promise<void> {
     // Only add listener on Android platform
@@ -134,8 +177,8 @@ export class AddTaskComponent implements OnInit {
     }
   }
 
-  save(){
-    if(this.formGroup.invalid) return;
+  save() {
+    if (this.formGroup.invalid) return;
     const taskCreateRqst: TaskCreationRqst = {
       assigneeUserId: this.assigneeFormControl?.value,
       task: {
@@ -143,15 +186,14 @@ export class AddTaskComponent implements OnInit {
         description: this.descriptionFormControl?.value,
         id: this.idFormControl?.value,
         frequency: this.frequencyFormControl?.value,
-        room: this.roomFormControl?.value
+        room: this.roomFormControl?.value,
       },
-      procedureId: null
-    }
+      procedureId: null,
+    };
     this.taskService.saveTask(taskCreateRqst).subscribe(() => this.close(true));
   }
 
-  close(saved: boolean = false){
+  close(saved: boolean = false) {
     this.ref.close(saved);
   }
-
 }

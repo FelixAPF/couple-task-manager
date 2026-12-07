@@ -1,11 +1,23 @@
-import { Component, inject, OnInit, OnDestroy, signal, computed } from '@angular/core';
+import {
+  Component,
+  inject,
+  OnInit,
+  OnDestroy,
+  signal,
+  computed,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { Observable, Subject } from 'rxjs';
 import { takeUntil, finalize } from 'rxjs/operators';
 
 // PrimeNG Modules
 import { SharedModule } from '../../shared.module';
-import { FileUpload, FileUploadModule, FileSelectEvent } from 'primeng/fileupload';
+import {
+  FileUpload,
+  FileUploadModule,
+  FileSelectEvent,
+} from 'primeng/fileupload';
 import { MessageService } from 'primeng/api';
 import { ToastModule } from 'primeng/toast';
 import { AvatarModule } from 'primeng/avatar';
@@ -21,25 +33,25 @@ import { ButtonModule } from 'primeng/button';
 import { HouseholdService } from '../../service/household.service';
 import { AuthService } from '../../service/auth.service';
 import { VersionControlService } from '../../service/version-control.service';
-import { 
-  Household, 
+import {
+  Household,
   HouseholdMember,
-  HouseholdStatsDto, 
-  TopMealDto, 
-  MemberTaskStatDto, 
-  MemberChefStatDto 
+  HouseholdStatsDto,
+  TopMealDto,
+  MemberTaskStatDto,
+  MemberChefStatDto,
 } from '../../model/household';
 import versionData from '../../../../version.json';
 
 enum HouseholdSettingNames {
-  WISH_LIST = "enableWishList",
-  WAYS_TO_CARE = "enableWaysToCare",
-  TO_DO_LIST = "enableToDoList",
-  TRAVEL_CHECKLIST = "enableTravelChecklist",
-  FOOD_INTAKE = "enableFoodIntakeTracking",
-  MEALS = "enableMeal",
-  TASKS = "enableTasks",
-  SHOPPING_LIST = "enableShoppingList"
+  WISH_LIST = 'enableWishList',
+  WAYS_TO_CARE = 'enableWaysToCare',
+  TO_DO_LIST = 'enableToDoList',
+  TRAVEL_CHECKLIST = 'enableTravelChecklist',
+  FOOD_INTAKE = 'enableFoodIntakeTracking',
+  MEALS = 'enableMeal',
+  TASKS = 'enableTasks',
+  SHOPPING_LIST = 'enableShoppingList',
 }
 
 export type StatPeriod = 'WEEK' | 'MONTH' | 'YEAR';
@@ -59,11 +71,12 @@ export type StatPeriod = 'WEEK' | 'MONTH' | 'YEAR';
     RouterModule,
     TagModule,
     TooltipModule,
-    ButtonModule
+    ButtonModule,
   ],
   templateUrl: './manage-household.component.html',
   styleUrls: ['./manage-household.component.css'],
-  providers: [MessageService]
+  changeDetection: ChangeDetectionStrategy.Eager,
+  providers: [MessageService],
 })
 export class ManageHouseholdComponent implements OnInit, OnDestroy {
   private householdService = inject(HouseholdService);
@@ -83,28 +96,34 @@ export class ManageHouseholdComponent implements OnInit, OnDestroy {
 
   // --- Time Period Control (Current Year by default) ---
   selectedPeriod = signal<StatPeriod>('YEAR');
-  
+
   periodOptions: { label: string; value: StatPeriod; icon: string }[] = [
     { label: 'Cette semaine', value: 'WEEK', icon: 'pi pi-calendar-minus' },
     { label: 'Ce mois-ci', value: 'MONTH', icon: 'pi pi-calendar' },
-    { label: 'Cette année', value: 'YEAR', icon: 'pi pi-calendar-plus' }
+    { label: 'Cette année', value: 'YEAR', icon: 'pi pi-calendar-plus' },
   ];
 
   periodTitleLabel = computed(() => {
     switch (this.selectedPeriod()) {
-      case 'WEEK': return 'cette semaine';
-      case 'MONTH': return 'ce mois-ci';
+      case 'WEEK':
+        return 'cette semaine';
+      case 'MONTH':
+        return 'ce mois-ci';
       case 'YEAR':
-      default: return `en ${this.currentYear}`;
+      default:
+        return `en ${this.currentYear}`;
     }
   });
 
   periodBadgeLabel = computed(() => {
     switch (this.selectedPeriod()) {
-      case 'WEEK': return 'Semaine en cours';
-      case 'MONTH': return 'Mois en cours';
+      case 'WEEK':
+        return 'Semaine en cours';
+      case 'MONTH':
+        return 'Mois en cours';
       case 'YEAR':
-      default: return `Année ${this.currentYear}`;
+      default:
+        return `Année ${this.currentYear}`;
     }
   });
 
@@ -130,25 +149,27 @@ export class ManageHouseholdComponent implements OnInit, OnDestroy {
     this.household$ = this.householdService.household$;
 
     if (!this.householdService.getCurrentHousehold()) {
-      this.householdService.retrieveHousehold()
+      this.householdService
+        .retrieveHousehold()
         .pipe(takeUntil(this.destroy$))
         .subscribe({
           error: (err) => {
-            console.error("Error loading household", err);
+            console.error('Error loading household', err);
             this.messageService.add({
               severity: 'error',
               summary: 'Erreur',
-              detail: 'Impossible de charger les informations du foyer.'
+              detail: 'Impossible de charger les informations du foyer.',
             });
-          }
+          },
         });
     }
 
-    this.versionControlService.retrieveVersion()
+    this.versionControlService
+      .retrieveVersion()
       .pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (res) => this.serverVersion.set(res || 'Inconnue'),
-        error: () => this.serverVersion.set('Inaccessible')
+        error: () => this.serverVersion.set('Inaccessible'),
       });
 
     this.loadHouseholdStats();
@@ -167,7 +188,8 @@ export class ManageHouseholdComponent implements OnInit, OnDestroy {
 
   loadHouseholdStats(): void {
     this.isLoadingStats.set(true);
-    this.householdService.getHouseholdStats(this.selectedPeriod(), this.currentYear)
+    this.householdService
+      .getHouseholdStats(this.selectedPeriod(), this.currentYear)
       .pipe(
         takeUntil(this.destroy$),
         finalize(() => this.isLoadingStats.set(false))
@@ -177,7 +199,9 @@ export class ManageHouseholdComponent implements OnInit, OnDestroy {
           this.tasksDoneThisPeriod.set(stats.totalTasksDone || 0);
           this.totalRegisteredTasks.set(stats.totalActiveTasks || 0);
           this.grocerySpentThisPeriod.set(stats.totalGrocerySpent || 0);
-          this.householdFundSavedThisPeriod.set(stats.totalHouseholdFundSaved || 0);
+          this.householdFundSavedThisPeriod.set(
+            stats.totalHouseholdFundSaved || 0
+          );
           this.householdFundCurrentBalance.set(stats.householdFundBalance || 0);
           this.totalHydroCost.set(stats.totalHydroCost || 0);
           this.totalHydroKwh.set(stats.totalHydroKwh || 0);
@@ -189,40 +213,48 @@ export class ManageHouseholdComponent implements OnInit, OnDestroy {
         },
         error: (err) => {
           console.error('Error loading household stats:', err);
-        }
+        },
       });
   }
 
   // Ensures both household members always show up with 0 if no meals cooked
-  getResolvedChefStats(members: HouseholdMember[] | undefined): MemberChefStatDto[] {
+  getResolvedChefStats(
+    members: HouseholdMember[] | undefined
+  ): MemberChefStatDto[] {
     if (!members || members.length === 0) return this.memberChefStats();
     const currentStats = this.memberChefStats();
-    return members.map(m => {
-      const existing = currentStats.find(s => s.memberId === m.id);
-      return {
-        memberId: m.id,
-        name: m.name,
-        imageUrl: m.imageUrl,
-        count: existing ? existing.count : 0,
-        percentage: existing ? existing.percentage : 0
-      };
-    }).sort((a, b) => b.count - a.count);
+    return members
+      .map((m) => {
+        const existing = currentStats.find((s) => s.memberId === m.id);
+        return {
+          memberId: m.id,
+          name: m.name,
+          imageUrl: m.imageUrl,
+          count: existing ? existing.count : 0,
+          percentage: existing ? existing.percentage : 0,
+        };
+      })
+      .sort((a, b) => b.count - a.count);
   }
 
   // Ensures both household members always show up with 0 if no tasks done
-  getResolvedTaskStats(members: HouseholdMember[] | undefined): MemberTaskStatDto[] {
+  getResolvedTaskStats(
+    members: HouseholdMember[] | undefined
+  ): MemberTaskStatDto[] {
     if (!members || members.length === 0) return this.memberTaskStats();
     const currentStats = this.memberTaskStats();
-    return members.map(m => {
-      const existing = currentStats.find(s => s.memberId === m.id);
-      return {
-        memberId: m.id,
-        name: m.name,
-        imageUrl: m.imageUrl,
-        count: existing ? existing.count : 0,
-        percentage: existing ? existing.percentage : 0
-      };
-    }).sort((a, b) => b.count - a.count);
+    return members
+      .map((m) => {
+        const existing = currentStats.find((s) => s.memberId === m.id);
+        return {
+          memberId: m.id,
+          name: m.name,
+          imageUrl: m.imageUrl,
+          count: existing ? existing.count : 0,
+          percentage: existing ? existing.percentage : 0,
+        };
+      })
+      .sort((a, b) => b.count - a.count);
   }
 
   onFileSelect(event: FileSelectEvent, memberId: number): void {
@@ -239,14 +271,15 @@ export class ManageHouseholdComponent implements OnInit, OnDestroy {
       this.messageService.add({
         severity: 'warn',
         summary: 'Aucun fichier',
-        detail: 'Veuillez d\'abord choisir un fichier.',
-        life: 3000
+        detail: "Veuillez d'abord choisir un fichier.",
+        life: 3000,
       });
       return;
     }
     this.uploadingMemberId.set(memberId);
 
-    this.householdService.updateMemberImage(memberId, fileToUpload)
+    this.householdService
+      .updateMemberImage(memberId, fileToUpload)
       .pipe(
         takeUntil(this.destroy$),
         finalize(() => {
@@ -261,7 +294,7 @@ export class ManageHouseholdComponent implements OnInit, OnDestroy {
             severity: 'success',
             summary: 'Succès',
             detail: 'Image mise à jour.',
-            life: 3000
+            life: 3000,
           });
         },
         error: (err) => {
@@ -269,10 +302,11 @@ export class ManageHouseholdComponent implements OnInit, OnDestroy {
           this.messageService.add({
             severity: 'error',
             summary: 'Échec Upload',
-            detail: err?.error?.message || "Impossible de mettre à jour l'image.",
-            life: 5000
+            detail:
+              err?.error?.message || "Impossible de mettre à jour l'image.",
+            life: 5000,
           });
-        }
+        },
       });
   }
 
@@ -283,7 +317,8 @@ export class ManageHouseholdComponent implements OnInit, OnDestroy {
   toggleWaysToCare(event: CheckboxChangeEvent, household: Household): void {
     const newState = event.checked;
     this.isUpdatingSettings.set(true);
-    this.householdService.updateHouseholdSettings({ enableWaysToCare: newState })
+    this.householdService
+      .updateHouseholdSettings({ enableWaysToCare: newState })
       .pipe(
         takeUntil(this.destroy$),
         finalize(() => this.isUpdatingSettings.set(false))
@@ -294,22 +329,28 @@ export class ManageHouseholdComponent implements OnInit, OnDestroy {
             severity: 'success',
             summary: 'Succès',
             detail: 'Paramètre "Petites Attentions" mis à jour.',
-            life: 3000
+            life: 3000,
           });
         },
         error: (err) => {
-          console.error("Error updating household settings:", err);
+          console.error('Error updating household settings:', err);
           this.messageService.add({
             severity: 'error',
             summary: 'Erreur',
-            detail: err?.error?.message || 'Impossible de mettre à jour le paramètre.',
-            life: 5000
+            detail:
+              err?.error?.message ||
+              'Impossible de mettre à jour le paramètre.',
+            life: 5000,
           });
-        }
+        },
       });
   }
 
-  toggleNewSetting(event: CheckboxChangeEvent, household: Household, settingName: HouseholdSettingNames): void {
+  toggleNewSetting(
+    event: CheckboxChangeEvent,
+    household: Household,
+    settingName: HouseholdSettingNames
+  ): void {
     const newState = event.checked;
     this.isUpdatingSettings.set(true);
     if (!Object.values(HouseholdSettingNames).includes(settingName)) {
@@ -317,7 +358,8 @@ export class ManageHouseholdComponent implements OnInit, OnDestroy {
       this.isUpdatingSettings.set(false);
       return;
     }
-    this.householdService.updateHouseholdSettings({ [settingName]: newState })
+    this.householdService
+      .updateHouseholdSettings({ [settingName]: newState })
       .pipe(
         takeUntil(this.destroy$),
         finalize(() => this.isUpdatingSettings.set(false))
@@ -328,25 +370,28 @@ export class ManageHouseholdComponent implements OnInit, OnDestroy {
             severity: 'success',
             summary: 'Succès',
             detail: 'Paramètre mis à jour.',
-            life: 3000
+            life: 3000,
           });
         },
         error: (err) => {
-          console.error("Error updating household settings:", err);
+          console.error('Error updating household settings:', err);
           this.messageService.add({
             severity: 'error',
             summary: 'Erreur',
-            detail: err?.error?.message || 'Impossible de mettre à jour le paramètre.',
-            life: 5000
+            detail:
+              err?.error?.message ||
+              'Impossible de mettre à jour le paramètre.',
+            life: 5000,
           });
-        }
+        },
       });
   }
 
   togglToDoList(event: CheckboxChangeEvent, household: Household): void {
     const newState = event.checked;
     this.isUpdatingSettings.set(true);
-    this.householdService.updateHouseholdSettings({ enableToDoList: newState })
+    this.householdService
+      .updateHouseholdSettings({ enableToDoList: newState })
       .pipe(
         takeUntil(this.destroy$),
         finalize(() => this.isUpdatingSettings.set(false))
@@ -357,32 +402,40 @@ export class ManageHouseholdComponent implements OnInit, OnDestroy {
             severity: 'success',
             summary: 'Succès',
             detail: 'Paramètre "Liste activités" mis à jour.',
-            life: 3000
+            life: 3000,
           });
         },
         error: (err) => {
-          console.error("Error updating household settings:", err);
+          console.error('Error updating household settings:', err);
           this.messageService.add({
             severity: 'error',
             summary: 'Erreur',
-            detail: err?.error?.message || 'Impossible de mettre à jour le paramètre.',
-            life: 5000
+            detail:
+              err?.error?.message ||
+              'Impossible de mettre à jour le paramètre.',
+            life: 5000,
           });
-        }
+        },
       });
   }
 
   confirmDeleteAccount() {
-    if (confirm("Êtes-vous absolument certain ? Toutes vos données seront définitivement supprimées.")) {
+    if (
+      confirm(
+        'Êtes-vous absolument certain ? Toutes vos données seront définitivement supprimées.'
+      )
+    ) {
       this.authService.deleteAccount().subscribe({
         next: () => {
           this.authService.logout();
           this.router.navigate(['/login']);
         },
         error: (err) => {
-          console.error("Failed to delete account", err);
-          alert("Une erreur est survenue lors de la suppression de votre compte.");
-        }
+          console.error('Failed to delete account', err);
+          alert(
+            'Une erreur est survenue lors de la suppression de votre compte.'
+          );
+        },
       });
     }
   }

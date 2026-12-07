@@ -1,4 +1,10 @@
-import { Component, inject, OnDestroy, OnInit } from '@angular/core';
+import {
+  Component,
+  inject,
+  OnDestroy,
+  OnInit,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { RouterModule } from '@angular/router';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { AppUpdate } from '@capawesome/capacitor-app-update';
@@ -13,7 +19,8 @@ import { UiStateService } from '../service/ui-state.service';
   selector: 'app-footer-navbar',
   imports: [SharedModule, RouterModule],
   templateUrl: './footer-navbar.component.html',
-  styleUrl: './footer-navbar.component.css'
+  changeDetection: ChangeDetectionStrategy.Eager,
+  styleUrl: './footer-navbar.component.css',
 })
 export class FooterNavbarComponent implements OnInit, OnDestroy {
   private authService = inject(AuthService);
@@ -25,7 +32,6 @@ export class FooterNavbarComponent implements OnInit, OnDestroy {
 
   isLoggedIn$ = this.authService.isLoggedIn$; // Make public for template access
   isMobileMenuOpen$ = this.uiState.isMobileMenuOpen$;
-
 
   ngOnInit(): void {
     this.subscription.add(

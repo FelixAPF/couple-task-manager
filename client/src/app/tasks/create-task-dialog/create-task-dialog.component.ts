@@ -1,5 +1,5 @@
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+
 import { FormsModule } from '@angular/forms';
 import { DynamicDialogRef, DynamicDialogConfig } from 'primeng/dynamicdialog';
 import { Task } from '../../model/task';
@@ -12,18 +12,19 @@ import { Procedure } from '../../model/procedure';
 @Component({
   selector: 'app-create-task-dialog',
   standalone: true,
-  imports: [CommonModule, FormsModule, SharedModule],
+  imports: [FormsModule, SharedModule],
   templateUrl: './create-task-dialog.component.html',
-  styleUrls: ['./create-task-dialog.component.css']
+  changeDetection: ChangeDetectionStrategy.Eager,
+  styleUrls: ['./create-task-dialog.component.css'],
 })
 export class CreateTaskDialogComponent implements OnInit {
   task: Task = { title: '', doNotify: false, description: '' };
   isEditMode: boolean = false;
   assigneeUserId: number | null = null;
-  householdMembers: { label: string, value: number | null }[] = [];
+  householdMembers: { label: string; value: number | null }[] = [];
   procedures: Procedure[] = [];
   procedureId: number | null = null;
-  
+
   rooms = [
     { label: 'Cuisine', value: 'KITCHEN' },
     { label: 'Salle à manger', value: 'DINING_ROOM' },
@@ -37,7 +38,7 @@ export class CreateTaskDialogComponent implements OnInit {
     { label: 'Dehors', value: 'OUTSIDE' },
     { label: 'Partout', value: 'EVERYWHERE' },
     { label: 'Sous-sol', value: 'BASEMENT' },
-    { label: 'Autre', value: 'OTHER' }
+    { label: 'Autre', value: 'OTHER' },
   ];
 
   frequencies = [
@@ -47,7 +48,7 @@ export class CreateTaskDialogComponent implements OnInit {
     { label: 'Bi-mensuel', value: 'BIWEEKLY' },
     { label: 'Mensuel', value: 'MONTHLY' },
     { label: 'Trimestriel', value: 'QUARTERLY' },
-    { label: 'Annuel', value: 'YEARLY' }
+    { label: 'Annuel', value: 'YEARLY' },
   ];
 
   constructor(
@@ -59,33 +60,41 @@ export class CreateTaskDialogComponent implements OnInit {
   ) {}
 
   ngOnInit() {
-    this.householdService.retrieveHousehold().subscribe(h => {
-       this.householdMembers = [{ label: 'Non assignée (Tout le monde)', value: null }];
-       if (h && h.members) {
-           h.members.forEach(m => {
-               this.householdMembers.push({ label: m.name, value: m.id });
-           });
-       }
+    this.householdService.retrieveHousehold().subscribe((h) => {
+      this.householdMembers = [
+        { label: 'Non assignée (Tout le monde)', value: null },
+      ];
+      if (h && h.members) {
+        h.members.forEach((m) => {
+          this.householdMembers.push({ label: m.name, value: m.id });
+        });
+      }
     });
 
-    this.procedureService.getProcedures().subscribe(procs => {
+    this.procedureService.getProcedures().subscribe((procs) => {
       this.procedures = procs;
     });
 
     if (this.config.data?.task) {
-        this.task = { ...this.config.data.task }; 
-        this.isEditMode = true;
-        if(this.task.referenceDate){
-          this.task.referenceDate = new Date(this.task.referenceDate);
-        }
-        this.assigneeUserId = this.task.assignee ? this.task.assignee.id! : null;
+      this.task = { ...this.config.data.task };
+      this.isEditMode = true;
+      if (this.task.referenceDate) {
+        this.task.referenceDate = new Date(this.task.referenceDate);
+      }
+      this.assigneeUserId = this.task.assignee ? this.task.assignee.id! : null;
     }
   }
 
   save() {
     if (this.task.title && this.task.frequency && this.task.room) {
-        this.taskService.saveTask({ task: this.task, procedureId: this.procedureId, assigneeUserId: this.assigneeUserId }).subscribe((createdTask) => {
-            this.ref.close(createdTask);
+      this.taskService
+        .saveTask({
+          task: this.task,
+          procedureId: this.procedureId,
+          assigneeUserId: this.assigneeUserId,
+        })
+        .subscribe((createdTask) => {
+          this.ref.close(createdTask);
         });
     }
   }

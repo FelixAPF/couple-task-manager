@@ -1,19 +1,36 @@
-import { APP_INITIALIZER, ApplicationConfig, importProvidersFrom, LOCALE_ID, provideZoneChangeDetection } from '@angular/core';
-import { InMemoryScrollingFeature, InMemoryScrollingOptions, provideRouter, withInMemoryScrolling } from '@angular/router';
+import {
+  APP_INITIALIZER,
+  ApplicationConfig,
+  importProvidersFrom,
+  LOCALE_ID,
+  provideZoneChangeDetection,
+} from '@angular/core';
+import {
+  InMemoryScrollingFeature,
+  InMemoryScrollingOptions,
+  provideRouter,
+  withInMemoryScrolling,
+} from '@angular/router';
 import { providePrimeNG } from 'primeng/config';
 import Aura from '@primeng/themes/aura';
-import { BrowserAnimationsModule, provideAnimations } from '@angular/platform-browser/animations';
-import {TranslateModule, TranslateLoader} from "@ngx-translate/core";
-import {TranslateHttpLoader} from '@ngx-translate/http-loader';
+import {
+  BrowserAnimationsModule,
+  provideAnimations,
+} from '@angular/platform-browser/animations';
+import { TranslateModule, TranslateLoader } from '@ngx-translate/core';
+import { TranslateHttpLoader } from '@ngx-translate/http-loader';
 import localeFrCa from '@angular/common/locales/fr-CA';
-
 
 import { routes } from './app.routes';
 import * as Hammer from 'hammerjs';
 
-
-import { HTTP_INTERCEPTORS, HttpClient, provideHttpClient, withInterceptorsFromDi } from '@angular/common/http';
-import { HAMMER_GESTURE_CONFIG, HammerGestureConfig, HammerModule } from '@angular/platform-browser';
+import {
+  HTTP_INTERCEPTORS,
+  HttpClient,
+  provideHttpClient,
+  withInterceptorsFromDi,
+  withXhr,
+} from '@angular/common/http';
 import { DialogService } from 'primeng/dynamicdialog';
 import { AuthInterceptor } from './interceptors/auth.interceptor';
 import { registerLocaleData } from '@angular/common';
@@ -25,18 +42,9 @@ import { firstValueFrom } from 'rxjs';
 
 registerLocaleData(localeFrCA, 'fr-CA'); // <-- Register with the correct ID 'fr-CA'
 
-
-const httpLoaderFactory: (http: HttpClient) => TranslateHttpLoader = (http: HttpClient) =>
-  new TranslateHttpLoader(http, './i18n/', '.json');
-
-export class MyHammerConfig extends HammerGestureConfig {
-  override overrides = <any> {
-    'swipe':  {
-       direction: Hammer.DIRECTION_ALL, // Keep detecting all directions
-       touchAction: 'pan-y' // *** ADD THIS LINE: Allow vertical scrolling ***
-    },
-  }
-}
+const httpLoaderFactory: (http: HttpClient) => TranslateHttpLoader = (
+  http: HttpClient
+) => new TranslateHttpLoader(http, './i18n/', '.json');
 
 
 export function initializeAuth(authService: AuthService) {
@@ -55,7 +63,7 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(routes, inMemoryScrollingFeature),
-    provideHttpClient(withInterceptorsFromDi()),
+    provideHttpClient(withXhr(), withInterceptorsFromDi()),
     provideAnimations(),
     ConfirmationService,
     MessageService,
@@ -65,27 +73,29 @@ export const appConfig: ApplicationConfig = {
       provide: APP_INITIALIZER,
       useFactory: initializeAuth,
       deps: [AuthService],
-      multi: true
+      multi: true,
     },
 
     providePrimeNG({
       theme: {
-          preset: Aura,
-          options: {
-              prefix: 'p',
-              darkModeSelector: 'system',
-              cssLayer: false
-          }
-      }
-  }),
-    importProvidersFrom([TranslateModule.forRoot({
-      loader: {
-        provide: TranslateLoader,
-        useFactory: httpLoaderFactory,
-        deps: [HttpClient],
+        preset: Aura,
+        options: {
+          prefix: 'p',
+          darkModeSelector: 'system',
+          cssLayer: false,
+        },
       },
-    }), HammerModule]),
-    { provide: HAMMER_GESTURE_CONFIG, useClass: MyHammerConfig },
+      license: 'eyJpZCI6IjQ0ZGNkMmUxLWI2ZTMtNGI4NS1iM2U3LWM4MThlN2UxMDE2NSIsInByb2R1Y3QiOiJwcmltZXVpIiwidGllciI6ImNvbW11bml0eSIsInR5cGUiOiJkZXYiLCJpYXQiOjE3OTY2NjMzMzgsImV4cCI6MTgyODE5OTMzOH0.XoiInMsjQ9GXQ8dVDZwhcLnxzhuoyrZ9w27ikijztfsLI2wdHRNzHQI0a0Pq8DZIt-unFQSfl1z-TEOEPbwtCg'
+    }),
+    importProvidersFrom([
+      TranslateModule.forRoot({
+        loader: {
+          provide: TranslateLoader,
+          useFactory: httpLoaderFactory,
+          deps: [HttpClient],
+        },
+      })
+    ]),
     {
       provide: HTTP_INTERCEPTORS,
       useClass: AuthInterceptor,
@@ -95,6 +105,6 @@ export const appConfig: ApplicationConfig = {
       provide: HTTP_INTERCEPTORS,
       useClass: LoadingInterceptor,
       multi: true, // Required because multiple interceptors can exist
-    }
-  ]
+    },
+  ],
 };

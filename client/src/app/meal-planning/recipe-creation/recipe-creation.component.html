@@ -8,43 +8,48 @@
         <h4 class="font-semibold text-blue-900 dark:text-blue-100 m-0">Importation IA</h4>
       </div>
 
-      <p-selectButton [options]="importOptions" [(ngModel)]="importMode" optionLabel="label" optionValue="value"
+      <p-selectbutton [options]="importOptions" [(ngModel)]="importMode" optionLabel="label" optionValue="value"
         [unselectable]="false" styleClass="w-full sm:w-auto">
         <ng-template let-item pTemplate>
           <i [class]="item.icon + ' mr-2'"></i>
           <span>{{item.label}}</span>
         </ng-template>
-      </p-selectButton>
+      </p-selectbutton>
     </div>
 
-    <div *ngIf="importMode === 'image'" class="fade-in">
-      <div class="flex flex-col gap-3">
-        <small class="text-gray-500">Analysez une capture d'écran de recette.</small>
-        <div class="flex items-center gap-3">
-          <p-fileUpload mode="basic" chooseLabel="Choisir une image" chooseIcon="pi pi-camera" accept="image/*"
-            [auto]="true" [customUpload]="true" (uploadHandler)="onSmartImport($event)" [disabled]="isScanning"
-            styleClass="w-full sm:w-auto">
-          </p-fileUpload>
-
-          <div *ngIf="isScanning" class="flex items-center gap-2 text-primary">
-            <i class="pi pi-spin pi-spinner"></i>
-            <span class="hidden sm:inline">Analyse...</span>
+    @if (importMode === 'image') {
+      <div class="fade-in">
+        <div class="flex flex-col gap-3">
+          <small class="text-gray-500">Analysez une capture d'écran de recette.</small>
+          <div class="flex items-center gap-3">
+            <p-fileupload mode="basic" chooseLabel="Choisir une image" chooseIcon="pi pi-camera" accept="image/*"
+              [auto]="true" [customUpload]="true" (uploadHandler)="onSmartImport($event)" [disabled]="isScanning"
+              styleClass="w-full sm:w-auto">
+            </p-fileupload>
+            @if (isScanning) {
+              <div class="flex items-center gap-2 text-primary">
+                <i class="pi pi-spin pi-spinner"></i>
+                <span class="hidden sm:inline">Analyse...</span>
+              </div>
+            }
           </div>
         </div>
       </div>
-    </div>
+    }
 
-    <div *ngIf="importMode === 'url'" class="fade-in">
-      <div class="flex flex-col gap-3">
-        <small class="text-gray-500">Collez un lien TikTok, YouTube ou Blog.</small>
-        <div class="flex flex-col sm:flex-row gap-2 w-full">
-          <input type="text" pInputText placeholder="https://..." [(ngModel)]="importUrl" class="w-full p-3">
-          <p-button icon="pi pi-download" label="Importer" (onClick)="onUrlImport()"
-            [disabled]="!importUrl || isScanning" [loading]="isScanning" styleClass="w-full sm:w-auto p-3">
-          </p-button>
+    @if (importMode === 'url') {
+      <div class="fade-in">
+        <div class="flex flex-col gap-3">
+          <small class="text-gray-500">Collez un lien TikTok, YouTube ou Blog.</small>
+          <div class="flex flex-col sm:flex-row gap-2 w-full">
+            <input type="text" pInputText placeholder="https://..." [(ngModel)]="importUrl" class="w-full p-3">
+            <p-button icon="pi pi-download" label="Importer" (onClick)="onUrlImport()"
+              [disabled]="!importUrl || isScanning" [loading]="isScanning" styleClass="w-full sm:w-auto p-3">
+            </p-button>
+          </div>
         </div>
       </div>
-    </div>
+    }
   </div>
 
   <form [formGroup]="recipeForm" (ngSubmit)="onSubmit()">
@@ -54,7 +59,7 @@
     </h3>
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-5 mb-6">
-      
+
       <div class="md:col-span-2">
         <label for="name" class="block text-sm font-medium mb-1.5 text-surface-700 dark:text-surface-300">
           Nom de la recette <span class="text-red-500">*</span>
@@ -62,158 +67,163 @@
         <input id="name" type="text" pInputText formControlName="name" class="w-full"
           [ngClass]="{'ng-invalid ng-dirty': name.invalid && (name.dirty || name.touched)}"
           placeholder="Ex: Poulet rôti au citron et herbes" />
-        <small *ngIf="name.invalid && (name.dirty || name.touched)" class="p-error block mt-1.5 text-xs">
-          Le nom est requis.
-        </small>
-      </div>
+          @if (name.invalid && (name.dirty || name.touched)) {
+            <small class="p-error block mt-1.5 text-xs">
+              Le nom est requis.
+            </small>
+          }
+        </div>
 
-      <div>
-        <label for="category" class="block text-sm font-medium mb-1.5 text-surface-700 dark:text-surface-300">
-          Catégorie <span class="text-red-500">*</span>
-        </label>
-        <p-dropdown id="category" [options]="recipeTypes" formControlName="category" optionLabel="label"
-          optionValue="value" placeholder="Sélectionner une catégorie" styleClass="w-full"
-          [ngClass]="{'ng-invalid ng-dirty': category.invalid && (category.dirty || category.touched)}">
-        </p-dropdown>
-        <small *ngIf="category.invalid && (category.dirty || category.touched)" class="p-error block mt-1.5 text-xs">
-          La catégorie est requise.
-        </small>
-      </div>
+        <div>
+          <label for="category" class="block text-sm font-medium mb-1.5 text-surface-700 dark:text-surface-300">
+            Catégorie <span class="text-red-500">*</span>
+          </label>
+          <p-select id="category" [options]="recipeTypes" formControlName="category" optionLabel="label"
+            optionValue="value" placeholder="Sélectionner une catégorie" styleClass="w-full"
+            [ngClass]="{'ng-invalid ng-dirty': category.invalid && (category.dirty || category.touched)}">
+          </p-select>
+          @if (category.invalid && (category.dirty || category.touched)) {
+            <small class="p-error block mt-1.5 text-xs">
+              La catégorie est requise.
+            </small>
+          }
+        </div>
 
-      <div>
-        <label for="basePortionRatio" class="block text-sm font-medium mb-1.5 text-surface-700 dark:text-surface-300">
-          Portions de base <span class="text-red-500">*</span>
-        </label>
-        <p-inputNumber inputId="basePortionRatio" formControlName="basePortionRatio" mode="decimal" [showButtons]="true"
-          [min]="1" class="w-full" styleClass="w-full" inputStyleClass="w-full" placeholder="Ex: 4"
-          [ngClass]="{'ng-invalid ng-dirty': basePortionRatio?.invalid && (basePortionRatio?.dirty || basePortionRatio?.touched)}">
-        </p-inputNumber>
-        <small *ngIf="basePortionRatio?.invalid && (basePortionRatio?.dirty || basePortionRatio?.touched)"
-          class="p-error block mt-1.5 text-xs">
-          Le nombre de portions est requis (minimum 1).
-        </small>
-      </div>
+        <div>
+          <label for="basePortionRatio" class="block text-sm font-medium mb-1.5 text-surface-700 dark:text-surface-300">
+            Portions de base <span class="text-red-500">*</span>
+          </label>
+          <p-inputnumber inputId="basePortionRatio" formControlName="basePortionRatio" mode="decimal" [showButtons]="true"
+            [min]="1" class="w-full" styleClass="w-full" inputStyleClass="w-full" placeholder="Ex: 4"
+            [ngClass]="{'ng-invalid ng-dirty': basePortionRatio?.invalid && (basePortionRatio?.dirty || basePortionRatio?.touched)}">
+          </p-inputnumber>
+          @if (basePortionRatio?.invalid && (basePortionRatio?.dirty || basePortionRatio?.touched)) {
+            <small
+              class="p-error block mt-1.5 text-xs">
+              Le nombre de portions est requis (minimum 1).
+            </small>
+          }
+        </div>
 
-      <div class="md:col-span-2">
-        <label for="description" class="block text-sm font-medium mb-1.5 text-surface-700 dark:text-surface-300">
-          Description
-        </label>
-        <textarea id="description" pInputTextarea formControlName="description" rows="4" class="w-full"
+        <div class="md:col-span-2">
+          <label for="description" class="block text-sm font-medium mb-1.5 text-surface-700 dark:text-surface-300">
+            Description
+          </label>
+          <textarea id="description" pTextarea formControlName="description" rows="4" class="w-full"
           [autoResize]="true" placeholder="Ajoutez une brève description ou des notes sur la recette..."></textarea>
-      </div>
-
-      <!-- SECTION IMAGE MISE À JOUR -->
-      <div class="flex flex-col gap-3 md:col-span-2">
-        <label class="font-bold text-surface-700 dark:text-surface-300">Image de la recette</label>
-        
-        <!-- Zone IA / Aperçu -->
-        <div class="relative w-full h-56 rounded-xl overflow-hidden shadow-sm border-2 border-dashed border-surface-300 dark:border-surface-600 bg-surface-50 dark:bg-surface-800 flex items-center justify-center group transition-colors"
-             [ngClass]="{'hover:border-primary cursor-pointer': !(imagePreviewUrl || imageUrl.value)}"
-             (click)="!(imagePreviewUrl || imageUrl.value) && !isGeneratingImage && generateAIImage()">
-          
-          <!-- État : Aucune image (Bouton IA) -->
-          <div *ngIf="!(imagePreviewUrl || imageUrl.value)" class="flex flex-col items-center justify-center p-4 text-center">
-            <i [class]="isGeneratingImage ? 'pi pi-spin pi-spinner text-5xl text-primary mb-3' : 'pi pi-sparkles text-5xl text-primary mb-3'"></i>
-            <span class="text-surface-700 dark:text-surface-300 font-semibold text-lg">
-              {{ isGeneratingImage ? 'Génération en cours...' : 'Générer une image avec l\'IA' }}
-            </span>
-            <span *ngIf="!isGeneratingImage" class="text-surface-500 dark:text-surface-400 text-sm mt-2">
-              Cliquez ici pour laisser l'IA illustrer votre recette
-            </span>
-          </div>
-
-          <!-- État : Image présente -->
-          <ng-container *ngIf="imagePreviewUrl || imageUrl.value">
-            <img [src]="imagePreviewUrl || imageUrl.value" 
-                 class="w-full h-full" 
-                 style="object-fit: cover; object-position: center; display: block;">
-            
-            <button pButton icon="pi pi-times" 
-                    class="p-button-rounded p-button-danger absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity shadow-md" 
-                    (click)="removeImage(); $event.stopPropagation()"
-                    pTooltip="Retirer l'image" tooltipPosition="left">
-            </button>
-          </ng-container>
         </div>
 
-        <!-- Options manuelles : URL et Upload -->
-        <div class="flex flex-col sm:flex-row gap-3 items-center">
-          <span class="p-input-icon-left flex-1 w-full">
-            <i class="pi pi-link text-surface-400"></i>
-            <input type="text" pInputText formControlName="imageUrl" placeholder="Ou coller une URL d'image..." autocomplete="off" class="w-full">
-          </span>
-          
-          <span class="text-surface-500 font-medium hidden sm:block">OU</span>
+        <!-- SECTION IMAGE MISE À JOUR -->
+        <div class="flex flex-col gap-3 md:col-span-2">
+          <label class="font-bold text-surface-700 dark:text-surface-300">Image de la recette</label>
 
-          <input type="file" #fileInput class="hidden" accept="image/*" (change)="onFileSelect($event)">
-          <button pButton icon="pi pi-upload" label="Importer" 
-                  class="p-button-secondary p-button-outlined bg-surface-0 w-full sm:w-auto" 
-                  (click)="fileInput.click(); $event.preventDefault()">
-          </button>
-        </div>
-      </div>
-      <!-- FIN SECTION IMAGE -->
+          <!-- Zone IA / Aperçu -->
+          <div class="relative w-full h-56 rounded-xl overflow-hidden shadow-sm border-2 border-dashed border-surface-300 dark:border-surface-600 bg-surface-50 dark:bg-surface-800 flex items-center justify-center group transition-colors"
+            [ngClass]="{'hover:border-primary cursor-pointer': !(imagePreviewUrl || imageUrl.value)}"
+            (click)="!(imagePreviewUrl || imageUrl.value) && !isGeneratingImage && generateAIImage()">
 
-    </div>
+            <!-- État : Aucune image (Bouton IA) -->
+            @if (!(imagePreviewUrl || imageUrl.value)) {
+              <div class="flex flex-col items-center justify-center p-4 text-center">
+                <i [class]="isGeneratingImage ? 'pi pi-spin pi-spinner text-5xl text-primary mb-3' : 'pi pi-sparkles text-5xl text-primary mb-3'"></i>
+                <span class="text-surface-700 dark:text-surface-300 font-semibold text-lg">
+                  {{ isGeneratingImage ? 'Génération en cours...' : 'Générer une image avec l\'IA' }}
+                </span>
+                @if (!isGeneratingImage) {
+                  <span class="text-surface-500 dark:text-surface-400 text-sm mt-2">
+                    Cliquez ici pour laisser l'IA illustrer votre recette
+                  </span>
+                }
+              </div>
+            }
 
-    <div class="border-t border-surface-200 dark:border-surface-700 pt-5 mt-5">
-      <h4 class="text-lg font-semibold mb-4 text-surface-700 dark:text-surface-200">Ingrédients</h4>
-      <div formArrayName="ingredients" class="space-y-4">
-        <div *ngFor="let ingredientGroup of ingredients.controls; let i = index" [formGroupName]="i" #ingredientRow
-          class="grid grid-cols-[1fr_auto] sm:grid-cols-[minmax(0,_1fr)_max-content_auto] gap-x-3 gap-y-2 items-end p-3 rounded-lg border border-surface-100 dark:border-surface-700 bg-surface-50 dark:bg-surface-800 shadow-sm hover:border-surface-200 dark:hover:border-surface-600 transition-colors duration-150 ease-in-out">
-
-          <div class="col-span-full sm:col-span-1">
-            <label [for]="'name' + i" class="block text-xs font-medium mb-1 text-surface-600 dark:text-surface-300">
-              Nom <span class="text-red-500">*</span>
-            </label>
-            <input [id]="'name' + i" type="text" pInputText formControlName="name" placeholder="Ex: Farine de blé"
-              class="w-full p-inputtext-sm" />
-          </div>
-
-          <div class="col-span-1 sm:col-span-1 flex gap-2">
-            <div class="flex-1 min-w-[60px] sm:w-24">
-              <label [for]="'quantity' + i" class="block text-xs font-medium mb-1 text-surface-600 dark:text-surface-300">
-                Qté
-              </label>
-              <p-inputNumber [inputId]="'quantity' + i" formControlName="quantity" mode="decimal" [minFractionDigits]="0"
-                [maxFractionDigits]="2" [showButtons]="true" buttonLayout="stacked"
-                decrementButtonClass="p-button-secondary p-button-outlined !p-0 !w-6"
-                incrementButtonClass="p-button-secondary p-button-outlined !p-0 !w-6"
-                incrementButtonIcon="pi pi-angle-up !text-xs" decrementButtonIcon="pi pi-angle-down !text-xs"
-                placeholder="Ex: 100" inputStyleClass="p-inputtext-sm text-center w-full"
-                styleClass="p-inputnumber-sm w-full"> </p-inputNumber>
+            <!-- État : Image présente -->
+            @if (imagePreviewUrl || imageUrl.value) {
+              <img [src]="imagePreviewUrl || imageUrl.value"
+                class="w-full h-full"
+                style="object-fit: cover; object-position: center; display: block;">
+                <p-button icon="pi pi-times"
+                  (click)="removeImage(); $event.stopPropagation()"
+                  pTooltip="Retirer l'image" tooltipPosition="left" [rounded]="true" severity="danger" styleClass="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity shadow-md">
+                </p-button>
+              }
             </div>
-            <div class="flex-1 min-w-[60px] sm:w-24">
-              <label [for]="'unit' + i" class="block text-xs font-medium mb-1 text-surface-600 dark:text-surface-300">
-                Unité
-              </label>
-              <input [id]="'unit' + i" type="text" pInputText formControlName="unit" placeholder="Ex: g"
-                class="w-full p-inputtext-sm" />
+
+            <!-- Options manuelles : URL et Upload -->
+            <div class="flex flex-col sm:flex-row gap-3 items-center">
+              <span class="p-input-icon-left flex-1 w-full">
+                <i class="pi pi-link text-surface-400"></i>
+                <input type="text" pInputText formControlName="imageUrl" placeholder="Ou coller une URL d'image..." autocomplete="off" class="w-full">
+              </span>
+
+              <span class="text-surface-500 font-medium hidden sm:block">OU</span>
+
+              <input type="file" #fileInput class="hidden" accept="image/*" (change)="onFileSelect($event)">
+              <p-button icon="pi pi-upload" label="Importer"
+                class="w-full sm:w-auto"
+                (click)="fileInput.click(); $event.preventDefault()" severity="secondary" [outlined]="true" [fluid]="true" styleClass="bg-surface-0">
+              </p-button>
             </div>
           </div>
+          <!-- FIN SECTION IMAGE -->
 
-          <div class="col-span-1 sm:col-span-1 flex justify-end items-end pb-[1px]">
-            <button pButton pRipple type="button" icon="pi pi-trash"
-              class="p-button-danger p-button-text p-button-sm p-button-rounded !w-8 !h-8 hover:bg-danger-50 dark:hover:bg-danger-900/50"
-              (click)="removeIngredient(i)" [disabled]="ingredients.length <= 1" aria-label="Supprimer cet ingrédient"
-              pTooltip="Supprimer" tooltipPosition="top">
-            </button>
-          </div>
         </div>
-      </div>
-      <div class="flex justify-start mt-4">
-        <button pButton pRipple type="button" icon="pi pi-plus" label="Ajouter un ingrédient"
-          class="p-button-sm p-button-outlined" (click)="addIngredient()">
-        </button>
-      </div>
-    </div>
 
-    <div class="flex justify-end gap-3 border-t border-surface-200 dark:border-surface-700 pt-5 mt-6">
-      <button pButton pRipple type="button" label="Annuler" class="p-button-secondary" (click)="closeDialog()">
-      </button>
-      <button pButton pRipple type="submit" [label]="isEditMode ? 'Mettre à jour' : 'Créer'" class="p-button-primary"
-        [disabled]="recipeForm.invalid || recipeForm.pending">
-      </button>
-    </div>
-  </form>
-</div>
+        <div class="border-t border-surface-200 dark:border-surface-700 pt-5 mt-5">
+          <h4 class="text-lg font-semibold mb-4 text-surface-700 dark:text-surface-200">Ingrédients</h4>
+          <div formArrayName="ingredients" class="space-y-4">
+            @for (ingredientGroup of ingredients.controls; track ingredientGroup; let i = $index) {
+              <div [formGroupName]="i" #ingredientRow
+                class="grid grid-cols-[1fr_auto] sm:grid-cols-[minmax(0,_1fr)_max-content_auto] gap-x-3 gap-y-2 items-end p-3 rounded-lg border border-surface-100 dark:border-surface-700 bg-surface-50 dark:bg-surface-800 shadow-sm hover:border-surface-200 dark:hover:border-surface-600 transition-colors duration-150 ease-in-out">
+                <div class="col-span-full sm:col-span-1">
+                  <label [for]="'name' + i" class="block text-xs font-medium mb-1 text-surface-600 dark:text-surface-300">
+                    Nom <span class="text-red-500">*</span>
+                  </label>
+                  <input [id]="'name' + i" type="text" pInputText formControlName="name" placeholder="Ex: Farine de blé"
+                    class="w-full p-inputtext-sm" />
+                  </div>
+                  <div class="col-span-1 sm:col-span-1 flex gap-2">
+                    <div class="flex-1 min-w-[60px] sm:w-24">
+                      <label [for]="'quantity' + i" class="block text-xs font-medium mb-1 text-surface-600 dark:text-surface-300">
+                        Qté
+                      </label>
+                      <p-inputnumber [inputId]="'quantity' + i" formControlName="quantity" mode="decimal" [minFractionDigits]="0"
+                        [maxFractionDigits]="2" [showButtons]="true" buttonLayout="stacked"
+                        decrementButtonClass="p-button-secondary p-button-outlined !p-0 !w-6"
+                        incrementButtonClass="p-button-secondary p-button-outlined !p-0 !w-6"
+                        incrementButtonIcon="pi pi-angle-up !text-xs" decrementButtonIcon="pi pi-angle-down !text-xs"
+                        placeholder="Ex: 100" inputStyleClass="p-inputtext-sm text-center w-full"
+                      styleClass="p-inputnumber-sm w-full"> </p-inputnumber>
+                    </div>
+                    <div class="flex-1 min-w-[60px] sm:w-24">
+                      <label [for]="'unit' + i" class="block text-xs font-medium mb-1 text-surface-600 dark:text-surface-300">
+                        Unité
+                      </label>
+                      <input [id]="'unit' + i" type="text" pInputText formControlName="unit" placeholder="Ex: g"
+                        class="w-full p-inputtext-sm" />
+                      </div>
+                    </div>
+                    <div class="col-span-1 sm:col-span-1 flex justify-end items-end pb-[1px]">
+                      <p-button type="button" icon="pi pi-trash"
+                        (click)="removeIngredient(i)" [disabled]="ingredients.length <= 1" aria-label="Supprimer cet ingrédient"
+                        pTooltip="Supprimer" tooltipPosition="top" severity="danger" [text]="true" size="small" [rounded]="true" styleClass="!w-8 !h-8 hover:bg-danger-50 dark:hover:bg-danger-900/50">
+                      </p-button>
+                    </div>
+                  </div>
+                }
+              </div>
+              <div class="flex justify-start mt-4">
+                <p-button type="button" icon="pi pi-plus" label="Ajouter un ingrédient" (click)="addIngredient()" size="small" [outlined]="true">
+                </p-button>
+              </div>
+            </div>
+
+            <div class="flex justify-end gap-3 border-t border-surface-200 dark:border-surface-700 pt-5 mt-6">
+              <p-button type="button" label="Annuler" (click)="closeDialog()" severity="secondary">
+              </p-button>
+              <p-button type="submit" [label]="isEditMode ? 'Mettre à jour' : 'Créer'"
+                [disabled]="recipeForm.invalid || recipeForm.pending">
+              </p-button>
+            </div>
+          </form>
+        </div>

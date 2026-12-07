@@ -1,4 +1,11 @@
-import { Component, NgZone, OnInit, OnDestroy, HostListener } from '@angular/core';
+import {
+  Component,
+  NgZone,
+  OnInit,
+  OnDestroy,
+  HostListener,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { CommonModule, Location } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
@@ -23,9 +30,18 @@ export interface Splitter {
 @Component({
   selector: 'app-recipe-splitter',
   standalone: true,
-  imports: [CommonModule, FormsModule, ButtonModule, ToastModule, TooltipModule, DialogModule, InputTextModule],
+  imports: [
+    CommonModule,
+    FormsModule,
+    ButtonModule,
+    ToastModule,
+    TooltipModule,
+    DialogModule,
+    InputTextModule,
+  ],
   templateUrl: './recipe-splitter.component.html',
-  providers: [MessageService]
+  changeDetection: ChangeDetectionStrategy.Eager,
+  providers: [MessageService],
 })
 export class ReceiptSplitterComponent implements OnInit, OnDestroy {
   step: number = 1;
@@ -56,16 +72,18 @@ export class ReceiptSplitterComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit() {
-    this.householdService.retrieveHousehold().subscribe((h: Household | null) => {
-      if (h) {
-        this.loadSavedReceipts();
-        this.financeService.loadFinanceData();
-        if (h.members && h.members.length > 0) {
-          this.members = h.members;
-          this.resetToHouseholdSplitters();
+    this.householdService
+      .retrieveHousehold()
+      .subscribe((h: Household | null) => {
+        if (h) {
+          this.loadSavedReceipts();
+          this.financeService.loadFinanceData();
+          if (h.members && h.members.length > 0) {
+            this.members = h.members;
+            this.resetToHouseholdSplitters();
+          }
         }
-      }
-    });
+      });
   }
 
   ngOnDestroy() {
@@ -101,7 +119,7 @@ export class ReceiptSplitterComponent implements OnInit, OnDestroy {
 
     if (this.trapActive) {
       this.trapActive = false;
-      
+
       this.zone.run(() => {
         if (this.isViewingPastReceipt) {
           this.step = 1;
@@ -135,23 +153,23 @@ export class ReceiptSplitterComponent implements OnInit, OnDestroy {
       storeName: '',
       items: [],
       totals: {},
-      status: 'DRAFT'
+      status: 'DRAFT',
     };
   }
 
   resetToHouseholdSplitters(): void {
-    this.activeSplitters = this.members.map(m => ({
+    this.activeSplitters = this.members.map((m) => ({
       id: m.id!,
       name: m.name,
       imageUrl: m.imageUrl,
-      isExtra: false
+      isExtra: false,
     }));
     this.recalculateEvenSplits();
   }
 
   recalculateEvenSplits(): void {
     const defaultSplit: number = 100 / this.activeSplitters.length;
-    this.activeSplitters.forEach(s => {
+    this.activeSplitters.forEach((s) => {
       this.splitPercentages[s.id] = defaultSplit;
       this.memberTotals[s.id] = 0;
     });
@@ -160,9 +178,11 @@ export class ReceiptSplitterComponent implements OnInit, OnDestroy {
   loadSavedReceipts(): void {
     this.receiptService.getAllReceipts().subscribe({
       next: (receipts) => {
-        this.pastReceipts = receipts.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+        this.pastReceipts = receipts.sort(
+          (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
+        );
       },
-      error: (err) => console.error("Error loading receipts:", err)
+      error: (err) => console.error('Error loading receipts:', err),
     });
   }
 
@@ -177,7 +197,7 @@ export class ReceiptSplitterComponent implements OnInit, OnDestroy {
           this.receiptTax = res.totalReceiptTaxes || 0.0;
           this.currentReceipt.items = res.items.map((item: any) => ({
             ...item,
-            assignmentType: 'grocery'
+            assignmentType: 'grocery',
           }));
           this.step = 2;
           this.isViewingPastReceipt = false;
@@ -187,11 +207,19 @@ export class ReceiptSplitterComponent implements OnInit, OnDestroy {
         error: (err) => {
           this.loading = false;
           if (err.status === 429) {
-            this.messageService.add({ severity: 'warn', summary: 'Limite atteinte', detail: "L'IA doit faire une pause. Réessayez dans une minute." });
+            this.messageService.add({
+              severity: 'warn',
+              summary: 'Limite atteinte',
+              detail: "L'IA doit faire une pause. Réessayez dans une minute.",
+            });
           } else {
-            this.messageService.add({ severity: 'error', summary: 'Erreur', detail: "Impossible d'analyser le reçu." });
+            this.messageService.add({
+              severity: 'error',
+              summary: 'Erreur',
+              detail: "Impossible d'analyser le reçu.",
+            });
           }
-        }
+        },
       });
     }
   }
@@ -206,10 +234,16 @@ export class ReceiptSplitterComponent implements OnInit, OnDestroy {
   }
 
   markAllAsGrocery(): void {
-    this.currentReceipt.items.forEach((item: ReceiptItem) => item.assignmentType = 'grocery');
+    this.currentReceipt.items.forEach(
+      (item: ReceiptItem) => (item.assignmentType = 'grocery')
+    );
   }
 
-  setAssignment(item: ReceiptItem, type: 'individual' | 'grocery' | 'split', assigneeId?: number): void {
+  setAssignment(
+    item: ReceiptItem,
+    type: 'individual' | 'grocery' | 'split',
+    assigneeId?: number
+  ): void {
     item.assignmentType = type;
     if (assigneeId !== undefined) {
       item.assigneeId = assigneeId;
@@ -219,11 +253,13 @@ export class ReceiptSplitterComponent implements OnInit, OnDestroy {
   onSplitChange(changedId: number, newValue: number): void {
     if (newValue === null || newValue === undefined) return;
     this.splitPercentages[changedId] = newValue;
-    
+
     if (this.activeSplitters.length === 2) {
-      const otherPerson = this.activeSplitters.find(s => s.id !== changedId);
+      const otherPerson = this.activeSplitters.find((s) => s.id !== changedId);
       if (otherPerson) {
-        this.splitPercentages[otherPerson.id] = parseFloat((100 - newValue).toFixed(2));
+        this.splitPercentages[otherPerson.id] = parseFloat(
+          (100 - newValue).toFixed(2)
+        );
       }
     }
   }
@@ -239,7 +275,7 @@ export class ReceiptSplitterComponent implements OnInit, OnDestroy {
       this.activeSplitters.push({
         id: newId,
         name: this.newPersonName.trim(),
-        isExtra: true
+        isExtra: true,
       });
       this.recalculateEvenSplits();
       this.showAddPersonDialog = false;
@@ -248,42 +284,49 @@ export class ReceiptSplitterComponent implements OnInit, OnDestroy {
 
   calculateTotals(): void {
     this.groceryTotal = 0;
-    this.activeSplitters.forEach(s => {
+    this.activeSplitters.forEach((s) => {
       this.memberTotals[s.id] = 0;
     });
 
     const totalTaxableAmount = this.currentReceipt.items
-      .filter(item => item.taxable)
+      .filter((item) => item.taxable)
       .reduce((sum, item) => sum + item.price, 0);
 
     this.currentReceipt.items.forEach((item: ReceiptItem) => {
       let finalPrice = item.price;
       if (item.taxable && totalTaxableAmount > 0) {
-        finalPrice += (item.price / totalTaxableAmount) * (this.receiptTax || 0);
+        finalPrice +=
+          (item.price / totalTaxableAmount) * (this.receiptTax || 0);
       }
 
       if (item.assignmentType === 'grocery') {
         this.groceryTotal += finalPrice;
-      } else if (item.assignmentType === 'individual' && item.assigneeId !== undefined) {
+      } else if (
+        item.assignmentType === 'individual' &&
+        item.assigneeId !== undefined
+      ) {
         if (this.memberTotals[item.assigneeId] !== undefined) {
           this.memberTotals[item.assigneeId] += finalPrice;
         }
       } else if (item.assignmentType === 'split') {
-        this.activeSplitters.forEach(s => {
-          const splitAmount: number = finalPrice * ((this.splitPercentages[s.id] || 0) / 100);
+        this.activeSplitters.forEach((s) => {
+          const splitAmount: number =
+            finalPrice * ((this.splitPercentages[s.id] || 0) / 100);
           this.memberTotals[s.id] += splitAmount;
         });
       }
     });
 
     this.currentReceipt.totals = { grocery: this.groceryTotal };
-    this.activeSplitters.forEach(s => {
+    this.activeSplitters.forEach((s) => {
       if (s.isExtra) {
-        this.currentReceipt.totals[`EXTRA_${s.id}_${s.name}`] = this.memberTotals[s.id];
+        this.currentReceipt.totals[`EXTRA_${s.id}_${s.name}`] =
+          this.memberTotals[s.id];
       } else {
         this.currentReceipt.totals[s.id.toString()] = this.memberTotals[s.id];
       }
-      this.currentReceipt.totals[`SPLIT_PCT_${s.id}`] = this.splitPercentages[s.id];
+      this.currentReceipt.totals[`SPLIT_PCT_${s.id}`] =
+        this.splitPercentages[s.id];
     });
 
     this.step = 4;
@@ -292,26 +335,28 @@ export class ReceiptSplitterComponent implements OnInit, OnDestroy {
 
   getGrandTotal(): number {
     let total = this.groceryTotal;
-    this.activeSplitters.forEach(s => total += (this.memberTotals[s.id] || 0));
+    this.activeSplitters.forEach(
+      (s) => (total += this.memberTotals[s.id] || 0)
+    );
     return total;
   }
 
-reconstructExtrasFromReceipt(receipt: Receipt): void {
+  reconstructExtrasFromReceipt(receipt: Receipt): void {
     this.resetToHouseholdSplitters();
     if (receipt.totals) {
-      Object.keys(receipt.totals).forEach(key => {
+      Object.keys(receipt.totals).forEach((key) => {
         if (key.startsWith('EXTRA_')) {
           const [prefix, idStr, ...nameParts] = key.split('_');
           const id = parseInt(idStr, 10);
           const name = nameParts.join('_');
-          
-          if (!this.activeSplitters.find(s => s.id === id)) {
+
+          if (!this.activeSplitters.find((s) => s.id === id)) {
             this.activeSplitters.push({ id, name, isExtra: true });
           }
         }
       });
       let hasSavedPcts = false;
-      this.activeSplitters.forEach(s => {
+      this.activeSplitters.forEach((s) => {
         const savedPct = receipt.totals[`SPLIT_PCT_${s.id}`];
         if (savedPct !== undefined) {
           this.splitPercentages[s.id] = savedPct;
@@ -335,13 +380,15 @@ reconstructExtrasFromReceipt(receipt: Receipt): void {
   viewReceipt(receipt: Receipt): void {
     this.currentReceipt = JSON.parse(JSON.stringify(receipt));
     this.reconstructExtrasFromReceipt(this.currentReceipt);
-    
+
     this.groceryTotal = this.currentReceipt.totals['grocery'] || 0;
-    this.activeSplitters.forEach(s => {
+    this.activeSplitters.forEach((s) => {
       if (s.isExtra) {
-        this.memberTotals[s.id] = this.currentReceipt.totals[`EXTRA_${s.id}_${s.name}`] || 0;
+        this.memberTotals[s.id] =
+          this.currentReceipt.totals[`EXTRA_${s.id}_${s.name}`] || 0;
       } else {
-        this.memberTotals[s.id] = this.currentReceipt.totals[s.id.toString()] || 0;
+        this.memberTotals[s.id] =
+          this.currentReceipt.totals[s.id.toString()] || 0;
       }
     });
     this.step = 4;
@@ -365,7 +412,10 @@ reconstructExtrasFromReceipt(receipt: Receipt): void {
 
   // 2. Montant déduit pour atteindre 0$ (part prélevée sur le fonds disponible)
   get amountToReachZero(): number {
-    if (this.currentReceipt.totals && this.currentReceipt.totals['amountToReachZero'] !== undefined) {
+    if (
+      this.currentReceipt.totals &&
+      this.currentReceipt.totals['amountToReachZero'] !== undefined
+    ) {
       return this.currentReceipt.totals['amountToReachZero'];
     }
     const balance = this.fundBalanceAtTime;
@@ -375,7 +425,10 @@ reconstructExtrasFromReceipt(receipt: Receipt): void {
 
   // 3. Montant à découvert (l'excédent non couvert par le fonds)
   get overdraftAmount(): number {
-    if (this.currentReceipt.totals && this.currentReceipt.totals['overdraftAmount'] !== undefined) {
+    if (
+      this.currentReceipt.totals &&
+      this.currentReceipt.totals['overdraftAmount'] !== undefined
+    ) {
       return this.currentReceipt.totals['overdraftAmount'];
     }
     const balance = this.fundBalanceAtTime;
@@ -385,7 +438,10 @@ reconstructExtrasFromReceipt(receipt: Receipt): void {
 
   // 4. Solde restant dans le fonds après la facture
   get fundBalanceAfter(): number {
-    if (this.currentReceipt.totals && this.currentReceipt.totals['groceryFundBalanceAfter'] !== undefined) {
+    if (
+      this.currentReceipt.totals &&
+      this.currentReceipt.totals['groceryFundBalanceAfter'] !== undefined
+    ) {
       return this.currentReceipt.totals['groceryFundBalanceAfter'];
     }
     return Math.round((this.fundBalanceAtTime - this.groceryTotal) * 100) / 100;
@@ -393,7 +449,10 @@ reconstructExtrasFromReceipt(receipt: Receipt): void {
 
   // Reconstitution historique à rebours (si pas d'instantané présent dans la facture)
   getHistoricalGroceryBalance(): number {
-    if (this.currentReceipt.totals && this.currentReceipt.totals['groceryFundBalanceAtTime'] !== undefined) {
+    if (
+      this.currentReceipt.totals &&
+      this.currentReceipt.totals['groceryFundBalanceAtTime'] !== undefined
+    ) {
       return this.currentReceipt.totals['groceryFundBalanceAtTime'];
     }
 
@@ -406,7 +465,7 @@ reconstructExtrasFromReceipt(receipt: Receipt): void {
     let reconstructed = currentBalance;
     const allTxs = this.financeService.groceryTransactions();
 
-    allTxs.forEach(tx => {
+    allTxs.forEach((tx) => {
       const txTime = new Date(tx.date).getTime();
       if (txTime > receiptTimestamp) {
         if (tx.transactionType === 'SPEND') {
@@ -424,10 +483,12 @@ reconstructExtrasFromReceipt(receipt: Receipt): void {
     this.currentReceipt.status = 'COMPLETED';
 
     // Fige définitivement les données d'époque dans totals
-    this.currentReceipt.totals['groceryFundBalanceAtTime'] = this.fundBalanceAtTime;
+    this.currentReceipt.totals['groceryFundBalanceAtTime'] =
+      this.fundBalanceAtTime;
     this.currentReceipt.totals['amountToReachZero'] = this.amountToReachZero;
     this.currentReceipt.totals['overdraftAmount'] = this.overdraftAmount;
-    this.currentReceipt.totals['groceryFundBalanceAfter'] = this.fundBalanceAfter;
+    this.currentReceipt.totals['groceryFundBalanceAfter'] =
+      this.fundBalanceAfter;
 
     this.processSaveRequest('Facture finalisée et assignée !');
   }
@@ -435,39 +496,60 @@ reconstructExtrasFromReceipt(receipt: Receipt): void {
   private processSaveRequest(successMessage: string): void {
     this.loading = true;
     const request = this.currentReceipt.id
-      ? this.receiptService.updateReceipt(this.currentReceipt.id, this.currentReceipt)
+      ? this.receiptService.updateReceipt(
+          this.currentReceipt.id,
+          this.currentReceipt
+        )
       : this.receiptService.saveReceipt(this.currentReceipt);
 
     request.subscribe({
       next: () => {
         // Enregistre la transaction de dépense uniquement pour les nouvelles factures finalisées
-        if (this.currentReceipt.status === 'COMPLETED' && this.groceryTotal > 0 && !this.isViewingPastReceipt) {
-          const currentUser = this.financeService.householdMembers().find(m => m.isCurrentUser);
+        if (
+          this.currentReceipt.status === 'COMPLETED' &&
+          this.groceryTotal > 0 &&
+          !this.isViewingPastReceipt
+        ) {
+          const currentUser = this.financeService
+            .householdMembers()
+            .find((m) => m.isCurrentUser);
           if (currentUser) {
-            this.financeService.addGroceryTransaction({
-              userId: currentUser.userId,
-              storeName: this.currentReceipt.storeName || 'Épicerie',
-              description: `Facture ${this.currentReceipt.storeName || 'Épicerie'}`,
-              amount: this.groceryTotal,
-              transactionType: 'SPEND',
-              date: this.currentReceipt.date || new Date().toISOString()
-            }).subscribe();
+            this.financeService
+              .addGroceryTransaction({
+                userId: currentUser.userId,
+                storeName: this.currentReceipt.storeName || 'Épicerie',
+                description: `Facture ${
+                  this.currentReceipt.storeName || 'Épicerie'
+                }`,
+                amount: this.groceryTotal,
+                transactionType: 'SPEND',
+                date: this.currentReceipt.date || new Date().toISOString(),
+              })
+              .subscribe();
           }
         }
-        this.releaseTrap(); 
+        this.releaseTrap();
         this.step = 1;
         this.isViewingPastReceipt = false;
         this.receiptTax = 0;
         this.currentReceipt = this.getEmptyReceipt();
         this.resetToHouseholdSplitters();
         this.loadSavedReceipts();
-        this.messageService.add({ severity: 'success', summary: 'Succès', detail: successMessage });
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Succès',
+          detail: successMessage,
+        });
         this.loading = false;
       },
       error: () => {
-        this.messageService.add({ severity: 'error', summary: 'Erreur', detail: 'Impossible de sauvegarder.' });
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur',
+          detail: 'Impossible de sauvegarder.',
+        });
         this.loading = false;
-      }
+      },
     });
   }
 
@@ -475,7 +557,9 @@ reconstructExtrasFromReceipt(receipt: Receipt): void {
     if (item.assignmentType === 'grocery') return 'Compte Conjoint (Épicerie)';
     if (item.assignmentType === 'split') return 'Partagé (Prorata)';
     if (item.assignmentType === 'individual' && item.assigneeId !== undefined) {
-      const splitter = this.activeSplitters.find(s => s.id === item.assigneeId);
+      const splitter = this.activeSplitters.find(
+        (s) => s.id === item.assigneeId
+      );
       return splitter ? `Individuel : ${splitter.name}` : 'Individuel';
     }
     return 'Non assigné';

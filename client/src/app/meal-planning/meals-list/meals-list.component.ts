@@ -1,10 +1,19 @@
-import { Component, OnInit, LOCALE_ID, Inject, EventEmitter, Input, Output } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  LOCALE_ID,
+  Inject,
+  EventEmitter,
+  Input,
+  Output,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { SharedModule } from '../../shared.module';
 import { Meal } from '../../model/meals';
 import { MealService } from '../../service/meal.service';
 import { ConfirmationService, MessageService } from 'primeng/api';
-import { MealAssignDialogComponent } from "../meal-assign-dialog/meal-assign-dialog.component"
+import { MealAssignDialogComponent } from '../meal-assign-dialog/meal-assign-dialog.component';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { ToastModule } from 'primeng/toast';
 import { ProgressSpinnerModule } from 'primeng/progressspinner';
@@ -17,16 +26,20 @@ import { MealCardComponent } from '../meal-card/meal-card.component';
 import { MoveMealComponent } from '../move-meal/move-meal.component';
 import { HouseholdService } from '../../service/household.service';
 import { HouseholdMember } from '../../model/household';
-import { WeekNavigationControlComponent, WeekDayContext, WeekRangeEvent } from '../../shared/week-navigation-control/week-navigation-control.component';
+import {
+  WeekNavigationControlComponent,
+  WeekDayContext,
+  WeekRangeEvent,
+} from '../../shared/week-navigation-control/week-navigation-control.component';
 import { AiMealPlannerDialogComponent } from '../../ai-meal-planner-dialog/ai-meal-planner-dialog.component';
 
-import { 
-  CdkDragDrop, 
-  CdkDrag, 
-  CdkDropList, 
-  CdkDropListGroup, 
-  CdkDragPreview, 
-  CdkDragPlaceholder 
+import {
+  CdkDragDrop,
+  CdkDrag,
+  CdkDropList,
+  CdkDropListGroup,
+  CdkDragPreview,
+  CdkDragPlaceholder,
 } from '@angular/cdk/drag-drop';
 
 @Component({
@@ -45,32 +58,29 @@ import {
     CdkDropList,
     CdkDrag,
     CdkDragPreview,
-    CdkDragPlaceholder
+    CdkDragPlaceholder,
   ],
   templateUrl: './meals-list.component.html',
   styleUrls: ['./meals-list.component.css'],
-  providers: [
-    ConfirmationService,
-    MessageService,
-    DatePipe
-  ]
+  changeDetection: ChangeDetectionStrategy.Eager,
+  providers: [ConfirmationService, MessageService, DatePipe],
 })
 export class MealsListComponent implements OnInit {
-
-  @Output() weekDaySelect: EventEmitter<WeekDayContext | null> = new EventEmitter();
+  @Output() weekDaySelect: EventEmitter<WeekDayContext | null> =
+    new EventEmitter();
   @Input() enableDateSelection: boolean = false;
   @Input() enableCardModification: boolean = true;
   @Input() initialSelectedDay: Date | null = null;
-  
+
   selectedDay: WeekDayContext | null = null;
   errorLoading: boolean = false;
-  
+
   isDraggingCard: boolean = false;
-  
+
   private mealsMap = new Map<string, Meal>();
   private currentStartDate: Date | null = null;
   private currentEndDate: Date | null = null;
-  
+
   householdMembersBirthdays: Date[] = [];
   householdMembers: HouseholdMember[] = [];
   today: string = new Date().toISOString().slice(0, 10);
@@ -87,18 +97,24 @@ export class MealsListComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
-    if(this.initialSelectedDay){
+    if (this.initialSelectedDay) {
       this.selectedDay = {
         id: -1,
         date: this.initialSelectedDay,
-        formattedDate: this.datePipe.transform(this.initialSelectedDay, 'EEEE d MMMM', this.locale) || '',
-        isoDate: this.datePipe.transform(this.initialSelectedDay, 'yyyy-MM-dd') || '',
+        formattedDate:
+          this.datePipe.transform(
+            this.initialSelectedDay,
+            'EEEE d MMMM',
+            this.locale
+          ) || '',
+        isoDate:
+          this.datePipe.transform(this.initialSelectedDay, 'yyyy-MM-dd') || '',
         isBirthday: false,
-        isToday: false
+        isToday: false,
       };
     }
 
-    this.householdService.retrieveHousehold().subscribe(household => {
+    this.householdService.retrieveHousehold().subscribe((household) => {
       if (household?.members) {
         this.householdMembers = household.members;
         this.householdMembersBirthdays = household.members
@@ -107,15 +123,15 @@ export class MealsListComponent implements OnInit {
             try {
               const birthday = new Date(member.birthDay);
               if (isNaN(birthday.getTime())) return null;
-              birthday.setFullYear(new Date().getFullYear()); 
-              birthday.setHours(0, 0, 0, 0); 
+              birthday.setFullYear(new Date().getFullYear());
+              birthday.setHours(0, 0, 0, 0);
               return birthday;
             } catch (error) {
-                return null;
+              return null;
             }
           })
           .filter((date): date is Date => date !== null);
-      } else { 
+      } else {
         this.householdMembersBirthdays = [];
       }
     });
@@ -130,36 +146,42 @@ export class MealsListComponent implements OnInit {
   loadMealsForWeek(): void {
     if (!this.currentStartDate || !this.currentEndDate) return;
 
-    this.selectedDay = null; 
+    this.selectedDay = null;
     this.errorLoading = false;
-    this.mealsMap.clear(); 
+    this.mealsMap.clear();
 
     const startDateMillis = this.currentStartDate.getTime();
-    const endDateMillis = this.currentEndDate.getTime() + (24 * 60 * 60 * 1000);
+    const endDateMillis = this.currentEndDate.getTime() + 24 * 60 * 60 * 1000;
 
-    this.mealService.getMealsByDateRange(startDateMillis, endDateMillis).subscribe({
-      next: (meals) => {
-        meals.forEach(meal => {
-          const mealDate = new Date(meal.date);
-          const mealIsoDate = this.datePipe.transform(mealDate, 'yyyy-MM-dd');
-          if (mealIsoDate) {
-            this.mealsMap.set(mealIsoDate, meal);
-          }
-        });
+    this.mealService
+      .getMealsByDateRange(startDateMillis, endDateMillis)
+      .subscribe({
+        next: (meals) => {
+          meals.forEach((meal) => {
+            const mealDate = new Date(meal.date);
+            const mealIsoDate = this.datePipe.transform(mealDate, 'yyyy-MM-dd');
+            if (mealIsoDate) {
+              this.mealsMap.set(mealIsoDate, meal);
+            }
+          });
 
-        setTimeout(() => {
-          const el = document.getElementById("today");
-          if (el) {
-            el.scrollIntoView({ behavior: 'smooth' });
-          }
-        }, 400);
-      },
-      error: (err) => {
-        this.errorLoading = true;
-        this.messageService.add({ severity: 'error', summary: 'Erreur', detail: 'Impossible de charger le plan de repas.' });
-        console.error("Error loading meals:", err);
-      }
-    });
+          setTimeout(() => {
+            const el = document.getElementById('today');
+            if (el) {
+              el.scrollIntoView({ behavior: 'smooth' });
+            }
+          }, 400);
+        },
+        error: (err) => {
+          this.errorLoading = true;
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Erreur',
+            detail: 'Impossible de charger le plan de repas.',
+          });
+          console.error('Error loading meals:', err);
+        },
+      });
   }
 
   getMealForDay(isoDate: string): Meal | undefined {
@@ -169,19 +191,23 @@ export class MealsListComponent implements OnInit {
   getBorderClass(day: WeekDayContext): string {
     if (!this.enableCardModification) {
       if (day.id === this.selectedDay?.id) {
-        return "selected";
+        return 'selected';
       }
-      return "";
-    } 
+      return '';
+    }
     return this.getPositionInCycle(day.date) || '';
   }
 
-  getPositionInCycle(date: Date): "first" | "today" | "last" | null {
+  getPositionInCycle(date: Date): 'first' | 'today' | 'last' | null {
     const cycleStartUTC = Date.UTC(2024, 0, 1);
-    const dateUTC = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+    const dateUTC = Date.UTC(
+      date.getUTCFullYear(),
+      date.getUTCMonth(),
+      date.getUTCDate()
+    );
     let compareDate = date.toISOString().slice(0, 10);
-    
-    if (compareDate === this.today) return "today";
+
+    if (compareDate === this.today) return 'today';
 
     const msInDay = 24 * 60 * 60 * 1000;
     const daysSinceStart = Math.floor((dateUTC - cycleStartUTC) / msInDay);
@@ -191,8 +217,8 @@ export class MealsListComponent implements OnInit {
     const cycleLength = 14;
     const position = daysSinceStart % cycleLength;
 
-    if (position === 0) return "first";
-    if (position === cycleLength - 1) return "last";
+    if (position === 0) return 'first';
+    if (position === cycleLength - 1) return 'last';
     return null;
   }
 
@@ -207,95 +233,123 @@ export class MealsListComponent implements OnInit {
 
   confirmAssignMeal(day: WeekDayContext): void {
     const meal = this.getMealForDay(day.isoDate);
-    if(meal === undefined) return;
-    
-    this.dialogService.open(MealAssignDialogComponent, {
-      data: { householdMembers: this.householdMembers },
-      dismissableMask: true,
-      modal:true
-    }).onClose.subscribe((result) => {
-      if(result !== null && !result) return;
+    if (meal === undefined) return;
 
-      meal.isThawingNeeded = result.isThawingNeeded;
-      this.mealService.assignMeal(meal, result === null ? 0 : result).subscribe(() => {
-        this.loadMealsForWeek();
+    this.dialogService
+      .open(MealAssignDialogComponent, {
+        data: { householdMembers: this.householdMembers },
+        dismissableMask: true,
+        modal: true,
+      })
+      ?.onClose.subscribe((result) => {
+        if (result !== null && !result) return;
+
+        meal.isThawingNeeded = result.isThawingNeeded;
+        this.mealService
+          .assignMeal(meal, result === null ? 0 : result)
+          .subscribe(() => {
+            this.loadMealsForWeek();
+          });
       });
-    });
   }
-assignMeal(date: Date, existingMeal?: Meal): void {
-  const dialogRef: DynamicDialogRef | undefined = this.dialogService.open(AssignMealComponent, {
-    width: '92vw',
-    style: { maxWidth: '580px', maxHeight: '88dvh', margin: 'auto' },
-    modal: true,
-    showHeader: false,
-    dismissableMask: true,
-    contentStyle: { 
-      'max-height': '88dvh', 
-      'height': '88dvh', 
-      'overflow': 'hidden', 
-      'padding': '0', 
-      'border-radius': '1.5rem' 
-    },
-    baseZIndex: 10000,
-    data: {
-      date: date,
-      meal: existingMeal
-    }
-  });
-
-  if (dialogRef) {
-    dialogRef.onClose.subscribe((result?: { recipe: Recipe, date: Date, location: string, isThawingNeeded: boolean, assignee: any }) => {
-      if (result && result.recipe && result.date && result.location !== undefined) {
-        const mealToSave: Meal = {
-          id: existingMeal?.id,
-          recipe: result.recipe,
-          date: result.date,
-          location: result.location,
-          assignedUser: result.assignee,
-          isThawingNeeded: result.isThawingNeeded
-        };
-        this.saveAssignedMeal(mealToSave);
+  assignMeal(date: Date, existingMeal?: Meal): void {
+    const dialogRef: DynamicDialogRef | null = this.dialogService.open(
+      AssignMealComponent,
+      {
+        width: '92vw',
+        style: { maxWidth: '580px', maxHeight: '88dvh', margin: 'auto' },
+        modal: true,
+        showHeader: false,
+        dismissableMask: true,
+        contentStyle: {
+          'max-height': '88dvh',
+          height: '88dvh',
+          overflow: 'hidden',
+          padding: '0',
+          'border-radius': '1.5rem',
+        },
+        baseZIndex: 10000,
+        data: {
+          date: date,
+          meal: existingMeal,
+        },
       }
-    });
+    );
+
+    if (dialogRef) {
+      dialogRef?.onClose.subscribe(
+        (result?: {
+          recipe: Recipe;
+          date: Date;
+          location: string;
+          isThawingNeeded: boolean;
+          assignee: any;
+        }) => {
+          if (
+            result &&
+            result.recipe &&
+            result.date &&
+            result.location !== undefined
+          ) {
+            const mealToSave: Meal = {
+              id: existingMeal?.id,
+              recipe: result.recipe,
+              date: result.date,
+              location: result.location,
+              assignedUser: result.assignee,
+              isThawingNeeded: result.isThawingNeeded,
+            };
+            this.saveAssignedMeal(mealToSave);
+          }
+        }
+      );
+    }
   }
-}
 
   openAiPlannerDialog(): void {
     const aiRef = this.dialogService.open(AiMealPlannerDialogComponent, {
-        header: 'Planificateur IA de la semaine',
-        width: '90%',
-        modal: true,
-        dismissableMask: true,
-        contentStyle: {"max-height": "80vh", "overflow": "auto"},
-        baseZIndex: 10001,
-        data: {
-          startDate: this.currentStartDate 
-        }
+      header: 'Planificateur IA de la semaine',
+      width: '90%',
+      modal: true,
+      dismissableMask: true,
+      contentStyle: { 'max-height': '80vh', overflow: 'auto' },
+      baseZIndex: 10001,
+      data: {
+        startDate: this.currentStartDate,
+      },
     });
 
-    aiRef.onClose.subscribe((success: boolean) => {
-        if (success) {
-            this.loadMealsForWeek();
-        }
+    aiRef?.onClose.subscribe((success: boolean) => {
+      if (success) {
+        this.loadMealsForWeek();
+      }
     });
   }
 
   private saveAssignedMeal(meal: Meal): void {
     const saveObservable = meal.id
-        ? this.mealService.updateMeal(meal)
-        : this.mealService.addMeal(meal);
+      ? this.mealService.updateMeal(meal)
+      : this.mealService.addMeal(meal);
 
     saveObservable.subscribe({
       next: () => {
         const action = meal.id ? 'mis à jour' : 'assigné';
-        this.messageService.add({ severity: 'success', summary: 'Succès', detail: `Repas "${meal.recipe.name}" ${action}.` });
-        this.loadMealsForWeek(); 
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Succès',
+          detail: `Repas "${meal.recipe.name}" ${action}.`,
+        });
+        this.loadMealsForWeek();
       },
       error: (err) => {
         const action = meal.id ? 'mettre à jour' : 'assigner';
         console.error(`Error ${action} meal:`, err);
-        this.messageService.add({ severity: 'error', summary: 'Erreur', detail: `Impossible de ${action} le repas.` });
-      }
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur',
+          detail: `Impossible de ${action} le repas.`,
+        });
+      },
     });
   }
 
@@ -305,9 +359,9 @@ assignMeal(date: Date, existingMeal?: Meal): void {
       width: '90%',
       modal: true,
       dismissableMask: true,
-      data: { date: date, meal: meal }
+      data: { date: date, meal: meal },
     });
-    ref.onClose.subscribe((result: Meal | null) => {
+    ref?.onClose.subscribe((result: Meal | null) => {
       if (result) {
         this.loadMealsForWeek();
       }
@@ -317,17 +371,21 @@ assignMeal(date: Date, existingMeal?: Meal): void {
   confirmRemoveMeal(event: Event, meal: Meal | undefined): void {
     if (!meal || !meal.id) return;
 
-    const formattedDate = this.datePipe.transform(meal.date, 'EEEE d MMMM', this.locale) || 'cette date';
+    const formattedDate =
+      this.datePipe.transform(meal.date, 'EEEE d MMMM', this.locale) ||
+      'cette date';
     this.confirmationService.confirm({
       target: event.target as EventTarget,
-      message: `Êtes-vous sûr de vouloir supprimer le repas "${meal.recipe?.name || 'ce repas'}" prévu pour le ${formattedDate} ?`,
+      message: `Êtes-vous sûr de vouloir supprimer le repas "${
+        meal.recipe?.name || 'ce repas'
+      }" prévu pour le ${formattedDate} ?`,
       header: 'Confirmation de suppression',
       icon: 'pi pi-exclamation-triangle',
       acceptLabel: 'Oui',
       rejectLabel: 'Non',
       accept: () => {
         this.removeMeal(meal);
-      }
+      },
     });
   }
 
@@ -335,15 +393,27 @@ assignMeal(date: Date, existingMeal?: Meal): void {
     if (!meal.id) return;
     this.mealService.deleteMeal(meal.id).subscribe({
       next: () => {
-        this.messageService.add({ severity: 'success', summary: 'Succès', detail: 'Repas supprimé.' });
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Succès',
+          detail: 'Repas supprimé.',
+        });
         const mealDate = new Date(meal.date);
-        const mealIsoDate = this.datePipe.transform(mealDate, 'yyyy-MM-dd', 'UTC');
-        this.mealsMap.delete(mealIsoDate!); 
+        const mealIsoDate = this.datePipe.transform(
+          mealDate,
+          'yyyy-MM-dd',
+          'UTC'
+        );
+        this.mealsMap.delete(mealIsoDate!);
       },
       error: (err) => {
-        console.error("Error deleting meal:", err);
-        this.messageService.add({ severity: 'error', summary: 'Erreur', detail: 'Impossible de supprimer le repas.' });
-      }
+        console.error('Error deleting meal:', err);
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur',
+          detail: 'Impossible de supprimer le repas.',
+        });
+      },
     });
   }
 
@@ -356,8 +426,11 @@ assignMeal(date: Date, existingMeal?: Meal): void {
   }
 
   onDrop(event: CdkDragDrop<any>) {
-    if (event.previousContainer === event.container || event.container.data === 'cancel') {
-      return; 
+    if (
+      event.previousContainer === event.container ||
+      event.container.data === 'cancel'
+    ) {
+      return;
     }
 
     const sourceMeal = event.item.data as Meal;
@@ -370,9 +443,15 @@ assignMeal(date: Date, existingMeal?: Meal): void {
 
     this.mealsMap.delete(sourceDay.isoDate);
     if (targetMeal) {
-        this.mealsMap.set(sourceDay.isoDate, { ...targetMeal, date: new Date(sourceDay.date) });
+      this.mealsMap.set(sourceDay.isoDate, {
+        ...targetMeal,
+        date: new Date(sourceDay.date),
+      });
     }
-    this.mealsMap.set(targetDay.isoDate, { ...sourceMeal, date: new Date(targetDay.date) });
+    this.mealsMap.set(targetDay.isoDate, {
+      ...sourceMeal,
+      date: new Date(targetDay.date),
+    });
 
     const requestDate = new Date(targetDay.date);
     const formattedDateString = requestDate.toISOString().split('T')[0];
@@ -380,26 +459,42 @@ assignMeal(date: Date, existingMeal?: Meal): void {
     if (targetMeal) {
       this.mealService.swapMeal(sourceMeal, requestDate).subscribe({
         next: () => {
-          this.messageService.add({ severity: 'success', summary: 'Succès', detail: 'Repas échangés !' });
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Succès',
+            detail: 'Repas échangés !',
+          });
           this.loadMealsForWeek();
         },
         error: (err) => {
           console.error(err);
-          this.messageService.add({ severity: 'error', summary: 'Erreur', detail: 'Échec de l\'échange.' });
-          this.loadMealsForWeek(); 
-        }
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Erreur',
+            detail: "Échec de l'échange.",
+          });
+          this.loadMealsForWeek();
+        },
       });
     } else {
       this.mealService.moveMeal(sourceMeal, requestDate).subscribe({
         next: () => {
-          this.messageService.add({ severity: 'success', summary: 'Succès', detail: 'Repas déplacé !' });
-          this.loadMealsForWeek(); 
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Succès',
+            detail: 'Repas déplacé !',
+          });
+          this.loadMealsForWeek();
         },
         error: (err) => {
           console.error(err);
-          this.messageService.add({ severity: 'error', summary: 'Erreur', detail: 'Échec du déplacement.' });
-          this.loadMealsForWeek(); 
-        }
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Erreur',
+            detail: 'Échec du déplacement.',
+          });
+          this.loadMealsForWeek();
+        },
       });
     }
   }

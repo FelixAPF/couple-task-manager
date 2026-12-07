@@ -1,6 +1,15 @@
-import { Component, OnInit, inject } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  inject,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { ConfirmationService, MessageService } from 'primeng/api';
-import { DialogService, DynamicDialogConfig, DynamicDialogRef } from 'primeng/dynamicdialog';
+import {
+  DialogService,
+  DynamicDialogConfig,
+  DynamicDialogRef,
+} from 'primeng/dynamicdialog';
 import { SharedModule } from '../../../shared.module';
 import { Contact, Transaction } from '../../../model/contact';
 import { ContactService } from '../../../service/contact.service';
@@ -10,6 +19,7 @@ import { TransactionFormDialogComponent } from '../transaction-form-dialog/trans
   selector: 'app-contact-details-dialog',
   standalone: true,
   imports: [SharedModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './contact-details-dialog.component.html',
 })
 export class ContactDetailsDialogComponent implements OnInit {
@@ -21,7 +31,7 @@ export class ContactDetailsDialogComponent implements OnInit {
   private messageService = inject(MessageService);
 
   contact!: Contact;
-  private transactionDialogRef: DynamicDialogRef | undefined;
+  private transactionDialogRef: DynamicDialogRef | null;
 
   ngOnInit(): void {
     this.contact = this.config.data.contact;
@@ -29,18 +39,21 @@ export class ContactDetailsDialogComponent implements OnInit {
 
   openAddEditTransactionDialog(transaction?: Transaction): void {
     const isEdit = !!transaction;
-    this.transactionDialogRef = this.dialogService.open(TransactionFormDialogComponent, {
-      header: isEdit ? 'Edit Transaction' : 'Add a New Transaction',
-      width: '35rem',
-      data: {
-        contactId: this.contact.id,
-        transaction: transaction,
-      },
-      modal: true,
-      dismissableMask: true,
-    });
+    this.transactionDialogRef = this.dialogService.open(
+      TransactionFormDialogComponent,
+      {
+        header: isEdit ? 'Edit Transaction' : 'Add a New Transaction',
+        width: '35rem',
+        data: {
+          contactId: this.contact.id,
+          transaction: transaction,
+        },
+        modal: true,
+        dismissableMask: true,
+      }
+    );
 
-    this.transactionDialogRef.onClose.subscribe((wasSuccessful) => {
+    this.transactionDialogRef?.onClose.subscribe((wasSuccessful) => {
       if (wasSuccessful) {
         this.ref.close(true);
       }
@@ -60,11 +73,19 @@ export class ContactDetailsDialogComponent implements OnInit {
     // Assumes a method like `deleteTransaction` exists on your ContactService
     this.contactService.deleteTransaction(id).subscribe({
       next: () => {
-        this.messageService.add({ severity: 'success', summary: 'Success', detail: 'Transaction deleted' });
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Success',
+          detail: 'Transaction deleted',
+        });
         this.ref.close(true);
       },
       error: () => {
-        this.messageService.add({ severity: 'error', summary: 'Error', detail: 'Failed to delete transaction' });
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Error',
+          detail: 'Failed to delete transaction',
+        });
       },
     });
   }

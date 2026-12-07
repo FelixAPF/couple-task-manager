@@ -6,7 +6,7 @@
   <!-- ================= TOP HEADER BANNER ================= -->
   <header class="admin-header">
     <div class="flex items-center gap-3">
-      <p-button icon="pi pi-arrow-left" [rounded]="true" [text]="true" class="back-nav-btn" routerLink="/admin/dashboard" aria-label="Retour au menu admin"></p-button>
+      <p-button icon="pi pi-arrow-left" [rounded]="true" [text]="true" routerLink="/admin/dashboard" aria-label="Retour au menu admin" styleClass="back-nav-btn"></p-button>
       <div>
         <span class="header-badge">Administration</span>
         <h1 class="header-title">Blind Box & Collections</h1>
@@ -14,12 +14,11 @@
     </div>
 
     <!-- Quick Grant Test Button -->
-    <p-button pRipple label="Donner des clés" icon="pi pi-gift" class="grant-quick-btn" (click)="openGrantKeyDialog()"></p-button>
-    <p-button pRipple
+    <p-button label="Donner des clés" icon="pi pi-gift" (click)="openGrantKeyDialog()" styleClass="grant-quick-btn"></p-button>
+    <p-button
       label="Galerie des 20 Effets"
       icon="pi pi-sparkles"
-      class="p-button-warning p-button-rounded font-bold shadow-md"
-      (click)="openEffectsShowcase()">
+      (click)="openEffectsShowcase()" severity="warn" [rounded]="true" styleClass="font-bold shadow-md">
     </p-button>
   </header>
 
@@ -56,7 +55,7 @@
               <h2>Collections actives</h2>
               <p>Choisissez une collection pour gérer son catalogue de cartes.</p>
             </div>
-            <p-button pRipple label="Créer" icon="pi pi-plus" class="p-button-primary p-button-rounded font-bold" (click)="openCreateCollection()"></p-button>
+            <p-button label="Créer" icon="pi pi-plus" (click)="openCreateCollection()" [rounded]="true" styleClass="font-bold"></p-button>
           </div>
           <div class="cards-stack">
             @for (col of collections; track col) {
@@ -70,8 +69,8 @@
                   <p class="truncate">{{ col.description || 'Aucune description' }}</p>
                 </div>
                 <div class="card-actions" (click)="$event.stopPropagation()">
-                  <p-button icon="pi pi-pencil" [rounded]="true" [text]="true" class="p-button-secondary" (click)="openEditCollection(col, $event)"></p-button>
-                  <p-button icon="pi pi-trash" [rounded]="true" [text]="true" class="p-button-danger" (click)="confirmDeleteCollection($event, col)"></p-button>
+                  <p-button icon="pi pi-pencil" [rounded]="true" [text]="true" (click)="openEditCollection(col, $event)" severity="secondary"></p-button>
+                  <p-button icon="pi pi-trash" [rounded]="true" [text]="true" (click)="confirmDeleteCollection($event, col)" severity="danger"></p-button>
                   <i class="pi pi-chevron-right chevron-icon"></i>
                 </div>
               </div>
@@ -95,7 +94,7 @@
               <span>Toutes les collections</span>
             </button>
             <div class="flex items-center gap-2">
-              <p-button pRipple label="Ajouter une carte" icon="pi pi-plus" class="p-button-primary p-button-rounded p-button-sm font-bold" (click)="openCreateItem()"></p-button>
+              <p-button label="Ajouter une carte" icon="pi pi-plus" (click)="openCreateItem()" [rounded]="true" size="small" styleClass="font-bold"></p-button>
             </div>
           </div>
           <div class="collection-hero-mini">
@@ -147,8 +146,8 @@
                     <p class="truncate">{{ item.subtitle || 'Shinobi' }}</p>
                   </div>
                   <div class="card-actions">
-                    <p-button icon="pi pi-pencil" [rounded]="true" [text]="true" class="p-button-secondary" (click)="openEditItem(item, $event)"></p-button>
-                    <p-button icon="pi pi-trash" [rounded]="true" [text]="true" class="p-button-danger" (click)="confirmDeleteItem($event, item)"></p-button>
+                    <p-button icon="pi pi-pencil" [rounded]="true" [text]="true" (click)="openEditItem(item, $event)" severity="secondary"></p-button>
+                    <p-button icon="pi pi-trash" [rounded]="true" [text]="true" (click)="confirmDeleteItem($event, item)" severity="danger"></p-button>
                   </div>
                 </div>
               }
@@ -199,7 +198,7 @@
           <h2>Rangs & Shaders Holographiques</h2>
           <p>Ajustez les bordures lumineuses et les probabilités d'apparition.</p>
         </div>
-        <p-button pRipple label="Créer un rang" icon="pi pi-plus" class="p-button-primary p-button-rounded font-bold" (click)="openCreateRarity()"></p-button>
+        <p-button label="Créer un rang" icon="pi pi-plus" (click)="openCreateRarity()" [rounded]="true" styleClass="font-bold"></p-button>
       </div>
       <div class="cards-stack">
         @for (r of rarities; track r) {
@@ -215,8 +214,8 @@
               <p>Taux d'apparition standard : <strong>{{ r.defaultDropRate }}%</strong></p>
             </div>
             <div class="card-actions">
-              <p-button icon="pi pi-pencil" [rounded]="true" [text]="true" class="p-button-secondary" (click)="openEditRarity(r)"></p-button>
-              <p-button icon="pi pi-trash" [rounded]="true" [text]="true" class="p-button-danger" (click)="confirmDeleteRarity($event, r)"></p-button>
+              <p-button icon="pi pi-pencil" [rounded]="true" [text]="true" (click)="openEditRarity(r)" severity="secondary"></p-button>
+              <p-button icon="pi pi-trash" [rounded]="true" [text]="true" (click)="confirmDeleteRarity($event, r)" severity="danger"></p-button>
             </div>
           </div>
         }
@@ -239,7 +238,7 @@
           <h2>Clés & Coffres</h2>
           <p>Ces clés peuvent être offertes en récompense pour l'accomplissement des corvées.</p>
         </div>
-        <p-button pRipple label="Nouvelle clé" icon="pi pi-plus" class="p-button-primary p-button-rounded font-bold" (click)="openCreateKey()"></p-button>
+        <p-button label="Nouvelle clé" icon="pi pi-plus" (click)="openCreateKey()" [rounded]="true" styleClass="font-bold"></p-button>
       </div>
       <div class="cards-stack">
         @for (k of keys; track k) {
@@ -255,7 +254,7 @@
               <div class="key-orb-icon" [style.backgroundColor]="k.color || '#f97316'" (click)="changeActivationStatus(k.id)" >
                 <i [class]="k.activated ? 'pi pi-pause-circle' : 'pi pi-play-circle'"></i>
               </div>
-              <p-button label="Donner" icon="pi pi-gift" class="p-button-sm p-button-warning p-button-rounded font-bold" (click)="openGrantKeyDialog(k.id)"></p-button>
+              <p-button label="Donner" icon="pi pi-gift" (click)="openGrantKeyDialog(k.id)" size="small" severity="warn" [rounded]="true" styleClass="font-bold"></p-button>
             </div>
           </div>
         }
@@ -330,8 +329,8 @@
     </div>
 
     <div class="dialog-footer">
-      <p-button label="Annuler" class="p-button-text p-button-secondary font-bold" (click)="showRarityDialog = false"></p-button>
-      <p-button label="Sauvegarder" icon="pi pi-check" class="p-button-primary p-button-rounded font-bold" (click)="saveRarity()"></p-button>
+      <p-button label="Annuler" (click)="showRarityDialog = false" [text]="true" severity="secondary" styleClass="font-bold"></p-button>
+      <p-button label="Sauvegarder" icon="pi pi-check" (click)="saveRarity()" [rounded]="true" styleClass="font-bold"></p-button>
     </div>
   </div>
 </p-dialog>
@@ -356,7 +355,7 @@
       <label>Bannière de la collection</label>
       <div class="flex items-center gap-2">
         <input type="file" #bannerInput class="hidden" accept="image/*" (change)="onUploadCollectionBanner($event)">
-        <p-button icon="pi pi-upload" label="Téléverser" class="p-button-outlined p-button-secondary !rounded-2xl font-bold" (click)="bannerInput.click()" [loading]="isUploadingImage"></p-button>
+        <p-button icon="pi pi-upload" label="Téléverser" (click)="bannerInput.click()" [loading]="isUploadingImage" [outlined]="true" severity="secondary" styleClass="!rounded-2xl font-bold"></p-button>
         <input pInputText [(ngModel)]="editingCollection.bannerUrl" placeholder="Ou URL d'image..." class="flex-grow !rounded-2xl text-xs" />
       </div>
       @if (editingCollection.bannerUrl) {
@@ -365,8 +364,8 @@
     </div>
 
     <div class="dialog-footer">
-      <p-button label="Annuler" class="p-button-text p-button-secondary font-bold" (click)="showCollectionDialog = false"></p-button>
-      <p-button label="Sauvegarder" icon="pi pi-check" class="p-button-primary p-button-rounded font-bold" (click)="saveCollection()"></p-button>
+      <p-button label="Annuler" (click)="showCollectionDialog = false" [text]="true" severity="secondary" styleClass="font-bold"></p-button>
+      <p-button label="Sauvegarder" icon="pi pi-check" (click)="saveCollection()" [rounded]="true" styleClass="font-bold"></p-button>
     </div>
   </div>
 </p-dialog>
@@ -441,7 +440,7 @@
         <label>Illustration (Photo)</label>
         <div class="flex items-center gap-2">
           <input type="file" #cardInput class="hidden" accept="image/*" (change)="onUploadItemArtwork($event)">
-          <p-button icon="pi pi-camera" label="Choisir" class="p-button-outlined p-button-secondary !rounded-2xl font-bold" (click)="cardInput.click()" [loading]="isUploadingImage"></p-button>
+          <p-button icon="pi pi-camera" label="Choisir" (click)="cardInput.click()" [loading]="isUploadingImage" [outlined]="true" severity="secondary" styleClass="!rounded-2xl font-bold"></p-button>
           <input pInputText [(ngModel)]="editingItem.imageUrl" placeholder="Ou URL d'image..." class="flex-grow !rounded-2xl text-xs" />
         </div>
         <!-- Clic sur l'image de la modale d'édition pour tester l'effet -->
@@ -460,8 +459,8 @@
       </div>
 
       <div class="dialog-footer">
-        <p-button label="Annuler" class="p-button-text p-button-secondary font-bold" (click)="showItemDialog = false"></p-button>
-        <p-button label="Sauvegarder" icon="pi pi-check" class="p-button-primary p-button-rounded font-bold" (click)="saveItem()"></p-button>
+        <p-button label="Annuler" (click)="showItemDialog = false" [text]="true" severity="secondary" styleClass="font-bold"></p-button>
+        <p-button label="Sauvegarder" icon="pi pi-check" (click)="saveItem()" [rounded]="true" styleClass="font-bold"></p-button>
       </div>
     </div>
   </p-dialog>
@@ -509,8 +508,8 @@
       </div>
 
       <div class="dialog-footer">
-        <p-button label="Annuler" class="p-button-text p-button-secondary font-bold" (click)="showKeyDialog = false"></p-button>
-        <p-button label="Sauvegarder" icon="pi pi-check" class="p-button-primary p-button-rounded font-bold" (click)="saveKey()"></p-button>
+        <p-button label="Annuler" (click)="showKeyDialog = false" [text]="true" severity="secondary" styleClass="font-bold"></p-button>
+        <p-button label="Sauvegarder" icon="pi pi-check" (click)="saveKey()" [rounded]="true" styleClass="font-bold"></p-button>
       </div>
     </div>
   </p-dialog>
@@ -536,8 +535,8 @@
       </div>
 
       <div class="dialog-footer">
-        <p-button label="Annuler" class="p-button-text p-button-secondary font-bold" (click)="showGrantKeyDialog = false"></p-button>
-        <p-button label="Envoyer" icon="pi pi-gift" class="p-button-warning p-button-rounded font-bold" (click)="submitGrantKey()"></p-button>
+        <p-button label="Annuler" (click)="showGrantKeyDialog = false" [text]="true" severity="secondary" styleClass="font-bold"></p-button>
+        <p-button label="Envoyer" icon="pi pi-gift" (click)="submitGrantKey()" severity="warn" [rounded]="true" styleClass="font-bold"></p-button>
       </div>
     </div>
   </p-dialog>
@@ -573,7 +572,7 @@
             {{ getCardEffectClasses(previewItem) || 'Standard (Aucun)' }}
           </strong>
         </div>
-        <p-button label="Fermer l'aperçu" class="p-button-secondary p-button-rounded font-bold w-full mt-3" (click)="showPreviewDialog = false"></p-button>
+        <p-button label="Fermer l'aperçu" class="w-full mt-3" (click)="showPreviewDialog = false" severity="secondary" [rounded]="true" [fluid]="true" styleClass="font-bold"></p-button>
       </div>
     }
   </p-dialog>

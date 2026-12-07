@@ -1,6 +1,17 @@
-import { Component, OnInit, OnDestroy, inject } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  OnDestroy,
+  inject,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterOutlet, Router, ActivatedRoute, NavigationEnd } from '@angular/router';
+import {
+  RouterOutlet,
+  Router,
+  ActivatedRoute,
+  NavigationEnd,
+} from '@angular/router';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { filter } from 'rxjs/operators';
@@ -10,14 +21,10 @@ import { TranslateService } from '@ngx-translate/core';
 @Component({
   selector: 'app-meals-section',
   standalone: true,
-  imports: [
-    CommonModule,
-    SharedModule,
-    RouterOutlet,
-    FormsModule
-  ],
+  imports: [CommonModule, SharedModule, RouterOutlet, FormsModule],
   templateUrl: './meals-section.component.html',
-  styleUrl: './meals-section.component.css'
+  changeDetection: ChangeDetectionStrategy.Eager,
+  styleUrl: './meals-section.component.css',
 })
 export class MealsSectionComponent implements OnInit, OnDestroy {
   private router = inject(Router);
@@ -30,7 +37,7 @@ export class MealsSectionComponent implements OnInit, OnDestroy {
   ngOnInit(): void {
     this.updateActiveTab();
     this.routerSubscription = this.router.events
-      .pipe(filter(event => event instanceof NavigationEnd))
+      .pipe(filter((event) => event instanceof NavigationEnd))
       .subscribe(() => this.updateActiveTab());
   }
 
@@ -39,8 +46,11 @@ export class MealsSectionComponent implements OnInit, OnDestroy {
   }
 
   private updateActiveTab(): void {
-    const child = this.route.snapshot.children.find(c => c.outlet === 'meals');
-    this.activeTab = child?.routeConfig?.path === 'recipes' ? 'recipes' : 'plan';
+    const child = this.route.snapshot.children.find(
+      (c) => c.outlet === 'meals'
+    );
+    this.activeTab =
+      child?.routeConfig?.path === 'recipes' ? 'recipes' : 'plan';
   }
 
   switchTab(tab: 'plan' | 'recipes'): void {

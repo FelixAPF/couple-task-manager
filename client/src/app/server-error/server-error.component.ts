@@ -1,16 +1,23 @@
-import { Component, inject, OnDestroy, OnInit } from '@angular/core';
+import {
+  Component,
+  inject,
+  OnDestroy,
+  OnInit,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { Router, RouterLink } from '@angular/router'; // Import RouterLink for the button
-import { NgIf } from '@angular/common'; // Import NgIf if you want conditional messages
+// Import NgIf if you want conditional messages
 import { TranslatePipe } from '@ngx-translate/core';
 import { VersionControlService } from '../service/version-control.service';
 import { catchError, interval, of, Subscription, switchMap, timer } from 'rxjs';
 
 @Component({
   selector: 'app-server-error',
-  imports: [RouterLink, NgIf, TranslatePipe], // Import necessary modules for the template
+  imports: [RouterLink, TranslatePipe], // Import necessary modules for the template
   templateUrl: './server-error.component.html',
   styleUrl: './server-error.component.css',
-  providers: [TranslatePipe]
+  changeDetection: ChangeDetectionStrategy.Eager,
+  providers: [TranslatePipe],
 })
 export class ServerErrorComponent implements OnInit, OnDestroy {
   router: Router = inject(Router);
@@ -30,27 +37,32 @@ export class ServerErrorComponent implements OnInit, OnDestroy {
   reloadPage(): void {
     window.location.reload();
   }
-  
-  ngOnInit(){
+
+  ngOnInit() {
     const seconds = 5;
     const retrievalIntervalMs = seconds * 1000;
-    this.subscription.add(interval(retrievalIntervalMs).pipe(
-      switchMap(() => this.versionService.retrieveVersion().pipe(
-      catchError(err => {
-            console.error('Error fetching data:', err);
-            // Return a new observable of an undefined value to keep the main stream alive
-            return of(undefined);
-          })
-      ))
-    ).subscribe((v) => {
-      if(v){
-        this.router.navigateByUrl("/dashboard");
-      }
-    }))
+    this.subscription.add(
+      interval(retrievalIntervalMs)
+        .pipe(
+          switchMap(() =>
+            this.versionService.retrieveVersion().pipe(
+              catchError((err) => {
+                console.error('Error fetching data:', err);
+                // Return a new observable of an undefined value to keep the main stream alive
+                return of(undefined);
+              })
+            )
+          )
+        )
+        .subscribe((v) => {
+          if (v) {
+            this.router.navigateByUrl('/dashboard');
+          }
+        })
+    );
   }
 
   ngOnDestroy(): void {
     this.subscription.unsubscribe();
   }
-  
 }

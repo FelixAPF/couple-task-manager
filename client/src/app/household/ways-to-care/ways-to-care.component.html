@@ -63,8 +63,8 @@
                         </div>
                         @if (isCurrentUser(group.member.id)) {
                           <div class="flex flex-col sm:flex-row gap-1 flex-shrink-0">
-                            <p-button pRipple icon="pi pi-pencil" class="p-button-secondary p-button-text p-button-sm" (click)="openAddEditDialog(item)" pTooltip="Modifier" tooltipPosition="top"></p-button>
-                            <p-button pRipple icon="pi pi-trash" class="p-button-danger p-button-text p-button-sm" (click)="confirmDelete($event, item)" pTooltip="Supprimer" tooltipPosition="top"></p-button>
+                            <p-button icon="pi pi-pencil" (click)="openAddEditDialog(item)" pTooltip="Modifier" tooltipPosition="top" severity="secondary" [text]="true" size="small"></p-button>
+                            <p-button icon="pi pi-trash" (click)="confirmDelete($event, item)" pTooltip="Supprimer" tooltipPosition="top" severity="danger" [text]="true" size="small"></p-button>
                           </div>
                         }
                       </div>

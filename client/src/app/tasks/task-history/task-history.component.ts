@@ -1,4 +1,9 @@
-import { Component, Input, OnInit } from '@angular/core';
+import {
+  Component,
+  Input,
+  OnInit,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { TaskService } from '../../service/task-service.service';
 import { TaskHistoryDto } from '../../model/task-history';
@@ -8,7 +13,8 @@ import { SharedModule } from '../../shared.module';
   selector: 'app-task-history',
   standalone: true,
   imports: [CommonModule, SharedModule],
-  templateUrl: './task-history.component.html'
+  changeDetection: ChangeDetectionStrategy.Eager,
+  templateUrl: './task-history.component.html',
 })
 export class TaskHistoryComponent implements OnInit {
   @Input() taskId!: number;
@@ -19,7 +25,7 @@ export class TaskHistoryComponent implements OnInit {
 
   ngOnInit() {
     if (this.taskId) {
-      this.taskService.getTaskHistory(this.taskId).subscribe(logs => {
+      this.taskService.getTaskHistory(this.taskId).subscribe((logs) => {
         this.historyLogs = logs;
         this.loading = false;
       });

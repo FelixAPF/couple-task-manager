@@ -20,78 +20,84 @@
           class="w-full"
           [ngClass]="{'p-invalid': email?.invalid && (email?.dirty || email?.touched)}"
           aria-describedby="email-error"
-        />
-        <small
-          *ngIf="email?.invalid && (email?.dirty || email?.touched)"
-          id="email-error"
-          class="p-error text-xs">
-          <span *ngIf="email?.errors?.['required']">{{'register.email-required'|translate}}</span>
-          <span *ngIf="email?.errors?.['email']">{{'register.enter-valid-email'|translate}}</span>
-        </small>
-      </div>
-
-      <!-- Password Field -->
-      <div class="flex flex-col gap-2">
-        <label for="password" class="font-medium text-surface-700 dark:text-surface-200">{{'register.password'|translate}}</label>
-        <p-password
-          id="password"
-          formControlName="password"
-          [placeholder]="'login.placeholder.enter-password'|translate"
-          [toggleMask]="true"
-          styleClass="w-full"
-          inputStyleClass="w-full"
-          [feedback]="false"
-          [ngClass]="{'p-invalid': password?.invalid && (password?.dirty || password?.touched)}"
-          aria-describedby="password-error">
-        </p-password>
-        <small
-          *ngIf="password?.invalid && (password?.dirty || password?.touched)"
-          id="password-error"
-          class="p-error text-xs">
-          <span *ngIf="password?.errors?.['required']">{{'register.password-required'|translate}}</span>
-        </small>
-      </div>
-
-      <!-- Submit Button -->
-      <button
-        pButton
-        pRipple
-        type="submit"
-        [label]="'login.login'|translate"
-        icon="pi pi-sign-in"
-        class="w-full mt-3"  >
-      </button>
-
-      @if(isBiometricAvailable && hasSavedCredentials) {
-        <div class="relative flex py-2 items-center">
-          <div class="flex-grow border-t border-slate-200"></div>
-          <span class="flex-shrink-0 mx-4 text-slate-400 text-sm font-semibold uppercase tracking-wider">
-            {{ currentLang === 'fr' ? 'OU' : 'OR' }}
-          </span>
-          <div class="flex-grow border-t border-slate-200"></div>
+          />
+          @if (email?.invalid && (email?.dirty || email?.touched)) {
+            <small
+              id="email-error"
+              class="p-error text-xs">
+              @if (email?.errors?.['required']) {
+                <span>{{'register.email-required'|translate}}</span>
+              }
+              @if (email?.errors?.['email']) {
+                <span>{{'register.enter-valid-email'|translate}}</span>
+              }
+            </small>
+          }
         </div>
-        
-        <p-button 
-          [label]="currentLang === 'fr' ? 'Connexion biométrique' : 'Sign in with Biometrics'" 
-          icon="fa-solid fa-fingerprint"
-          styleClass="w-full p-4 text-lg font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition-colors shadow-sm" 
-          (onClick)="loginWithBiometric()">
+
+        <!-- Password Field -->
+        <div class="flex flex-col gap-2">
+          <label for="password" class="font-medium text-surface-700 dark:text-surface-200">{{'register.password'|translate}}</label>
+          <p-password
+            id="password"
+            formControlName="password"
+            [placeholder]="'login.placeholder.enter-password'|translate"
+            [toggleMask]="true"
+            styleClass="w-full"
+            inputStyleClass="w-full"
+            [feedback]="false"
+            [ngClass]="{'p-invalid': password?.invalid && (password?.dirty || password?.touched)}"
+            aria-describedby="password-error">
+          </p-password>
+          @if (password?.invalid && (password?.dirty || password?.touched)) {
+            <small
+              id="password-error"
+              class="p-error text-xs">
+              @if (password?.errors?.['required']) {
+                <span>{{'register.password-required'|translate}}</span>
+              }
+            </small>
+          }
+        </div>
+
+        <!-- Submit Button -->
+        <p-button
+          type="submit"
+          [label]="'login.login'|translate"
+          icon="pi pi-sign-in"
+          class="w-full mt-3" [fluid]="true">
         </p-button>
-      }
 
-      <!-- Registration Link -->
-      <div class="text-center mt-3">
-        <span class="text-surface-600 dark:text-surface-400 text-sm">{{'login.no-account'|translate}} </span>
-        <a routerLink="/register" class="text-primary-500 dark:text-primary-400 hover:underline text-sm font-medium">
-          {{'login.register'|translate}}
-        </a>
-      </div>
-      <p class="mt-4 text-xs text-center text-gray-500">
-        {{'login.by-registering-part-1'|translate}}
-        <a routerLink="/privacy-policy" class="text-blue-500 hover:underline">{{'login.by-registering-part-2'|translate}}</a>.
-      </p>
+        @if(isBiometricAvailable && hasSavedCredentials) {
+          <div class="relative flex py-2 items-center">
+            <div class="flex-grow border-t border-slate-200"></div>
+            <span class="flex-shrink-0 mx-4 text-slate-400 text-sm font-semibold uppercase tracking-wider">
+              {{ currentLang === 'fr' ? 'OU' : 'OR' }}
+            </span>
+            <div class="flex-grow border-t border-slate-200"></div>
+          </div>
 
-    </form>
-  </p-card>
+          <p-button
+            [label]="currentLang === 'fr' ? 'Connexion biométrique' : 'Sign in with Biometrics'"
+            icon="fa-solid fa-fingerprint"
+            styleClass="w-full p-4 text-lg font-bold bg-white text-slate-700 border border-slate-200 hover:bg-slate-50 transition-colors shadow-sm"
+            (onClick)="loginWithBiometric()">
+          </p-button>
+        }
 
-</div>
+        <!-- Registration Link -->
+        <div class="text-center mt-3">
+          <span class="text-surface-600 dark:text-surface-400 text-sm">{{'login.no-account'|translate}} </span>
+          <a routerLink="/register" class="text-primary-500 dark:text-primary-400 hover:underline text-sm font-medium">
+            {{'login.register'|translate}}
+          </a>
+        </div>
+        <p class="mt-4 text-xs text-center text-gray-500">
+          {{'login.by-registering-part-1'|translate}}
+          <a routerLink="/privacy-policy" class="text-blue-500 hover:underline">{{'login.by-registering-part-2'|translate}}</a>.
+        </p>
+
+      </form>
+    </p-card>
+
+  </div>

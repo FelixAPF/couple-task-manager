@@ -592,18 +592,17 @@
                       <div class="reveal-actions">
                         @if (revealResult && revealResult.remainingKeys > 0) {
                           <p-button
-                            pRipple
                             label="Ouvrir un autre ({{ revealResult.remainingKeys }} restantes)"
                             icon="pi pi-sparkles"
-                            class="p-button-primary p-button-rounded font-bold w-full"
-                            (click)="openAnother()">
+                            class="w-full"
+                            (click)="openAnother()" [rounded]="true" [fluid]="true" styleClass="font-bold">
                           </p-button>
                         }
-                        <p-button pRipple
+                        <p-button
                           label="Consigner au registre"
                           icon="pi pi-check"
-                          class="p-button-secondary p-button-rounded font-bold w-full"
-                          (click)="closeUnboxing()">
+                          class="w-full"
+                          (click)="closeUnboxing()" severity="secondary" [rounded]="true" [fluid]="true" styleClass="font-bold">
                         </p-button>
                       </div>
                     }
@@ -658,13 +657,12 @@
                   <span class="text-xs font-bold text-surface-400">
                     Sélectionnés : <strong>{{ selectedDuplicateIds.length }} / 3</strong>
                   </span>
-                  <p-button pRipple
+                  <p-button
                     label="Forger la Clé"
                     icon="fa-solid fa-fire"
-                    class="p-button-warning p-button-rounded font-bold"
                     [loading]="isForging"
                     [disabled]="selectedDuplicateIds.length !== 3 || isForging"
-                    (click)="confirmRecycle()">
+                    (click)="confirmRecycle()" severity="warn" [rounded]="true" styleClass="font-bold">
                   </p-button>
                 </div>
               </div>

@@ -19,172 +19,198 @@
           class="w-full"
           [ngClass]="{'p-invalid': name?.invalid && (name?.dirty || name?.touched)}"
           aria-describedby="name-error"
-        />
-        <small
-          *ngIf="name?.invalid && (name?.dirty || name?.touched)"
-          id="name-error"
-          class="p-error text-xs">
-          <span *ngIf="name?.errors?.['required']">{{'register.name-required'|translate}}.</span>
-        </small>
-      </div>
+          />
+          @if (name?.invalid && (name?.dirty || name?.touched)) {
+            <small
+              id="name-error"
+              class="p-error text-xs">
+              @if (name?.errors?.['required']) {
+                <span>{{'register.name-required'|translate}}.</span>
+              }
+            </small>
+          }
+        </div>
 
-      <!-- Email Field -->
-      <div class="flex flex-col gap-2">
-        <label for="email" class="font-medium text-surface-700 dark:text-surface-200">Email</label>
-        <input
-          pInputText
-          id="email"
-          type="email"
-          formControlName="email"
-          placeholder="votre.email@example.com"
-          class="w-full"
-          [ngClass]="{'p-invalid': email?.invalid && (email?.dirty || email?.touched)}"
-          aria-describedby="email-error"
-        />
-        <small
-          *ngIf="email?.invalid && (email?.dirty || email?.touched)"
-          id="email-error"
-          class="p-error text-xs">
-          <span *ngIf="email?.errors?.['required']">{{'register.email-required'|translate}}</span>
-          <span *ngIf="email?.errors?.['email']">{{'register.enter-valid-email'|translate}}</span>
-        </small>
-      </div>
-
-      <!-- Password Field -->
-      <div class="flex flex-col gap-2">
-        <label for="password" class="font-medium text-surface-700 dark:text-surface-200">{{'register.password'|translate}}</label>
-        <p-password
-          id="password"
-          formControlName="password"
-          [placeholder]="'register.placeholder.create-password'|translate"
-          [toggleMask]="true"
-          styleClass="w-full"
-          inputStyleClass="w-full"
-          [feedback]="true"
-          [ngClass]="{'p-invalid': password?.invalid && (password?.dirty || password?.touched)}"
-          aria-describedby="password-error">
-        </p-password>
-        <small
-          *ngIf="password?.invalid && (password?.dirty || password?.touched)"
-          id="password-error"
-          class="p-error text-xs">
-          <span *ngIf="password?.errors?.['required']">{{'register.password-required'|translate}}</span>
-          <span *ngIf="password?.errors?.['minlength']">{{'register.password-min-length'|translate}}</span>
-        </small>
-      </div>
-
-      <!-- Confirm Password Field -->
-      <div class="flex flex-col gap-2">
-        <label for="confirmPassword" class="font-medium text-surface-700 dark:text-surface-200">{{'register.confirm-password'|translate}}</label>
-        <p-password
-          id="confirmPassword"
-          formControlName="confirmPassword"
-          [placeholder]="'register.placeholder.re-enter-password'|translate"
-          [toggleMask]="true"
-          styleClass="w-full"
-          inputStyleClass="w-full"
-          [feedback]="false"
-          [ngClass]="{'p-invalid': (confirmPassword?.invalid || registerForm.errors?.['passwordMismatch']) && (confirmPassword?.dirty || confirmPassword?.touched)}"
-          aria-describedby="confirmPassword-error">
-        </p-password>
-        <small
-          *ngIf="(confirmPassword?.invalid || registerForm.errors?.['passwordMismatch']) && (confirmPassword?.dirty || confirmPassword?.touched)"
-          id="confirmPassword-error"
-          class="p-error text-xs">
-          <span *ngIf="confirmPassword?.errors?.['required']">{{'register.please-confirm-password'|translate}}</span>
-          <!-- Check for the custom error set by the validator -->
-          <span *ngIf="confirmPassword?.errors?.['passwordMismatch'] && !confirmPassword?.errors?.['required']">{{'register.password-no-match'|translate}}</span>
-        </small>
-      </div>
-
-      <div>
-        <label for="startDate" class="font-semibold">{{'register.date-of-birth'|translate}}</label>
-        <p-datePicker
-            id="birthDay"
-            formControlName="birthDay"
-            dateFormat="dd/mm/yy"
-            icon="fa-solid fa-cake-candles"
-            [showIcon]="true"
-            appendTo="body">
-        </p-datePicker>
-      </div>
-      
-      <!-- Create New Household Checkbox -->
-      <div class="flex items-center gap-2">
-        <p-checkbox
-            formControlName="createNewHousehold"
-            [binary]="true"
-            inputId="createNewHouseholdCheck">
-        </p-checkbox>
-        <label for="createNewHouseholdCheck" class="text-sm text-surface-700 dark:text-surface-200 cursor-pointer">
-            {{'register.create-new-household'|translate}}
-        </label>
-      </div>
-
-      <!-- Household Token Field (Conditional) -->
-      <div *ngIf="!createNewHousehold?.value" class="flex flex-col gap-2">
-        <label for="householdToken" class="font-medium text-surface-700 dark:text-surface-200">{{'register.household-token'|translate}}</label>
-        <p-iconField iconPosition="left" class="w-full">
-          <p-inputIcon class="pi pi-key"></p-inputIcon>
+        <!-- Email Field -->
+        <div class="flex flex-col gap-2">
+          <label for="email" class="font-medium text-surface-700 dark:text-surface-200">Email</label>
           <input
             pInputText
-            id="householdToken"
-            type="text"
-            formControlName="householdToken"
-            [placeholder]="'register.placeholder.please-enter-token'|translate"
+            id="email"
+            type="email"
+            formControlName="email"
+            placeholder="votre.email@example.com"
             class="w-full"
-            [ngClass]="{'p-invalid': householdToken?.invalid && (householdToken?.dirty || householdToken?.touched)}"
-            aria-describedby="householdToken-error"
-          />
-        </p-iconField>
-        <small
-          *ngIf="householdToken?.invalid && (householdToken?.dirty || householdToken?.touched) && !createNewHousehold?.value"
-          id="householdToken-error"
-          class="p-error text-xs">
-          <span *ngIf="householdToken?.errors?.['required']">{{'register.household-token-required'|translate}}</span>
-        </small>
-      </div>
+            [ngClass]="{'p-invalid': email?.invalid && (email?.dirty || email?.touched)}"
+            aria-describedby="email-error"
+            />
+            @if (email?.invalid && (email?.dirty || email?.touched)) {
+              <small
+                id="email-error"
+                class="p-error text-xs">
+                @if (email?.errors?.['required']) {
+                  <span>{{'register.email-required'|translate}}</span>
+                }
+                @if (email?.errors?.['email']) {
+                  <span>{{'register.enter-valid-email'|translate}}</span>
+                }
+              </small>
+            }
+          </div>
 
-      <div *ngIf="createNewHousehold?.value" class="flex flex-col gap-2">
-        <label for="newHouseholdName" class="font-medium text-surface-700 dark:text-surface-200">{{'register.household-name'|translate}}</label>
-        <input
-          pInputText
-          id="newHouseholdName"
-          type="text"
-          formControlName="newHouseholdName"
-          [placeholder]="'register.placeholder.enter-household-name'|translate"
-          class="w-full"
-          [ngClass]="{'p-invalid': newHouseholdName?.invalid && (newHouseholdName?.dirty || newHouseholdName?.touched)}"
-          aria-describedby="householdName-error"
-        />
-        <!-- Show error only if field is invalid AND we ARE creating a new household -->
-        <small
-          *ngIf="newHouseholdName?.invalid && (newHouseholdName?.dirty || newHouseholdName?.touched) && createNewHousehold?.value"
-          id="newHouseholdName-error"
-          class="p-error text-xs">
-          <span *ngIf="newHouseholdName?.errors?.['required']">{{'register.household-name-required'|translate}}</span>
-        </small>
-      </div>
+          <!-- Password Field -->
+          <div class="flex flex-col gap-2">
+            <label for="password" class="font-medium text-surface-700 dark:text-surface-200">{{'register.password'|translate}}</label>
+            <p-password
+              id="password"
+              formControlName="password"
+              [placeholder]="'register.placeholder.create-password'|translate"
+              [toggleMask]="true"
+              styleClass="w-full"
+              inputStyleClass="w-full"
+              [feedback]="true"
+              [ngClass]="{'p-invalid': password?.invalid && (password?.dirty || password?.touched)}"
+              aria-describedby="password-error">
+            </p-password>
+            @if (password?.invalid && (password?.dirty || password?.touched)) {
+              <small
+                id="password-error"
+                class="p-error text-xs">
+                @if (password?.errors?.['required']) {
+                  <span>{{'register.password-required'|translate}}</span>
+                }
+                @if (password?.errors?.['minlength']) {
+                  <span>{{'register.password-min-length'|translate}}</span>
+                }
+              </small>
+            }
+          </div>
 
-      <!-- Submit Button -->
-      <button
-        pButton
-        pRipple
-        type="submit"
-        [label]="'register.register'|translate"
-        icon="pi pi-user-plus"
-        class="w-full mt-3">
-      </button>
+          <!-- Confirm Password Field -->
+          <div class="flex flex-col gap-2">
+            <label for="confirmPassword" class="font-medium text-surface-700 dark:text-surface-200">{{'register.confirm-password'|translate}}</label>
+            <p-password
+              id="confirmPassword"
+              formControlName="confirmPassword"
+              [placeholder]="'register.placeholder.re-enter-password'|translate"
+              [toggleMask]="true"
+              styleClass="w-full"
+              inputStyleClass="w-full"
+              [feedback]="false"
+              [ngClass]="{'p-invalid': (confirmPassword?.invalid || registerForm.errors?.['passwordMismatch']) && (confirmPassword?.dirty || confirmPassword?.touched)}"
+              aria-describedby="confirmPassword-error">
+            </p-password>
+            @if ((confirmPassword?.invalid || registerForm.errors?.['passwordMismatch']) && (confirmPassword?.dirty || confirmPassword?.touched)) {
+              <small
+                id="confirmPassword-error"
+                class="p-error text-xs">
+                @if (confirmPassword?.errors?.['required']) {
+                  <span>{{'register.please-confirm-password'|translate}}</span>
+                }
+                <!-- Check for the custom error set by the validator -->
+                @if (confirmPassword?.errors?.['passwordMismatch'] && !confirmPassword?.errors?.['required']) {
+                  <span>{{'register.password-no-match'|translate}}</span>
+                }
+              </small>
+            }
+          </div>
 
-      <!-- Login Link -->
-      <div class="text-center mt-3">
-        <span class="text-surface-600 dark:text-surface-400 text-sm">{{'register.already-registered'|translate}}</span>
-        <a routerLink="/login" class="text-primary-500 dark:text-primary-400 hover:underline text-sm font-medium">
-          {{'register.login-here'|translate}}
-        </a>
-      </div>
+          <div>
+            <label for="startDate" class="font-semibold">{{'register.date-of-birth'|translate}}</label>
+            <p-datepicker
+              id="birthDay"
+              formControlName="birthDay"
+              dateFormat="dd/mm/yy"
+              icon="fa-solid fa-cake-candles"
+              [showIcon]="true"
+              appendTo="body">
+            </p-datepicker>
+          </div>
 
-    </form>
-  </p-card>
+          <!-- Create New Household Checkbox -->
+          <div class="flex items-center gap-2">
+            <p-checkbox
+              formControlName="createNewHousehold"
+              [binary]="true"
+              inputId="createNewHouseholdCheck">
+            </p-checkbox>
+            <label for="createNewHouseholdCheck" class="text-sm text-surface-700 dark:text-surface-200 cursor-pointer">
+              {{'register.create-new-household'|translate}}
+            </label>
+          </div>
 
-</div>
+          <!-- Household Token Field (Conditional) -->
+          @if (!createNewHousehold?.value) {
+            <div class="flex flex-col gap-2">
+              <label for="householdToken" class="font-medium text-surface-700 dark:text-surface-200">{{'register.household-token'|translate}}</label>
+              <p-iconfield iconPosition="left" class="w-full">
+                <p-inputicon class="pi pi-key"></p-inputicon>
+                <input
+                  pInputText
+                  id="householdToken"
+                  type="text"
+                  formControlName="householdToken"
+                  [placeholder]="'register.placeholder.please-enter-token'|translate"
+                  class="w-full"
+                  [ngClass]="{'p-invalid': householdToken?.invalid && (householdToken?.dirty || householdToken?.touched)}"
+                  aria-describedby="householdToken-error"
+                  />
+                </p-iconfield>
+                @if (householdToken?.invalid && (householdToken?.dirty || householdToken?.touched) && !createNewHousehold?.value) {
+                  <small
+                    id="householdToken-error"
+                    class="p-error text-xs">
+                    @if (householdToken?.errors?.['required']) {
+                      <span>{{'register.household-token-required'|translate}}</span>
+                    }
+                  </small>
+                }
+              </div>
+            }
+
+            @if (createNewHousehold?.value) {
+              <div class="flex flex-col gap-2">
+                <label for="newHouseholdName" class="font-medium text-surface-700 dark:text-surface-200">{{'register.household-name'|translate}}</label>
+                <input
+                  pInputText
+                  id="newHouseholdName"
+                  type="text"
+                  formControlName="newHouseholdName"
+                  [placeholder]="'register.placeholder.enter-household-name'|translate"
+                  class="w-full"
+                  [ngClass]="{'p-invalid': newHouseholdName?.invalid && (newHouseholdName?.dirty || newHouseholdName?.touched)}"
+                  aria-describedby="householdName-error"
+                  />
+                  <!-- Show error only if field is invalid AND we ARE creating a new household -->
+                  @if (newHouseholdName?.invalid && (newHouseholdName?.dirty || newHouseholdName?.touched) && createNewHousehold?.value) {
+                    <small
+                      id="newHouseholdName-error"
+                      class="p-error text-xs">
+                      @if (newHouseholdName?.errors?.['required']) {
+                        <span>{{'register.household-name-required'|translate}}</span>
+                      }
+                    </small>
+                  }
+                </div>
+              }
+
+              <!-- Submit Button -->
+              <p-button
+                type="submit"
+                [label]="'register.register'|translate"
+                icon="pi pi-user-plus"
+                class="w-full mt-3" [fluid]="true">
+              </p-button>
+
+              <!-- Login Link -->
+              <div class="text-center mt-3">
+                <span class="text-surface-600 dark:text-surface-400 text-sm">{{'register.already-registered'|translate}}</span>
+                <a routerLink="/login" class="text-primary-500 dark:text-primary-400 hover:underline text-sm font-medium">
+                  {{'register.login-here'|translate}}
+                </a>
+              </div>
+
+            </form>
+          </p-card>
+
+        </div>

@@ -1,7 +1,16 @@
-import { Component, OnInit, inject } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  inject,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { DynamicDialogRef, DynamicDialogConfig, DialogService } from 'primeng/dynamicdialog';
+import {
+  DynamicDialogRef,
+  DynamicDialogConfig,
+  DialogService,
+} from 'primeng/dynamicdialog';
 import { MessageService } from 'primeng/api';
 import { ToastModule } from 'primeng/toast';
 import { ButtonModule } from 'primeng/button';
@@ -19,16 +28,17 @@ import { ItemType, ShoppingItem, Store } from '../../model/shopping-item';
   selector: 'app-recipe-dialog',
   standalone: true,
   imports: [
-    CommonModule, 
-    FormsModule, 
-    SharedModule, 
-    ToastModule, 
-    ButtonModule, 
-    TooltipModule
+    CommonModule,
+    FormsModule,
+    SharedModule,
+    ToastModule,
+    ButtonModule,
+    TooltipModule,
   ],
   templateUrl: './recipe-dialog.component.html',
   styleUrls: ['./recipe-dialog.component.css'],
-  providers: [MessageService]
+  changeDetection: ChangeDetectionStrategy.Eager,
+  providers: [MessageService],
 })
 export class RecipeDialogComponent implements OnInit {
   public dialogRef = inject(DynamicDialogRef);
@@ -53,10 +63,13 @@ export class RecipeDialogComponent implements OnInit {
 
   private initIngredients(): void {
     if (!this.recipe?.ingredients) return;
-    this.originalIngredients = JSON.parse(JSON.stringify(this.recipe.ingredients));
-    this.displayPortionRatio = this.recipe.basePortionRatio && this.recipe.basePortionRatio > 0 
-      ? this.recipe.basePortionRatio 
-      : 4;
+    this.originalIngredients = JSON.parse(
+      JSON.stringify(this.recipe.ingredients)
+    );
+    this.displayPortionRatio =
+      this.recipe.basePortionRatio && this.recipe.basePortionRatio > 0
+        ? this.recipe.basePortionRatio
+        : 4;
     this.recalculateIngredients();
   }
 
@@ -69,12 +82,13 @@ export class RecipeDialogComponent implements OnInit {
   }
 
   recalculateIngredients(): void {
-    const base = this.recipe.basePortionRatio && this.recipe.basePortionRatio > 0 
-      ? this.recipe.basePortionRatio 
-      : this.displayPortionRatio;
+    const base =
+      this.recipe.basePortionRatio && this.recipe.basePortionRatio > 0
+        ? this.recipe.basePortionRatio
+        : this.displayPortionRatio;
     const factor = this.displayPortionRatio / base;
 
-    this.scaledIngredients = this.originalIngredients.map(ing => {
+    this.scaledIngredients = this.originalIngredients.map((ing) => {
       const copy: Ingredient = { ...ing };
       if (copy.quantity && copy.quantity > 0) {
         copy.quantity = parseFloat((ing.quantity * factor).toFixed(2));
@@ -90,88 +104,97 @@ export class RecipeDialogComponent implements OnInit {
   formatIngredient(ingredient: Ingredient): string {
     let qtyStr = '';
     if (ingredient.quantity && ingredient.quantity > 0) {
-      qtyStr = ingredient.quantity % 1 === 0 
-        ? ingredient.quantity.toString() 
-        : ingredient.quantity.toFixed(1);
+      qtyStr =
+        ingredient.quantity % 1 === 0
+          ? ingredient.quantity.toString()
+          : ingredient.quantity.toFixed(1);
     }
-    return `${qtyStr} ${ingredient.unit || ''} ${ingredient.name}`.trim().replace(/\s+/g, ' ');
+    return `${qtyStr} ${ingredient.unit || ''} ${ingredient.name}`
+      .trim()
+      .replace(/\s+/g, ' ');
   }
 
   addSingleIngredientToShopList(ingredient: Ingredient, event?: Event): void {
     if (event) event.stopPropagation();
 
-    this.dialogService.open(SelectStoreComponent, {
-      header: 'Choisir un commerce',
-      width: '90%',
-      style: { maxWidth: '420px' },
-      modal: true,
-      dismissableMask: true
-    }).onClose.subscribe((resp) => {
-      if (!resp) return;
-      const shoppingItem: ShoppingItem = {
-        id: 0,
-        bought: false,
-        name: `${ingredient.name} ${ingredient.quantity >= 1 ? `x${ingredient.quantity}` : ''}`,
-        store: resp.store as Store,
-        type: ItemType.GROCERY,
-        quantity: resp.quantity || 1
-      };
+    this.dialogService
+      .open(SelectStoreComponent, {
+        header: 'Choisir un commerce',
+        width: '90%',
+        style: { maxWidth: '420px' },
+        modal: true,
+        dismissableMask: true,
+      })
+      ?.onClose.subscribe((resp) => {
+        if (!resp) return;
+        const shoppingItem: ShoppingItem = {
+          id: 0,
+          bought: false,
+          name: `${ingredient.name} ${
+            ingredient.quantity >= 1 ? `x${ingredient.quantity}` : ''
+          }`,
+          store: resp.store as Store,
+          type: ItemType.GROCERY,
+          quantity: resp.quantity || 1,
+        };
 
-      this.shoppingService.addShoppingItem(shoppingItem).subscribe({
-        next: () => {
-          this.messageService.add({
-            severity: 'success',
-            summary: 'Ajouté',
-            detail: `"${ingredient.name}" ajouté à l'épicerie.`
-          });
-        }
+        this.shoppingService.addShoppingItem(shoppingItem).subscribe({
+          next: () => {
+            this.messageService.add({
+              severity: 'success',
+              summary: 'Ajouté',
+              detail: `"${ingredient.name}" ajouté à l'épicerie.`,
+            });
+          },
+        });
       });
-    });
   }
 
   addAllIngredientsToShopList(): void {
-    this.dialogService.open(SelectStoreComponent, {
-      header: 'Choisir le commerce pour tous les articles',
-      width: '90%',
-      style: { maxWidth: '420px' },
-      modal: true,
-      dismissableMask: true
-    }).onClose.subscribe((resp) => {
-      if (!resp) return;
-      const store = resp.store as Store;
-      
-      this.scaledIngredients.forEach(ing => {
-        const item: ShoppingItem = {
-          id: 0,
-          bought: false,
-          name: `${ing.name} ${ing.quantity >= 1 ? `x${ing.quantity}` : ''}`,
-          store,
-          type: ItemType.GROCERY,
-          quantity: 1
-        };
-        this.shoppingService.addShoppingItem(item).subscribe();
-      });
+    this.dialogService
+      .open(SelectStoreComponent, {
+        header: 'Choisir le commerce pour tous les articles',
+        width: '90%',
+        style: { maxWidth: '420px' },
+        modal: true,
+        dismissableMask: true,
+      })
+      ?.onClose.subscribe((resp) => {
+        if (!resp) return;
+        const store = resp.store as Store;
 
-      this.messageService.add({
-        severity: 'success',
-        summary: 'Ajoutés !',
-        detail: `Tous les ingrédients ont été ajoutés à la liste.`
+        this.scaledIngredients.forEach((ing) => {
+          const item: ShoppingItem = {
+            id: 0,
+            bought: false,
+            name: `${ing.name} ${ing.quantity >= 1 ? `x${ing.quantity}` : ''}`,
+            store,
+            type: ItemType.GROCERY,
+            quantity: 1,
+          };
+          this.shoppingService.addShoppingItem(item).subscribe();
+        });
+
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Ajoutés !',
+          detail: `Tous les ingrédients ont été ajoutés à la liste.`,
+        });
       });
-    });
   }
 
   openEditRecipe(): void {
     const editRef = this.dialogService.open(RecipeCreationComponent, {
       header: `Modifier : ${this.recipe.name}`,
       width: '90%',
-      contentStyle: { "max-height": "80vh", "overflow": "auto" },
+      contentStyle: { 'max-height': '80vh', overflow: 'auto' },
       baseZIndex: 10001,
-      data: { recipe: this.recipe }
+      data: { recipe: this.recipe },
     });
 
-    editRef.onClose.subscribe((updated?: Recipe) => {
+    editRef?.onClose.subscribe((updated?: Recipe) => {
       if (updated && updated.id) {
-        this.recipeService.getRecipeById(updated.id).subscribe(refreshed => {
+        this.recipeService.getRecipeById(updated.id).subscribe((refreshed) => {
           this.recipe = refreshed;
           this.initIngredients();
         });

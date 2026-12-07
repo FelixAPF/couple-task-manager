@@ -1,30 +1,48 @@
-import { Component, inject, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import {
+  Component,
+  inject,
+  OnInit,
+  ChangeDetectionStrategy,
+} from '@angular/core';
+
 import { FormsModule } from '@angular/forms';
 import { RouterModule, Router } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { InputNumberModule } from 'primeng/inputnumber';
-import { DropdownModule } from 'primeng/dropdown';
-import { CalendarModule } from 'primeng/calendar';
+import { SelectModule } from 'primeng/select';
+import { DatePickerModule } from 'primeng/datepicker';
 import { FinanceService } from '../../service/finance.service';
 import { PaycheckConfig } from '../../model/finance.model';
 
 @Component({
   selector: 'app-paycheck-config',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule, ButtonModule, InputNumberModule, DropdownModule, CalendarModule],
-  templateUrl: './paycheck-config.component.html'
+  imports: [
+    FormsModule,
+    RouterModule,
+    ButtonModule,
+    InputNumberModule,
+    SelectModule,
+    DatePickerModule,
+  ],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  templateUrl: './paycheck-config.component.html',
 })
 export class PaycheckConfigComponent implements OnInit {
   public financeService = inject(FinanceService);
   private router = inject(Router);
 
-  config: PaycheckConfig = { cycle: '14_DAYS', referenceDate: null, amount: 0, defaultBankAccountId: '' };
+  config: PaycheckConfig = {
+    cycle: '14_DAYS',
+    referenceDate: null,
+    amount: 0,
+    defaultBankAccountId: '',
+  };
 
   cycleOptions = [
     { label: 'Tous les 14 jours', value: '14_DAYS' },
     { label: 'Deux fois par mois', value: 'TWICE_MONTHLY' },
-    { label: 'Mensuel', value: 'MONTHLY' }
+    { label: 'Mensuel', value: 'MONTHLY' },
   ];
 
   ngOnInit() {
@@ -32,7 +50,9 @@ export class PaycheckConfigComponent implements OnInit {
     if (existing) {
       this.config = {
         ...existing,
-        referenceDate: existing.referenceDate ? this.parseAsLocalDate(existing.referenceDate) : null
+        referenceDate: existing.referenceDate
+          ? this.parseAsLocalDate(existing.referenceDate)
+          : null,
       };
     }
   }
@@ -73,7 +93,8 @@ export class PaycheckConfigComponent implements OnInit {
     const originalReferenceDateString = original?.referenceDate
       ? this.toDateOnlyStringFromExisting(original.referenceDate)
       : null;
-    const referenceDateChanged = newReferenceDateString !== originalReferenceDateString;
+    const referenceDateChanged =
+      newReferenceDateString !== originalReferenceDateString;
 
     // Send the date as a plain yyyy-MM-dd string rather than letting HttpClient
     // JSON.stringify the Date object (which calls toISOString() and serializes
@@ -82,12 +103,15 @@ export class PaycheckConfigComponent implements OnInit {
     const payload: PaycheckConfig = {
       ...this.config,
       referenceDate: newReferenceDateString,
-      lastActionedDate: referenceDateChanged ? null : this.config.lastActionedDate
+      lastActionedDate: referenceDateChanged
+        ? null
+        : this.config.lastActionedDate,
     };
 
     this.financeService.savePaycheckConfig(payload).subscribe({
       next: () => this.router.navigate(['/finance/dashboard']),
-      error: (err) => console.error('Erreur lors de la sauvegarde de la configuration', err)
+      error: (err) =>
+        console.error('Erreur lors de la sauvegarde de la configuration', err),
     });
   }
 

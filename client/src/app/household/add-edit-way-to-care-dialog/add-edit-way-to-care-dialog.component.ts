@@ -1,12 +1,24 @@
 // c:\Users\Felix\Documents\Projects\couple-task-manager\client\src\app\household\add-edit-way-to-care-dialog\add-edit-way-to-care-dialog.component.ts
-import { Component, EventEmitter, inject, OnInit, Output } from '@angular/core';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  Component,
+  EventEmitter,
+  inject,
+  OnInit,
+  Output,
+  ChangeDetectionStrategy,
+} from '@angular/core';
+import {
+  FormBuilder,
+  FormGroup,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { DynamicDialogRef, DynamicDialogConfig } from 'primeng/dynamicdialog';
 import { MessageService } from 'primeng/api';
 import { finalize } from 'rxjs';
 
 // Import necessary modules directly for standalone component
-import { CommonModule } from '@angular/common';
+
 import { SharedModule } from '../../shared.module'; // For PrimeNG components like pInputText, pButton etc.
 
 import { WayToCare } from '../../model/household';
@@ -16,10 +28,11 @@ import { WaysToCareService } from '../../service/ways-to-care.service';
   selector: 'app-add-edit-way-to-care-dialog',
   standalone: true,
   // Import modules needed by the template
-  imports: [ CommonModule, SharedModule, ReactiveFormsModule ],
+  imports: [SharedModule, ReactiveFormsModule],
   templateUrl: './add-edit-way-to-care-dialog.component.html',
   styleUrls: ['./add-edit-way-to-care-dialog.component.css'],
-  providers: [MessageService] // Provide if not global
+  changeDetection: ChangeDetectionStrategy.Eager,
+  providers: [MessageService], // Provide if not global
 })
 export class AddEditWayToCareDialogComponent implements OnInit {
   private fb = inject(FormBuilder);
@@ -47,7 +60,7 @@ export class AddEditWayToCareDialogComponent implements OnInit {
         title: itemToEdit.title,
         description: itemToEdit.description,
         cost: itemToEdit.cost,
-        location: itemToEdit.location
+        location: itemToEdit.location,
       });
     }
   }
@@ -57,11 +70,13 @@ export class AddEditWayToCareDialogComponent implements OnInit {
       title: ['', Validators.required],
       description: [''],
       cost: [null], // Default to null, handle 0 in save
-      location: ['']
+      location: [''],
     });
   }
 
-  get title() { return this.wayToCareForm.get('title'); }
+  get title() {
+    return this.wayToCareForm.get('title');
+  }
 
   saveWayToCare(): void {
     this.wayToCareForm.markAllAsTouched();
@@ -78,12 +93,11 @@ export class AddEditWayToCareDialogComponent implements OnInit {
       title: formValue.title.trim(),
       description: formValue.description?.trim() || '',
       cost: formValue.cost ?? 0,
-      location: formValue.location?.trim() || ''
+      location: formValue.location?.trim() || '',
     };
-    
+
     this.isSaving = false;
     this.ref.close(wayToCareData);
-    
   }
 
   closeDialog(): void {

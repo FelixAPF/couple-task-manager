@@ -1,12 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { Component } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, ChangeDetectionStrategy } from '@angular/core';
 
 @Component({
   selector: 'app-privacy',
-  imports: [CommonModule, RouterLink],
+  imports: [CommonModule],
   templateUrl: './privacy.component.html',
-  styleUrl: './privacy.component.css'
+  changeDetection: ChangeDetectionStrategy.Eager,
+  styleUrl: './privacy.component.css',
 })
 export class PrivacyComponent {
   currentDate = new Date();

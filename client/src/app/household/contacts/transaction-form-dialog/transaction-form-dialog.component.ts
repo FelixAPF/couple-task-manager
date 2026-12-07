@@ -1,8 +1,18 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
+import {
+  Component,
+  OnInit,
+  inject,
+  ChangeDetectionStrategy,
+} from '@angular/core';
+import {
+  ReactiveFormsModule,
+  FormBuilder,
+  FormGroup,
+  Validators,
+} from '@angular/forms';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { DynamicDialogConfig, DynamicDialogRef } from 'primeng/dynamicdialog';
-import { CalendarModule } from 'primeng/calendar';
+import { DatePickerModule } from 'primeng/datepicker';
 import { ContactService } from '../../../service/contact.service';
 import { SharedModule } from '../../../shared.module';
 import { Transaction } from '../../../model/contact'; // Assuming you have this model
@@ -10,13 +20,10 @@ import { Transaction } from '../../../model/contact'; // Assuming you have this 
 @Component({
   selector: 'app-transaction-form-dialog',
   standalone: true,
-  imports: [
-    SharedModule,
-    ReactiveFormsModule,
-    CalendarModule
-  ],
+  imports: [SharedModule, ReactiveFormsModule, DatePickerModule],
   templateUrl: './transaction-form-dialog.component.html',
-  providers: [MessageService]
+  changeDetection: ChangeDetectionStrategy.Eager,
+  providers: [MessageService],
 })
 export class TransactionFormDialogComponent implements OnInit {
   private fb = inject(FormBuilder);
@@ -36,9 +43,20 @@ export class TransactionFormDialogComponent implements OnInit {
     this.isEditMode = !!this.transactionToEdit;
 
     this.transactionForm = this.fb.group({
-      description: [this.transactionToEdit?.description || '', Validators.required],
-      amount: [this.transactionToEdit?.amount || null, [Validators.required, Validators.min(0.01)]],
-      date: [this.transactionToEdit ? new Date(this.transactionToEdit.date) : new Date(), Validators.required],
+      description: [
+        this.transactionToEdit?.description || '',
+        Validators.required,
+      ],
+      amount: [
+        this.transactionToEdit?.amount || null,
+        [Validators.required, Validators.min(0.01)],
+      ],
+      date: [
+        this.transactionToEdit
+          ? new Date(this.transactionToEdit.date)
+          : new Date(),
+        Validators.required,
+      ],
       note: [this.transactionToEdit?.note || ''],
     });
   }
@@ -58,7 +76,11 @@ export class TransactionFormDialogComponent implements OnInit {
 
     if (this.isEditMode && this.transactionToEdit) {
       // Assumes a method like `updateTransaction` exists on your ContactService
-      request$ = this.contactService.updateTransaction(this.contactId, this.transactionToEdit.id, formValue);
+      request$ = this.contactService.updateTransaction(
+        this.contactId,
+        this.transactionToEdit.id,
+        formValue
+      );
     } else {
       // Uses your existing method for adding a new transaction
       request$ = this.contactService.addTransaction(this.contactId, formValue);
@@ -66,13 +88,25 @@ export class TransactionFormDialogComponent implements OnInit {
 
     request$.subscribe({
       next: () => {
-        const detail = this.isEditMode ? 'Transaction updated' : 'Transaction added';
-        this.messageService.add({ severity: 'success', summary: 'Success', detail });
+        const detail = this.isEditMode
+          ? 'Transaction updated'
+          : 'Transaction added';
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Success',
+          detail,
+        });
         this.closeDialog(true);
       },
       error: () => {
-        const detail = `Failed to ${this.isEditMode ? 'update' : 'add'} transaction.`;
-        this.messageService.add({ severity: 'error', summary: 'Error', detail });
+        const detail = `Failed to ${
+          this.isEditMode ? 'update' : 'add'
+        } transaction.`;
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Error',
+          detail,
+        });
       },
     });
   }

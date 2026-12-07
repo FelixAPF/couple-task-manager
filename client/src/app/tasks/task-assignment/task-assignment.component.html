@@ -1,114 +1,172 @@
 <form [formGroup]="secondFormGroup" (ngSubmit)="onSubmit()">
-    <div class="flex flex-col gap-4"> <!-- Main container -->
-  
-      <!-- Top Controls -->
-      <div class="flex flex-col sm:flex-row justify-between items-center gap-3 p-3 bg-surface-50 dark:bg-surface-800 rounded-lg shadow-sm border border-surface-200 dark:border-surface-700">
-        <!-- Show Description Toggle -->
-        <div class="flex items-center gap-2">
-          <p-checkbox
-            [(ngModel)]="showDescription"
-            [ngModelOptions]="{standalone: true}"
-            [binary]="true"
-            inputId="showDescCheck">
-          </p-checkbox>
-          <label for="showDescCheck" class="text-sm font-medium text-surface-700 dark:text-surface-200 cursor-pointer">
-            Afficher descriptions
-          </label>
-        </div>
-  
-        <!-- Create Each Task Once Toggle (Conditional) -->
-        <div *ngIf="showCreateEachTaskOnce" class="flex items-center gap-2">
-          <p-checkbox
-            formControlName="createEachTaskOnce"
-            [binary]="true"
-            inputId="createOnceCheck">
-          </p-checkbox>
-          <label for="createOnceCheck" class="text-sm font-medium text-surface-700 dark:text-surface-200 cursor-pointer">
-            Créer chaque tâche 1 seule fois
-          </label>
-          <i class="pi pi-info-circle text-surface-500 dark:text-surface-400 ml-1" pTooltip="Si coché, même si une tâche est assignée aux deux, elle ne sera créée qu'une fois (assignée au premier trouvé)." tooltipPosition="top"></i>
-        </div>
-  
-        <!-- Sort Button (Optional) -->
-        <p-button
-          type="button"
-          icon="pi pi-sort-alt"
-          label="Trier par fréquence"
-          styleClass="p-button-sm p-button-outlined p-button-secondary"
-          (click)="sortByFrequency()"
-          pTooltip="Trier par fréquence"
-          tooltipPosition="top">
-        </p-button>
+  <div class="flex flex-col gap-4">
+    <!-- Main container -->
+
+    <!-- Top Controls -->
+    <div
+      class="flex flex-col sm:flex-row justify-between items-center gap-3 p-3 bg-surface-50 dark:bg-surface-800 rounded-lg shadow-sm border border-surface-200 dark:border-surface-700"
+    >
+      <!-- Show Description Toggle -->
+      <div class="flex items-center gap-2">
+        <p-checkbox
+          [(ngModel)]="showDescription"
+          [ngModelOptions]="{ standalone: true }"
+          [binary]="true"
+          inputId="showDescCheck"
+        >
+        </p-checkbox>
+        <label
+          for="showDescCheck"
+          class="text-sm font-medium text-surface-700 dark:text-surface-200 cursor-pointer"
+        >
+          Afficher descriptions
+        </label>
       </div>
-  
-      <!-- Task Assignment List -->
-      <div formArrayName="taskAssignments" class="flex flex-col gap-4">
-        <!-- Iterate through the FormArray -->
-        <div *ngFor="let taskControl of taskAssignments.controls; let i = index" [formGroupName]="i">
-          <p-card [styleClass]="'task-assign-card shadow-sm hover:shadow-md transition-shadow duration-150 border-l-4 border-primary-500 dark:border-primary-400'">
-            <div class="flex flex-col sm:flex-row items-start sm:items-center gap-3">
-  
-              <!-- Task Details -->
-              <div class="flex-grow min-w-0">
-                <!-- Title -->
-                <p class="text-base font-medium text-surface-800 dark:text-surface-100 mb-0.5 truncate" [pTooltip]="taskControl.get('title')?.value" tooltipPosition="top">
-                  {{ taskControl.get('title')?.value }}
-                </p>
-                <!-- Metadata (Room, Frequency) - Smaller -->
-                <div class="text-xs text-surface-600 dark:text-surface-400 flex flex-wrap items-center gap-x-3 gap-y-0.5 mb-1">
-                  <span class="flex items-center gap-1" pTooltip="Pièce" tooltipPosition="bottom">
-                    <i class="pi pi-map-marker text-primary-500 dark:text-primary-400"></i>
-                    <span>{{ taskControl.get('room')?.value | roomPipe }}</span>
-                  </span>
-                   <span class="flex items-center gap-1" pTooltip="Fréquence" tooltipPosition="bottom">
-                    <i class="pi pi-sync text-primary-500 dark:text-primary-400"></i>
-                    <span>{{ `FREQUENCY.${taskControl.get('frequency')?.value}` | translate }}</span>
-                  </span>
-                </div>
-                <!-- Description (Conditional) -->
-                <p *ngIf="showDescription" class="text-xs text-surface-500 dark:text-surface-500 mt-1 italic">
-                  {{ taskControl.get('description')?.value }}
-                </p>
-              </div>
-  
-              <!-- Assignee Selection -->
-              <div class="flex-shrink-0 w-full sm:w-auto sm:ml-auto">
-                <p-selectButton
-                  [options]="householdMembersOptions"
-                  formControlName="assignee"
-                  optionLabel="label"
-                  optionValue="value"
-                  [allowEmpty]="true"
-                  styleClass="assignee-select-button"> <!-- Add custom class if needed -->
-                   <!-- Optional: Template for icons if needed, but label might suffice -->
-                   <!-- <ng-template let-item pTemplate="item">
-                       <i [class]="item.icon" style="font-size: 1rem; margin-right: 0.5rem;"></i>
-                       <span>{{item.label}}</span>
-                   </ng-template> -->
-                </p-selectButton>
-              </div>
-  
-            </div>
-          </p-card>
-        </div>
+
+      <!-- Create Each Task Once Toggle (Conditional) -->
+      @if (showCreateEachTaskOnce) {
+      <div class="flex items-center gap-2">
+        <p-checkbox
+          formControlName="createEachTaskOnce"
+          [binary]="true"
+          inputId="createOnceCheck"
+        >
+        </p-checkbox>
+        <label
+          for="createOnceCheck"
+          class="text-sm font-medium text-surface-700 dark:text-surface-200 cursor-pointer"
+        >
+          Créer chaque tâche 1 seule fois
+        </label>
+        <i
+          class="pi pi-info-circle text-surface-500 dark:text-surface-400 ml-1"
+          pTooltip="Si coché, même si une tâche est assignée aux deux, elle ne sera créée qu'une fois (assignée au premier trouvé)."
+          tooltipPosition="top"
+        ></i>
       </div>
-  
-      <!-- Footer Actions -->
-      <div class="flex justify-end gap-2 p-4 border-t border-surface-200 dark:border-surface-700 mt-2">
-        <p-button
-          type="button"
-          label="Annuler"
-          severity="secondary"
-          (click)="onCancel()">
-        </p-button>
-        <p-button
-          type="submit"
-          label="Sauvegarder Assignations"
-          (click)="onSubmit()"
-          icon="pi pi-check">
-          <!-- Add [disabled]="!secondFormGroup.valid" if needed -->
-        </p-button>
-      </div>
-  
+      }
+
+      <!-- Sort Button (Optional) -->
+      <p-button
+        type="button"
+        icon="pi pi-sort-alt"
+        label="Trier par fréquence"
+        styleClass="p-button-sm p-button-outlined p-button-secondary"
+        (click)="sortByFrequency()"
+        pTooltip="Trier par fréquence"
+        tooltipPosition="top"
+      >
+      </p-button>
     </div>
-  </form>
+
+    <!-- Task Assignment List -->
+    <div formArrayName="taskAssignments" class="flex flex-col gap-4">
+      <!-- Iterate through the FormArray -->
+      @for (taskControl of taskAssignments.controls; track taskControl; let i =
+      $index) {
+      <div [formGroupName]="i">
+        <p-card
+          [styleClass]="
+            'task-assign-card shadow-sm hover:shadow-md transition-shadow duration-150 border-l-4 border-primary-500 dark:border-primary-400'
+          "
+        >
+          <div
+            class="flex flex-col sm:flex-row items-start sm:items-center gap-3"
+          >
+            <!-- Task Details -->
+            <div class="flex-grow min-w-0">
+              <!-- Title -->
+              <p
+                class="text-base font-medium text-surface-800 dark:text-surface-100 mb-0.5 truncate"
+                [pTooltip]="
+                  $safeNavigationMigration(taskControl.get('title')?.value)
+                "
+                tooltipPosition="top"
+              >
+                {{ taskControl.get("title")?.value }}
+              </p>
+              <!-- Metadata (Room, Frequency) - Smaller -->
+              <div
+                class="text-xs text-surface-600 dark:text-surface-400 flex flex-wrap items-center gap-x-3 gap-y-0.5 mb-1"
+              >
+                <span
+                  class="flex items-center gap-1"
+                  pTooltip="Pièce"
+                  tooltipPosition="bottom"
+                >
+                  <i
+                    class="pi pi-map-marker text-primary-500 dark:text-primary-400"
+                  ></i>
+                  <span>{{
+                    $safeNavigationMigration(taskControl.get("room")?.value)
+                      | roomPipe
+                  }}</span>
+                </span>
+                <span
+                  class="flex items-center gap-1"
+                  pTooltip="Fréquence"
+                  tooltipPosition="bottom"
+                >
+                  <i
+                    class="pi pi-sync text-primary-500 dark:text-primary-400"
+                  ></i>
+                  <span
+                    >{{ `FREQUENCY.${$safeNavigationMigration(taskControl.get('frequency')?.value)}` | translate }}</span
+                  >
+                </span>
+              </div>
+              <!-- Description (Conditional) -->
+              @if (showDescription) {
+              <p
+                class="text-xs text-surface-500 dark:text-surface-500 mt-1 italic"
+              >
+                {{ taskControl.get("description")?.value }}
+              </p>
+              }
+            </div>
+            <!-- Assignee Selection -->
+            <div class="flex-shrink-0 w-full sm:w-auto sm:ml-auto">
+              <p-selectbutton
+                [options]="householdMembersOptions"
+                formControlName="assignee"
+                optionLabel="label"
+                optionValue="value"
+                [allowEmpty]="true"
+                styleClass="assignee-select-button"
+              >
+                <!-- Add custom class if needed -->
+                <!-- Optional: Template for icons if needed, but label might suffice -->
+                <!-- <ng-template let-item pTemplate="item">
+                  <i [class]="item.icon" style="font-size: 1rem; margin-right: 0.5rem;"></i>
+                  <span>{{item.label}}</span>
+                </ng-template> -->
+              </p-selectbutton>
+            </div>
+          </div>
+        </p-card>
+      </div>
+      }
+    </div>
+
+    <!-- Footer Actions -->
+    <div
+      class="flex justify-end gap-2 p-4 border-t border-surface-200 dark:border-surface-700 mt-2"
+    >
+      <p-button
+        type="button"
+        label="Annuler"
+        severity="secondary"
+        (click)="onCancel()"
+      >
+      </p-button>
+      <p-button
+        type="submit"
+        label="Sauvegarder Assignations"
+        (click)="onSubmit()"
+        icon="pi pi-check"
+      >
+        <!-- Add [disabled]="!secondFormGroup.valid" if needed -->
+      </p-button>
+    </div>
+  </div>
+</form>

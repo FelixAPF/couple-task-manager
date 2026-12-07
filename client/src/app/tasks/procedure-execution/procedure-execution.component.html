@@ -46,9 +46,9 @@
         </div>
         @if (i === currentStepIndex && step.state === 'IDLE') {
           <div class="mt-6 flex justify-end animate-fade-in-up">
-            <p-button pRipple label="Complete Step" icon="pi pi-check"
-              class="p-button-rounded p-button-primary shadow-md w-full sm:w-auto font-bold px-6 py-3"
-              (click)="completeCurrentStep()">
+            <p-button label="Complete Step" icon="pi pi-check"
+              class="w-full sm:w-auto"
+              (click)="completeCurrentStep()" [rounded]="true" [fluid]="true" styleClass="shadow-md font-bold px-6 py-3">
             </p-button>
           </div>
         }
@@ -64,9 +64,9 @@
       </div>
       <h2 class="text-3xl font-bold text-slate-800 mb-2 tracking-tight">Task Completed!</h2>
       <p class="text-slate-500 mb-8 font-medium">You have successfully finished all steps.</p>
-      <p-button pRipple label="Close" icon="pi pi-times"
-        class="p-button-rounded p-button-secondary w-full max-w-xs font-bold shadow-md"
-        (click)="close()">
+      <p-button label="Close" icon="pi pi-times"
+        class="w-full"
+        (click)="close()" [rounded]="true" severity="secondary" [fluid]="true" styleClass="max-w-xs font-bold shadow-md">
       </p-button>
     </div>
   }

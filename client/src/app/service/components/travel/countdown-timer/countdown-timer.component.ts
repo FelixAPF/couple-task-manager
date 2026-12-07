@@ -1,12 +1,20 @@
-import { Component, Input, OnInit, OnDestroy, OnChanges, SimpleChanges } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import {
+  Component,
+  Input,
+  OnInit,
+  OnDestroy,
+  OnChanges,
+  SimpleChanges,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 
 @Component({
   selector: 'app-countdown-timer',
   standalone: true,
-  imports: [CommonModule],
+  imports: [],
   templateUrl: './countdown-timer.component.html',
-  styleUrls: ['./countdown-timer.component.css']
+  changeDetection: ChangeDetectionStrategy.Eager,
+  styleUrls: ['./countdown-timer.component.css'],
 })
 export class CountdownTimerComponent implements OnInit, OnChanges, OnDestroy {
   @Input() targetDate!: string;
@@ -51,7 +59,8 @@ export class CountdownTimerComponent implements OnInit, OnChanges, OnDestroy {
   private updateCountdown(): void {
     if (!this.targetDate) return;
 
-    const cleanStr = typeof this.targetDate === 'string' ? this.targetDate.split('T')[0] : '';
+    const cleanStr =
+      typeof this.targetDate === 'string' ? this.targetDate.split('T')[0] : '';
     const [year, month, day] = cleanStr.split('-').map(Number);
     if (!year || !month || !day) return;
 
@@ -60,7 +69,9 @@ export class CountdownTimerComponent implements OnInit, OnChanges, OnDestroy {
     const todayMidnight = new Date();
     todayMidnight.setHours(0, 0, 0, 0);
 
-    const diffDays = Math.round((targetMidnight - todayMidnight.getTime()) / (1000 * 60 * 60 * 24));
+    const diffDays = Math.round(
+      (targetMidnight - todayMidnight.getTime()) / (1000 * 60 * 60 * 24)
+    );
 
     if (diffDays < 0) {
       this.status = 'past';
@@ -83,7 +94,9 @@ export class CountdownTimerComponent implements OnInit, OnChanges, OnDestroy {
     }
 
     this.days = Math.floor(difference / (1000 * 60 * 60 * 24));
-    this.hours = Math.floor((difference % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+    this.hours = Math.floor(
+      (difference % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60)
+    );
     this.minutes = Math.floor((difference % (1000 * 60 * 60)) / (1000 * 60));
     this.seconds = Math.floor((difference % (1000 * 60)) / 1000);
   }

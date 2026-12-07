@@ -1,5 +1,19 @@
-import { Component, OnInit, OnDestroy, ChangeDetectorRef } from '@angular/core';
-import { FormBuilder, FormGroup, FormArray, Validators, AbstractControl, ReactiveFormsModule, FormsModule } from '@angular/forms';
+import {
+  Component,
+  OnInit,
+  OnDestroy,
+  ChangeDetectorRef,
+  ChangeDetectionStrategy,
+} from '@angular/core';
+import {
+  FormBuilder,
+  FormGroup,
+  FormArray,
+  Validators,
+  AbstractControl,
+  ReactiveFormsModule,
+  FormsModule,
+} from '@angular/forms';
 import { DynamicDialogRef, DynamicDialogConfig } from 'primeng/dynamicdialog';
 import { MessageService } from 'primeng/api';
 import { SharedModule } from '../../shared.module';
@@ -7,15 +21,15 @@ import { Subscription, throwError } from 'rxjs';
 import { switchMap, catchError, finalize, tap } from 'rxjs/operators';
 
 // --- Import your services and models ---
-import { RecipeService } from '../../service/recipe.service'; 
-import { FileService } from '../../service/file-upload.service'; 
-import { Recipe, Ingredient, RecipeType } from '../../model/recipes'; 
+import { RecipeService } from '../../service/recipe.service';
+import { FileService } from '../../service/file-upload.service';
+import { Recipe, Ingredient, RecipeType } from '../../model/recipes';
 import { CommonModule } from '@angular/common';
 import { ButtonModule } from 'primeng/button';
 import { ToastModule } from 'primeng/toast';
 import { InputTextModule } from 'primeng/inputtext';
 import { TextareaModule } from 'primeng/textarea';
-import { DropdownModule } from 'primeng/dropdown';
+import { SelectModule } from 'primeng/select';
 import { TranslateService } from '@ngx-translate/core';
 import { InputNumberModule } from 'primeng/inputnumber';
 
@@ -25,7 +39,7 @@ interface RecipeTypeOption {
 }
 
 interface FileUploadResponse {
-  url?: string;       
+  url?: string;
   fileURL?: string;
   imageUrl?: string;
 }
@@ -42,27 +56,28 @@ interface FileUploadResponse {
     InputNumberModule,
     FormsModule,
     TextareaModule,
-    DropdownModule,
-    ButtonModule
+    SelectModule,
+    ButtonModule,
   ],
   templateUrl: './recipe-creation.component.html',
-  styleUrls: ['./recipe-creation.component.css'], 
-  providers: [MessageService]
+  styleUrls: ['./recipe-creation.component.css'],
+  changeDetection: ChangeDetectionStrategy.Eager,
+  providers: [MessageService],
 })
 export class RecipeCreationComponent implements OnInit, OnDestroy {
   readonly maxFileSizeInMb = 100;
 
   recipeForm!: FormGroup;
-  isEditMode = false; 
+  isEditMode = false;
   recipeToEdit?: Recipe;
   recipeTypes: RecipeTypeOption[] = [];
 
   isScanning = false;
-  isGeneratingImage: boolean = false; 
+  isGeneratingImage: boolean = false;
 
   importOptions: any[] = [
-      { label: 'Image', value: 'image', icon: 'pi pi-image' },
-      { label: 'Lien / Vidéo', value: 'url', icon: 'pi pi-link' }
+    { label: 'Image', value: 'image', icon: 'pi pi-image' },
+    { label: 'Lien / Vidéo', value: 'url', icon: 'pi pi-link' },
   ];
 
   importUrl: string = '';
@@ -80,16 +95,16 @@ export class RecipeCreationComponent implements OnInit, OnDestroy {
     private translateService: TranslateService,
     private dialogRef: DynamicDialogRef,
     private config: DynamicDialogConfig,
-    private cdRef: ChangeDetectorRef 
+    private cdRef: ChangeDetectorRef
   ) {}
 
   ngOnInit(): void {
     this.recipeToEdit = this.config.data?.recipe;
     this.isEditMode = !!this.recipeToEdit;
     this.initForm();
-    this.recipeTypes = Object.keys(RecipeType).map(key => ({ 
-      label: this.translateService.instant(`RECIPE_CATEGORY.${key}`), 
-      value: key 
+    this.recipeTypes = Object.keys(RecipeType).map((key) => ({
+      label: this.translateService.instant(`RECIPE_CATEGORY.${key}`),
+      value: key,
     }));
 
     if (this.isEditMode && this.recipeToEdit) {
@@ -104,46 +119,46 @@ export class RecipeCreationComponent implements OnInit, OnDestroy {
   }
 
   get importMode(): string {
-      return this._importMode;
+    return this._importMode;
   }
 
   set importMode(value: string) {
-      if (value) {
-          this._importMode = value;
-      }
+    if (value) {
+      this._importMode = value;
+    }
   }
 
   // --- Form Initialization and Management ---
 
   private initForm(): void {
     this.recipeForm = this.fb.group({
-      id: [null],  
+      id: [null],
       name: ['', Validators.required],
       category: [null, Validators.required],
       description: [''],
-      basePortionRatio: [null as number | null], 
+      basePortionRatio: [null as number | null],
       imageUrl: [null],
-      ingredients: this.fb.array([])
+      ingredients: this.fb.array([]),
     });
   }
 
   get recipeName(): string {
-    return this.recipeForm.get("name")?.value || '';
+    return this.recipeForm.get('name')?.value || '';
   }
 
   private loadRecipeData(recipe: Recipe): void {
     this.recipeForm.patchValue({
-      id: recipe.id, 
+      id: recipe.id,
       name: recipe.name,
       category: recipe.category,
       description: recipe.description,
       basePortionRatio: recipe.basePortionRatio,
-      imageUrl: recipe.imageUrl
+      imageUrl: recipe.imageUrl,
     });
-  
+
     this.initialImageUrl = recipe.imageUrl || null;
     this.ingredients.clear();
-    
+
     if (recipe.ingredients && recipe.ingredients.length > 0) {
       recipe.ingredients.forEach((ingredient: Ingredient) => {
         this.ingredients.push(this.createIngredientGroup(ingredient));
@@ -157,22 +172,34 @@ export class RecipeCreationComponent implements OnInit, OnDestroy {
 
   generateAIImage(): void {
     if (!this.recipeName || this.recipeName.trim() === '') {
-      this.messageService.add({ severity: 'warn', summary: 'Nom manquant', detail: 'Veuillez entrer le nom de la recette.' });
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Nom manquant',
+        detail: 'Veuillez entrer le nom de la recette.',
+      });
       return;
     }
-    
+
     this.isGeneratingImage = true;
-    
+
     this.recipeService.generateSingleAIImage(this.recipeName).subscribe({
       next: (res: any) => {
-        this.recipeForm.get("imageUrl")?.setValue(res.imageUrl); 
+        this.recipeForm.get('imageUrl')?.setValue(res.imageUrl);
         this.isGeneratingImage = false;
-        this.messageService.add({ severity: 'success', summary: 'Succès', detail: 'Image générée et sauvegardée sur le serveur !' });
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Succès',
+          detail: 'Image générée et sauvegardée sur le serveur !',
+        });
       },
       error: () => {
         this.isGeneratingImage = false;
-        this.messageService.add({ severity: 'error', summary: 'Erreur', detail: 'Impossible de générer l\'image.' });
-      }
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur',
+          detail: "Impossible de générer l'image.",
+        });
+      },
     });
   }
 
@@ -182,20 +209,32 @@ export class RecipeCreationComponent implements OnInit, OnDestroy {
     if (!this.importUrl) return;
 
     this.isScanning = true;
-    this.messageService.add({ severity: 'info', summary: 'Analyse', detail: 'Récupération de la recette en ligne...' });
+    this.messageService.add({
+      severity: 'info',
+      summary: 'Analyse',
+      detail: 'Récupération de la recette en ligne...',
+    });
 
     this.recipeService.smartImportUrl(this.importUrl).subscribe({
       next: (recipeData) => {
         this.populateForm(recipeData);
         this.isScanning = false;
-        this.messageService.add({ severity: 'success', summary: 'Succès', detail: 'Recette importée !' });
-        this.importUrl = ''; 
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Succès',
+          detail: 'Recette importée !',
+        });
+        this.importUrl = '';
       },
       error: (err) => {
         console.error(err);
         this.isScanning = false;
-        this.messageService.add({ severity: 'error', summary: 'Erreur', detail: 'Impossible de lire ce lien.' });
-      }
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur',
+          detail: 'Impossible de lire ce lien.',
+        });
+      },
     });
   }
 
@@ -213,7 +252,7 @@ export class RecipeCreationComponent implements OnInit, OnDestroy {
       error: (err) => {
         console.error(err);
         this.isScanning = false;
-      }
+      },
     });
   }
 
@@ -223,19 +262,21 @@ export class RecipeCreationComponent implements OnInit, OnDestroy {
       description: data.description,
       basePortionRatio: data.basePortionRatio,
       imageUrl: data.imageUrl,
-      category: data.category
+      category: data.category,
     });
 
     const ingredientsArray = this.recipeForm.get('ingredients') as FormArray;
     ingredientsArray.clear();
 
     if (data.ingredients) {
-      data.ingredients.forEach(ing => {
-        ingredientsArray.push(this.fb.group({
-          name: [ing.name, Validators.required],
-          quantity: [ing.quantity],
-          unit: [ing.unit]
-        }));
+      data.ingredients.forEach((ing) => {
+        ingredientsArray.push(
+          this.fb.group({
+            name: [ing.name, Validators.required],
+            quantity: [ing.quantity],
+            unit: [ing.unit],
+          })
+        );
       });
     }
   }
@@ -249,8 +290,8 @@ export class RecipeCreationComponent implements OnInit, OnDestroy {
   createIngredientGroup(ingredient?: Ingredient): FormGroup {
     return this.fb.group({
       name: [ingredient?.name || '', Validators.required],
-      quantity: [ingredient?.quantity || ''], 
-      unit: [ingredient?.unit || '']
+      quantity: [ingredient?.quantity || ''],
+      unit: [ingredient?.unit || ''],
     });
   }
 
@@ -262,7 +303,11 @@ export class RecipeCreationComponent implements OnInit, OnDestroy {
     if (this.ingredients.length > 1) {
       this.ingredients.removeAt(index);
     } else {
-        this.messageService.add({ severity: 'warn', summary: 'Attention', detail: 'Une recette doit contenir au moins un ingrédient.' });
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Attention',
+        detail: 'Une recette doit contenir au moins un ingrédient.',
+      });
     }
   }
 
@@ -278,13 +323,21 @@ export class RecipeCreationComponent implements OnInit, OnDestroy {
     }
 
     if (!file.type.startsWith('image/')) {
-        this.messageService.add({ severity: 'error', summary: 'Erreur', detail: 'Veuillez sélectionner un fichier image valide.' });
-        return;
+      this.messageService.add({
+        severity: 'error',
+        summary: 'Erreur',
+        detail: 'Veuillez sélectionner un fichier image valide.',
+      });
+      return;
     }
     const maxSize = this.maxFileSizeInMb * 1024 * 1024;
     if (file.size > maxSize) {
-        this.messageService.add({ severity: 'error', summary: 'Erreur', detail: `La taille du fichier ne doit pas dépasser ${this.maxFileSizeInMb} Mo.` });
-        return;
+      this.messageService.add({
+        severity: 'error',
+        summary: 'Erreur',
+        detail: `La taille du fichier ne doit pas dépasser ${this.maxFileSizeInMb} Mo.`,
+      });
+      return;
     }
 
     this.selectedFile = file;
@@ -301,83 +354,114 @@ export class RecipeCreationComponent implements OnInit, OnDestroy {
   removeImage(): void {
     this.selectedFile = null;
     this.imagePreviewUrl = null;
-    this.recipeForm.get('imageUrl')?.setValue(null); 
-    this.cdRef.detectChanges(); 
+    this.recipeForm.get('imageUrl')?.setValue(null);
+    this.cdRef.detectChanges();
   }
 
   // --- Form Submission ---
 
   onSubmit(): void {
-    this.recipeForm.markAllAsTouched(); 
+    this.recipeForm.markAllAsTouched();
 
     if (this.recipeForm.invalid) {
-      this.messageService.add({ severity: 'warn', summary: 'Validation', detail: 'Veuillez remplir tous les champs requis.' });
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Validation',
+        detail: 'Veuillez remplir tous les champs requis.',
+      });
       return;
-    } 
+    }
 
     const uploadNeeded = !!this.selectedFile;
-    const recipeData = { ...this.recipeForm.value }; 
+    const recipeData = { ...this.recipeForm.value };
 
     const operation$ = uploadNeeded
       ? this.fileService.postFile(this.selectedFile!).pipe(
-          tap(uploadResponse => {
+          tap((uploadResponse) => {
             let uploadedUrl: string | undefined;
 
             if (typeof uploadResponse === 'string') {
               uploadedUrl = uploadResponse;
-            } else if (typeof uploadResponse === 'object' && uploadResponse !== null) {
-              const typedResponse = uploadResponse as FileUploadResponse; 
-              uploadedUrl = typedResponse?.url || typedResponse?.fileURL || typedResponse?.imageUrl;
+            } else if (
+              typeof uploadResponse === 'object' &&
+              uploadResponse !== null
+            ) {
+              const typedResponse = uploadResponse as FileUploadResponse;
+              uploadedUrl =
+                typedResponse?.url ||
+                typedResponse?.fileURL ||
+                typedResponse?.imageUrl;
             }
 
             if (!uploadedUrl || typeof uploadedUrl !== 'string') {
-                throw new Error("L'URL de l'image n'a pas pu être récupérée après l'upload.");
+              throw new Error(
+                "L'URL de l'image n'a pas pu être récupérée après l'upload."
+              );
             }
 
-            recipeData.imageUrl = uploadedUrl; 
-            this.imageUrl?.setValue(uploadedUrl, { emitEvent: false }); 
+            recipeData.imageUrl = uploadedUrl;
+            this.imageUrl?.setValue(uploadedUrl, { emitEvent: false });
           }),
-          switchMap(() => this.saveOrUpdateRecipe(recipeData)), 
-          catchError(uploadError => {
+          switchMap(() => this.saveOrUpdateRecipe(recipeData)),
+          catchError((uploadError) => {
             console.error('Upload or URL extraction failed:', uploadError);
-            const detailMessage = uploadError instanceof Error ? uploadError.message : "Échec de l'envoi de l'image.";
-            this.messageService.add({ severity: 'error', summary: 'Erreur Upload', detail: detailMessage });
-            return throwError(() => uploadError); 
+            const detailMessage =
+              uploadError instanceof Error
+                ? uploadError.message
+                : "Échec de l'envoi de l'image.";
+            this.messageService.add({
+              severity: 'error',
+              summary: 'Erreur Upload',
+              detail: detailMessage,
+            });
+            return throwError(() => uploadError);
           })
         )
-      : this.saveOrUpdateRecipe(recipeData); 
+      : this.saveOrUpdateRecipe(recipeData);
 
     this.subscriptions.add(
-      operation$.pipe(
-        finalize(() => { 
-          this.cdRef.detectChanges(); 
+      operation$
+        .pipe(
+          finalize(() => {
+            this.cdRef.detectChanges();
+          })
+        )
+        .subscribe({
+          next: (savedRecipe: any) => {
+            this.messageService.add({
+              severity: 'success',
+              summary: 'Succès',
+              detail: `Recette ${
+                this.isEditMode ? 'mise à jour' : 'créée'
+              } avec succès!`,
+            });
+            this.dialogRef.close(savedRecipe);
+          },
+          error: (err: any) => {
+            if (
+              !(
+                err instanceof Error && err.message.includes("L'URL de l'image")
+              )
+            ) {
+              console.error('Save/Update failed:', err);
+              this.messageService.add({
+                severity: 'error',
+                summary: 'Erreur Sauvegarde',
+                detail: `Échec de la ${
+                  this.isEditMode ? 'mise à jour' : 'création'
+                } de la recette.`,
+              });
+            }
+          },
         })
-      ).subscribe({
-        next: (savedRecipe: any) => {
-          this.messageService.add({
-            severity: 'success',
-            summary: 'Succès',
-            detail: `Recette ${this.isEditMode ? 'mise à jour' : 'créée'} avec succès!`
-          });
-          this.dialogRef.close(savedRecipe); 
-        },
-        error: (err: any) => {
-          if (!(err instanceof Error && err.message.includes("L'URL de l'image"))) {
-             console.error('Save/Update failed:', err);
-             this.messageService.add({
-               severity: 'error',
-               summary: 'Erreur Sauvegarde',
-               detail: `Échec de la ${this.isEditMode ? 'mise à jour' : 'création'} de la recette.`
-             });
-          }
-        }
-      })
     );
   }
 
   private saveOrUpdateRecipe(recipeData: any) {
-    recipeData.ingredients = recipeData.ingredients.filter((ing: Ingredient) => ing.name?.trim());
-    const recipeId = this.recipeToEdit?.id ?? recipeData.id; 
+    recipeData.ingredients = recipeData.ingredients.filter((ing: Ingredient) =>
+      ing.name?.trim()
+    );
+    const recipeId = this.recipeToEdit?.id ?? recipeData.id;
 
     if (this.isEditMode && recipeId) {
       return this.recipeService.updateRecipe(recipeData);
@@ -389,11 +473,19 @@ export class RecipeCreationComponent implements OnInit, OnDestroy {
   }
 
   closeDialog(): void {
-    this.dialogRef.close(); 
+    this.dialogRef.close();
   }
 
-  get name(): AbstractControl { return this.recipeForm.get('name')!; }
-  get category(): AbstractControl { return this.recipeForm.get('category')!; }
-  get basePortionRatio() { return this.recipeForm.get('basePortionRatio'); }
-  get imageUrl(): AbstractControl { return this.recipeForm.get('imageUrl')!; }
+  get name(): AbstractControl {
+    return this.recipeForm.get('name')!;
+  }
+  get category(): AbstractControl {
+    return this.recipeForm.get('category')!;
+  }
+  get basePortionRatio() {
+    return this.recipeForm.get('basePortionRatio');
+  }
+  get imageUrl(): AbstractControl {
+    return this.recipeForm.get('imageUrl')!;
+  }
 }

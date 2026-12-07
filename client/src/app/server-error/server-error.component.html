@@ -8,23 +8,25 @@
     </div>
 
     <h2 class="mt-6 text-3xl font-extrabold text-gray-900 dark:text-white">
-        {{'server-error.title'|translate}}
+      {{'server-error.title'|translate}}
     </h2>
 
     <p class="mt-2 text-base text-gray-600 dark:text-gray-300">
-        {{'server-error.message'|translate}}
+      {{'server-error.message'|translate}}
     </p>
 
-    <p *ngIf="isMaintenanceMode" class="mt-2 text-sm text-yellow-600 dark:text-yellow-400 font-medium">
+    @if (isMaintenanceMode) {
+      <p class="mt-2 text-sm text-yellow-600 dark:text-yellow-400 font-medium">
         {{'server-error.maintenance'|translate}}
-    </p>
+      </p>
+    }
 
     <div class="mt-6 flex flex-col items-center space-y-4">
       <button
         class="w-full sm:w-auto flex items-center justify-center px-6 py-3 border border-transparent text-base font-medium rounded-md text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-colors duration-200"
         (click)="reloadPage()"
         routerLink="/"
-      >
+        >
         <svg class="-ml-1 mr-3 h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356-2A8.001 8.001 0 004 13v1a8.001 8.001 0 0015.356 2M17 9V3M7 3v6"></path>
         </svg>
@@ -33,7 +35,7 @@
     </div>
 
     <p class="mt-8 text-xs text-gray-500 dark:text-gray-400">
-        {{'server-error.thanks'|translate}}
+      {{'server-error.thanks'|translate}}
     </p>
   </div>
 </div>

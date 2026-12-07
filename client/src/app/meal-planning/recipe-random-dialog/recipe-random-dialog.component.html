@@ -1,12 +1,12 @@
 <div>
     <div class="w-full  flex justify-center pb-2">
-    <button pButton pRipple
+    <p-button
             type="button"
             icon="pi pi-question-circle"
             label="Recette aléatoire"
-            class="p-button-raised w-full sm:w-auto flex-shrink-0"
-            (click)="randomCard()">
-    </button>
+            class="w-full sm:w-auto"
+            (click)="randomCard()" [raised]="true" [fluid]="true" styleClass="flex-shrink-0">
+    </p-button>
 
     </div>
     <app-recipe-card [recipe]="recipe" [openIngredients]="true" [clampDescription]="false"></app-recipe-card>

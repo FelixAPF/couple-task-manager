@@ -220,49 +220,39 @@
       >
         @if (task.procedure) {
         <p-button
-          pRipple
           label="Démarrer la procédure"
           icon="pi pi-play"
-          class="p-button-rounded p-button-primary w-full font-bold shadow-sm"
-          (click)="startProcedure(task)"
-        ></p-button>
+          class="w-full"
+          (click)="startProcedure(task)" [rounded]="true" [fluid]="true" styleClass="font-bold shadow-sm"></p-button>
         } @else {
         <div class="flex w-full items-center justify-between gap-2">
           <p-button
-            pRipple
             label="Ignorer"
-            class="p-button-text p-button-secondary p-button-rounded font-semibold flex-1 hover:bg-surface-100 dark:hover:bg-surface-700 px-2"
-            (click)="skipTask(task)"
-          ></p-button>
+            class="flex-1"
+            (click)="skipTask(task)" [text]="true" severity="secondary" [rounded]="true" [fluid]="true" styleClass="font-semibold hover:bg-surface-100 dark:hover:bg-surface-700 px-2"></p-button>
           <!-- CLAIM BUTTON (Only shows if completely unassigned & unclaimed) -->
           @if (!task.assignee && !task.claimedBy) {
           <p-button
-            pRipple
             label="Je la prends"
             icon="pi pi-hand-paper"
-            class="p-button-rounded p-button-info p-button-outlined font-bold flex-1 px-2"
+            class="flex-1"
             (click)="claimTask(task)"
-            pTooltip="Prendre en charge pour cette fois"
-          ></p-button>
+            pTooltip="Prendre en charge pour cette fois" [rounded]="true" severity="info" [outlined]="true" [fluid]="true" styleClass="font-bold px-2"></p-button>
           }
           <!-- UNCLAIM BUTTON (Only shows if claimed by the current user) -->
           @if (!task.assignee && task.claimedBy?.id === selectedAssignee?.id) {
           <p-button
-            pRipple
             label="Relâcher"
             icon="pi pi-times"
-            class="p-button-rounded p-button-warning p-button-outlined font-bold flex-1 px-2"
+            class="flex-1"
             (click)="unclaimTask(task)"
-            pTooltip="Remettre la tâche disponible"
-          ></p-button>
+            pTooltip="Remettre la tâche disponible" [rounded]="true" severity="warn" [outlined]="true" [fluid]="true" styleClass="font-bold px-2"></p-button>
           }
           <p-button
-            pRipple
             label="Compléter"
             icon="pi pi-check"
-            class="p-button-rounded p-button-success shadow-md shadow-green-500/20 font-bold flex-1 px-2"
-            (click)="completeTask(task)"
-          ></p-button>
+            class="flex-1"
+            (click)="completeTask(task)" [rounded]="true" severity="success" [fluid]="true" styleClass="shadow-md shadow-green-500/20 font-bold px-2"></p-button>
         </div>
         }
       </div>

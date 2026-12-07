@@ -1,4 +1,10 @@
-import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import {
+  ChangeDetectorRef,
+  Component,
+  OnInit,
+  inject,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { SharedModule } from '../../shared.module';
 import { Recipe, RecipeType } from '../../model/recipes';
@@ -17,7 +23,14 @@ import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 
 // Export TagSeverity so other components (RecipeCard, ShoppingList) can import it
-export type TagSeverity = 'success' | 'info' | 'warn' | 'danger' | 'secondary' | 'contrast' | undefined;
+export type TagSeverity =
+  | 'success'
+  | 'info'
+  | 'warn'
+  | 'danger'
+  | 'secondary'
+  | 'contrast'
+  | undefined;
 
 export interface CategoryFilterItem {
   label: string;
@@ -40,11 +53,12 @@ export interface CategoryFilterItem {
     RecipeRandomDialogComponent,
     TooltipModule,
     ButtonModule,
-    InputTextModule
+    InputTextModule,
   ],
   templateUrl: './recipes-list.component.html',
   styleUrls: ['./recipes-list.component.css'],
-  providers: [ConfirmationService, MessageService, DialogService]
+  changeDetection: ChangeDetectionStrategy.Eager,
+  providers: [ConfirmationService, MessageService, DialogService],
 })
 export class RecipesListComponent implements OnInit {
   private recipeService = inject(RecipeService);
@@ -56,7 +70,7 @@ export class RecipesListComponent implements OnInit {
   allRecipes: Recipe[] = [];
   filteredRecipes: Recipe[] = [];
   errorLoading: boolean = false;
-  ref: DynamicDialogRef | undefined;
+  ref: DynamicDialogRef | null;
 
   searchTerm: string = '';
   selectedCategory: string = 'ALL';
@@ -78,7 +92,7 @@ export class RecipesListComponent implements OnInit {
     SOUPE: '🍲',
     ENTREE: '🥟',
     TREMPETTE: '🥣',
-    AUTRE: '🍳'
+    AUTRE: '🍳',
   };
 
   categoryLabels: Record<string, string> = {
@@ -97,7 +111,7 @@ export class RecipesListComponent implements OnInit {
     SOUPE: 'Soupes',
     ENTREE: 'Entrées',
     TREMPETTE: 'Trempettes',
-    AUTRE: 'Autres'
+    AUTRE: 'Autres',
   };
 
   ngOnInit(): void {
@@ -118,30 +132,33 @@ export class RecipesListComponent implements OnInit {
         this.errorLoading = true;
         this.allRecipes = [];
         this.filteredRecipes = [];
-        this.messageService.add({ 
-          severity: 'error', 
-          summary: 'Erreur', 
-          detail: 'Impossible de charger les recettes.' 
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur',
+          detail: 'Impossible de charger les recettes.',
         });
         this.cdRef.detectChanges();
-      }
+      },
     });
   }
 
   buildCategoryCounts(): void {
     const rawCategories = ['ALL', ...Object.keys(RecipeType)];
-    this.categoriesWithCounts = rawCategories.map(cat => {
-      const count = cat === 'ALL'
-        ? this.allRecipes.length
-        : this.allRecipes.filter(r => r.category === cat).length;
+    this.categoriesWithCounts = rawCategories
+      .map((cat) => {
+        const count =
+          cat === 'ALL'
+            ? this.allRecipes.length
+            : this.allRecipes.filter((r) => r.category === cat).length;
 
-      return {
-        value: cat,
-        label: this.categoryLabels[cat] || cat,
-        emoji: this.categoryEmojis[cat] || '🍽️',
-        count
-      };
-    }).filter(c => c.value === 'ALL' || c.count > 0);
+        return {
+          value: cat,
+          label: this.categoryLabels[cat] || cat,
+          emoji: this.categoryEmojis[cat] || '🍽️',
+          count,
+        };
+      })
+      .filter((c) => c.value === 'ALL' || c.count > 0);
   }
 
   selectCategory(category: string): void {
@@ -152,12 +169,19 @@ export class RecipesListComponent implements OnInit {
   applyFilters(): void {
     const term = this.searchTerm.trim().toLowerCase();
 
-    this.filteredRecipes = this.allRecipes.filter(recipe => {
-      const matchesCategory = this.selectedCategory === 'ALL' || recipe.category === this.selectedCategory;
-      const matchesSearch = !term ||
+    this.filteredRecipes = this.allRecipes.filter((recipe) => {
+      const matchesCategory =
+        this.selectedCategory === 'ALL' ||
+        recipe.category === this.selectedCategory;
+      const matchesSearch =
+        !term ||
         recipe.name.toLowerCase().includes(term) ||
-        (recipe.description && recipe.description.toLowerCase().includes(term)) ||
-        (recipe.ingredients && recipe.ingredients.some(ing => ing.name?.toLowerCase().includes(term)));
+        (recipe.description &&
+          recipe.description.toLowerCase().includes(term)) ||
+        (recipe.ingredients &&
+          recipe.ingredients.some((ing) =>
+            ing.name?.toLowerCase().includes(term)
+          ));
 
       return matchesCategory && matchesSearch;
     });
@@ -180,7 +204,7 @@ export class RecipesListComponent implements OnInit {
       dismissableMask: true,
       modal: true,
       width: '90%',
-      style: { maxWidth: '520px' }
+      style: { maxWidth: '520px' },
     });
   }
 
@@ -188,11 +212,11 @@ export class RecipesListComponent implements OnInit {
     this.ref = this.dialogService.open(RecipeCreationComponent, {
       header: 'Créer une nouvelle recette',
       width: '90%',
-      contentStyle: { "max-height": "80vh", "overflow": "auto" },
-      baseZIndex: 10000
+      contentStyle: { 'max-height': '80vh', overflow: 'auto' },
+      baseZIndex: 10000,
     });
 
-    this.ref.onClose.subscribe((savedRecipe?: Recipe) => {
+    this.ref?.onClose.subscribe((savedRecipe?: Recipe) => {
       if (savedRecipe) {
         this.loadRecipes();
       }
@@ -203,12 +227,12 @@ export class RecipesListComponent implements OnInit {
     this.ref = this.dialogService.open(RecipeCreationComponent, {
       header: `Modifier : ${recipe.name}`,
       width: '90%',
-      contentStyle: { "max-height": "80vh", "overflow": "auto" },
+      contentStyle: { 'max-height': '80vh', overflow: 'auto' },
       baseZIndex: 10000,
-      data: { recipe }
+      data: { recipe },
     });
 
-    this.ref.onClose.subscribe((savedRecipe?: Recipe) => {
+    this.ref?.onClose.subscribe((savedRecipe?: Recipe) => {
       if (savedRecipe) {
         this.loadRecipes();
       }
@@ -229,10 +253,11 @@ export class RecipesListComponent implements OnInit {
       acceptLabel: 'Oui, supprimer',
       rejectLabel: 'Annuler',
       acceptButtonStyleClass: 'p-button-danger p-button-sm font-bold',
-      rejectButtonStyleClass: 'p-button-text p-button-secondary p-button-sm font-bold',
+      rejectButtonStyleClass:
+        'p-button-text p-button-secondary p-button-sm font-bold',
       accept: () => {
         this.deleteRecipe(recipe.id!);
-      }
+      },
     });
   }
 
@@ -242,9 +267,9 @@ export class RecipesListComponent implements OnInit {
         this.messageService.add({
           severity: 'success',
           summary: 'Supprimée',
-          detail: 'Recette supprimée avec succès.'
+          detail: 'Recette supprimée avec succès.',
         });
-        this.allRecipes = this.allRecipes.filter(r => r.id !== id);
+        this.allRecipes = this.allRecipes.filter((r) => r.id !== id);
         this.buildCategoryCounts();
         this.applyFilters();
       },
@@ -253,9 +278,9 @@ export class RecipesListComponent implements OnInit {
         this.messageService.add({
           severity: 'error',
           summary: 'Erreur',
-          detail: 'Impossible de supprimer la recette.'
+          detail: 'Impossible de supprimer la recette.',
         });
-      }
+      },
     });
   }
 

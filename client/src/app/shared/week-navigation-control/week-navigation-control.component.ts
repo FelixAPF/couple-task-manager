@@ -1,10 +1,22 @@
-import { Component, OnInit, OnChanges, SimpleChanges, LOCALE_ID, Inject, EventEmitter, Output, Input, ContentChild, TemplateRef } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  OnChanges,
+  SimpleChanges,
+  LOCALE_ID,
+  Inject,
+  EventEmitter,
+  Output,
+  Input,
+  ContentChild,
+  TemplateRef,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
 import { TranslateModule } from '@ngx-translate/core';
 import { ButtonModule } from 'primeng/button';
 import { RippleModule } from 'primeng/ripple';
 import { TooltipModule } from 'primeng/tooltip';
-import { HammerModule } from '@angular/platform-browser';
 
 export interface WeekDayContext {
   id: number;
@@ -29,17 +41,17 @@ export interface WeekRangeEvent {
     ButtonModule,
     RippleModule,
     TooltipModule,
-    TranslateModule,
-    HammerModule
+    TranslateModule
   ],
   templateUrl: './week-navigation-control.component.html',
   styleUrls: ['./week-navigation-control.component.css'],
-  providers: [DatePipe]
+  changeDetection: ChangeDetectionStrategy.Eager,
+  providers: [DatePipe],
 })
 export class WeekNavigationControlComponent implements OnInit, OnChanges {
   @Input() initialDate: Date | null = null;
   @Input() birthdays: Date[] | undefined = [];
-  
+
   @Output() weekChanged: EventEmitter<WeekRangeEvent> = new EventEmitter();
 
   @ContentChild(TemplateRef) dayTemplate!: TemplateRef<any>;
@@ -62,7 +74,11 @@ export class WeekNavigationControlComponent implements OnInit, OnChanges {
     if (changes['birthdays'] && !changes['birthdays'].firstChange) {
       this.generateWeekDays();
     }
-    if (changes['initialDate'] && !changes['initialDate'].firstChange && this.initialDate) {
+    if (
+      changes['initialDate'] &&
+      !changes['initialDate'].firstChange &&
+      this.initialDate
+    ) {
       this.goToWeek(this.initialDate);
     }
   }
@@ -72,7 +88,7 @@ export class WeekNavigationControlComponent implements OnInit, OnChanges {
     this.weekChanged.emit({
       startDate: this.weekDays[0].date,
       endDate: this.weekDays[6].date,
-      days: this.weekDays
+      days: this.weekDays,
     });
   }
 
@@ -115,7 +131,8 @@ export class WeekNavigationControlComponent implements OnInit, OnChanges {
       dayDate.setDate(monday.getDate() + i);
       dayDate.setHours(0, 0, 0, 0);
 
-      const formatted = this.datePipe.transform(dayDate, 'EEEE d MMMM', this.locale) || '';
+      const formatted =
+        this.datePipe.transform(dayDate, 'EEEE d MMMM', this.locale) || '';
       const iso = this.datePipe.transform(dayDate, 'yyyy-MM-dd') || '';
       const isToday = iso === todayIso;
 
@@ -123,8 +140,10 @@ export class WeekNavigationControlComponent implements OnInit, OnChanges {
       if (this.birthdays && this.birthdays.length > 0) {
         const currentMonth = dayDate.getMonth();
         const currentDayOfMonth = dayDate.getDate();
-        isBirthday = this.birthdays.some(birthday => 
-            birthday.getMonth() === currentMonth && birthday.getDate() === currentDayOfMonth
+        isBirthday = this.birthdays.some(
+          (birthday) =>
+            birthday.getMonth() === currentMonth &&
+            birthday.getDate() === currentDayOfMonth
         );
       }
 
@@ -134,16 +153,24 @@ export class WeekNavigationControlComponent implements OnInit, OnChanges {
         formattedDate: formatted.charAt(0).toUpperCase() + formatted.slice(1),
         isoDate: iso,
         isBirthday,
-        isToday
-      }); 
+        isToday,
+      });
 
       if (i === 6) {
         weekEndDate = dayDate;
       }
-    } 
+    }
 
-    const startFormatted = this.datePipe.transform(this.currentWeekStartDate, 'd MMM', this.locale);
-    const endFormatted = this.datePipe.transform(weekEndDate, 'd MMM', this.locale);
+    const startFormatted = this.datePipe.transform(
+      this.currentWeekStartDate,
+      'd MMM',
+      this.locale
+    );
+    const endFormatted = this.datePipe.transform(
+      weekEndDate,
+      'd MMM',
+      this.locale
+    );
     this.formattedWeekRange = `Semaine du ${startFormatted} au ${endFormatted}`;
   }
 

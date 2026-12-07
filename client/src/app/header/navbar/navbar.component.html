@@ -120,10 +120,9 @@
                     </span>
                   }
                 </div>
-                <p-button pRipple type="button" icon="pi pi-times"
-                  class="p-button-rounded p-button-text p-button-secondary !w-8 !h-8 text-surface-400 hover:text-surface-700 dark:hover:text-surface-200"
+                <p-button type="button" icon="pi pi-times"
                   (click)="closeNotifications()"
-                  aria-label="Fermer">
+                  aria-label="Fermer" [rounded]="true" [text]="true" severity="secondary" styleClass="!w-8 !h-8 text-surface-400 hover:text-surface-700 dark:hover:text-surface-200">
                 </p-button>
               </div>
               <!-- Notification Items Scroll List -->
@@ -215,7 +214,7 @@
             </div>
           </button>
         } @else {
-          <p-button pRipple type="button" icon="pi pi-bars" class="p-button-text p-button-rounded !w-10 !h-10 text-surface-700 dark:text-surface-200" (click)="toggleMenu()"></p-button>
+          <p-button type="button" icon="pi pi-bars" (click)="toggleMenu()" [text]="true" [rounded]="true" styleClass="!w-10 !h-10 text-surface-700 dark:text-surface-200"></p-button>
         }
       </div>
 
@@ -245,7 +244,7 @@
           </div>
           <span class="font-black text-lg text-surface-900 dark:text-surface-100 tracking-tight">{{'side-menu.menu'|translate}}</span>
         </div>
-        <p-button pRipple type="button" icon="pi pi-times" class="p-button-text p-button-rounded p-button-secondary !w-10 !h-10" (click)="toggleMenu()"></p-button>
+        <p-button type="button" icon="pi pi-times" (click)="toggleMenu()" [text]="true" [rounded]="true" severity="secondary" styleClass="!w-10 !h-10"></p-button>
       </div>
       <!-- Language Switcher -->
       <div class="flex bg-surface-100 dark:bg-surface-800 p-1 rounded-2xl mb-2 border border-surface-200/60 dark:border-surface-700/60">
@@ -345,23 +344,21 @@
                 {{ household.householdJoinKey }}
               </span>
             </div>
-            <p-button pRipple type="button" icon="pi pi-copy"
-              class="p-button-sm p-button-text p-button-secondary !w-9 !h-9 shrink-0 !rounded-xl"
+            <p-button type="button" icon="pi pi-copy"
+              class="shrink-0"
               [pTooltip]="'side-menu.tooltip.copy-code' | translate" tooltipPosition="top"
               [cdkCopyToClipboard]="household.householdJoinKey"
-              (cdkCopyToClipboardCopied)="onCopySuccess()">
+              (cdkCopyToClipboardCopied)="onCopySuccess()" size="small" [text]="true" severity="secondary" styleClass="!w-9 !h-9 !rounded-xl">
             </p-button>
           </div>
         }
       }
       @if ((isLoggedIn$ | async)) {
         <p-button
-          pRipple
           type="button"
           icon="pi pi-users"
           label="{{'side-menu.join-household' | translate}}"
-          class="p-button-secondary p-button-text font-bold !justify-start !px-3 !py-2.5 !rounded-xl text-sm"
-          (click)="openJoinHouseholdDialog()">
+          (click)="openJoinHouseholdDialog()" severity="secondary" [text]="true" styleClass="font-bold !justify-start !px-3 !py-2.5 !rounded-xl text-sm">
         </p-button>
       }
       @if ((isLoggedIn$ | async) && (household$ | async)) {
@@ -375,12 +372,10 @@
       }
       @if (isLoggedIn$ | async) {
         <p-button
-          pRipple
           type="button"
           icon="pi pi-sign-out"
           label="{{'side-menu.logout' | translate}}"
-          class="p-button-danger p-button-text font-bold !justify-start !px-3 !py-2.5 !rounded-xl text-sm hover:bg-red-50 dark:hover:bg-red-900/20"
-          (click)="logout()">
+          (click)="logout()" severity="danger" [text]="true" styleClass="font-bold !justify-start !px-3 !py-2.5 !rounded-xl text-sm hover:bg-red-50 dark:hover:bg-red-900/20">
         </p-button>
       }
     </div>

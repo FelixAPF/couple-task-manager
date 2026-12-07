@@ -1,4 +1,9 @@
-import { Component, Input, OnInit } from '@angular/core';
+import {
+  Component,
+  Input,
+  OnInit,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { TaskAssignmentDto } from '../../model/task-period';
 import { SharedModule } from '../../shared.module';
 
@@ -6,16 +11,14 @@ import { SharedModule } from '../../shared.module';
   selector: 'app-completed-tasks',
   imports: [SharedModule],
   templateUrl: './completed-tasks.component.html',
-  styleUrl: './completed-tasks.component.css'
+  changeDetection: ChangeDetectionStrategy.Eager,
+  styleUrl: './completed-tasks.component.css',
 })
 export class CompletedTasksComponent implements OnInit {
   @Input() completedDate: Date = new Date();
   @Input() taskAssignments: TaskAssignmentDto[] = [];
 
-  constructor(){
-  }
+  constructor() {}
 
-  ngOnInit(){
-  }
-
+  ngOnInit() {}
 }

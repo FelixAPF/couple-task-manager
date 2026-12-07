@@ -1,5 +1,5 @@
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+
 import { TableModule } from 'primeng/table';
 import { ChartModule } from 'primeng/chart';
 import { ButtonModule } from 'primeng/button';
@@ -10,17 +10,21 @@ import { TranslateService } from '@ngx-translate/core';
 @Component({
   selector: 'app-admin-dashboard',
   standalone: true,
-  imports: [CommonModule, TableModule, ChartModule, ButtonModule, SharedModule],
+  imports: [TableModule, ChartModule, ButtonModule, SharedModule],
   templateUrl: './admin-dashboard.component.html',
-  styleUrls: ['./admin-dashboard.component.css']
+  changeDetection: ChangeDetectionStrategy.Eager,
+  styleUrls: ['./admin-dashboard.component.css'],
 })
 export class AdminDashboardComponent implements OnInit {
   metrics: AdminMetricDto[] = [];
-  
+
   expandedChartData: any;
   chartOptions: any;
 
-  constructor(private adminService: AdminService, private translateService: TranslateService) {}
+  constructor(
+    private adminService: AdminService,
+    private translateService: TranslateService
+  ) {}
 
   ngOnInit(): void {
     this.adminService.getMetrics().subscribe({
@@ -28,7 +32,7 @@ export class AdminDashboardComponent implements OnInit {
         this.metrics = data;
         this.initChartOptions();
       },
-      error: (err) => console.error('Failed to load admin metrics', err)
+      error: (err) => console.error('Failed to load admin metrics', err),
     });
   }
 
@@ -41,25 +45,25 @@ export class AdminDashboardComponent implements OnInit {
       maintainAspectRatio: false,
       aspectRatio: 2.5,
       plugins: {
-        legend: { display: false }
+        legend: { display: false },
       },
       scales: {
         x: {
           ticks: { color: textColor },
-          grid: { color: surfaceBorder, drawBorder: false }
+          grid: { color: surfaceBorder, drawBorder: false },
         },
         y: {
           ticks: { color: textColor, stepSize: 1 },
-          grid: { color: surfaceBorder, drawBorder: false }
-        }
-      }
+          grid: { color: surfaceBorder, drawBorder: false },
+        },
+      },
     };
   }
 
   onRowExpand(event: any) {
     const metric: AdminMetricDto = event.data;
     const documentStyle = getComputedStyle(document.documentElement);
-    
+
     // Generate a fresh chart just for the clicked row
     this.expandedChartData = {
       labels: ['Total Users', 'Total Recipes'],
@@ -68,11 +72,11 @@ export class AdminDashboardComponent implements OnInit {
           label: 'Count',
           backgroundColor: [
             documentStyle.getPropertyValue('--blue-500') || '#3B82F6',
-            documentStyle.getPropertyValue('--pink-500') || '#EC4899'
+            documentStyle.getPropertyValue('--pink-500') || '#EC4899',
           ],
-          data: [metric.numberOfUsers, metric.numberOfRecipes]
-        }
-      ]
+          data: [metric.numberOfUsers, metric.numberOfRecipes],
+        },
+      ],
     };
   }
 }

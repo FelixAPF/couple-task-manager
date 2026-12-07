@@ -1,15 +1,25 @@
-import { Component, inject, signal, computed } from '@angular/core';
+import {
+  Component,
+  inject,
+  signal,
+  computed,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { InputNumberModule } from 'primeng/inputnumber';
-import { DropdownModule } from 'primeng/dropdown';
+import { SelectModule } from 'primeng/select';
 import { CheckboxModule } from 'primeng/checkbox';
 import { TooltipModule } from 'primeng/tooltip';
 import { TranslateModule } from '@ngx-translate/core';
-import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
+import {
+  CdkDragDrop,
+  DragDropModule,
+  moveItemInArray,
+} from '@angular/cdk/drag-drop';
 import { FinanceService } from '../../service/finance.service';
 import { PersonalExpense } from '../../model/finance.model';
 
@@ -17,11 +27,20 @@ import { PersonalExpense } from '../../model/finance.model';
   selector: 'app-personal-expenses',
   standalone: true,
   imports: [
-    CommonModule, FormsModule, RouterModule, ButtonModule,
-    InputTextModule, InputNumberModule, DropdownModule, CheckboxModule,
-    TooltipModule, TranslateModule, DragDropModule
+    CommonModule,
+    FormsModule,
+    RouterModule,
+    ButtonModule,
+    InputTextModule,
+    InputNumberModule,
+    SelectModule,
+    CheckboxModule,
+    TooltipModule,
+    TranslateModule,
+    DragDropModule,
   ],
-  templateUrl: './personal-expenses.component.html'
+  changeDetection: ChangeDetectionStrategy.Eager,
+  templateUrl: './personal-expenses.component.html',
 })
 export class PersonalExpensesComponent {
   public financeService = inject(FinanceService);
@@ -30,15 +49,21 @@ export class PersonalExpensesComponent {
   selectedFrequency = signal<string>('ALL');
 
   quickPalette = [
-    '#3b82f6', '#10b981', '#f59e0b', '#ec4899',
-    '#8b5cf6', '#06b6d4', '#f97316', '#64748b'
+    '#3b82f6',
+    '#10b981',
+    '#f59e0b',
+    '#ec4899',
+    '#8b5cf6',
+    '#06b6d4',
+    '#f97316',
+    '#64748b',
   ];
   frequencies = [
     { label: 'Deux fois par mois', value: 'Deux fois par mois' },
     { label: 'Mensuel', value: 'Mensuel' },
     { label: 'Aux 2 semaines', value: 'Aux 2 semaines' },
     { label: 'Hebdomadaire', value: 'Hebdomadaire' },
-    { label: 'Annuel', value: 'Annuel' }
+    { label: 'Annuel', value: 'Annuel' },
   ];
 
   filteredExpenses = computed(() => {
@@ -46,8 +71,9 @@ export class PersonalExpensesComponent {
     const freq = this.selectedFrequency();
     const list = this.financeService.personalExpenses();
 
-    return list.filter(exp => {
-      const matchSearch = !term || (exp.name && exp.name.toLowerCase().includes(term));
+    return list.filter((exp) => {
+      const matchSearch =
+        !term || (exp.name && exp.name.toLowerCase().includes(term));
       const matchFreq = freq === 'ALL' || exp.frequency === freq;
       return matchSearch && matchFreq;
     });
@@ -70,7 +96,9 @@ export class PersonalExpensesComponent {
   });
 
   get bankOptions() {
-    const options = this.financeService.bankAccounts().map(b => ({ label: b.name, value: b.id }));
+    const options = this.financeService
+      .bankAccounts()
+      .map((b) => ({ label: b.name, value: b.id }));
     return [{ label: 'Compte Conjoint', value: 'JOINT_ACCOUNT' }, ...options];
   }
 
@@ -78,14 +106,19 @@ export class PersonalExpensesComponent {
     if (bankId === 'JOINT_ACCOUNT') {
       return [{ label: 'Transfert Direct', value: 'JOINT_ACCOUNT_SUB' }];
     }
-    const bank = this.financeService.bankAccounts().find(b => b.id === bankId);
-    return bank ? bank.subAccounts.map(s => ({ label: s.name, value: s.id })) : [];
+    const bank = this.financeService
+      .bankAccounts()
+      .find((b) => b.id === bankId);
+    return bank
+      ? bank.subAccounts.map((s) => ({ label: s.name, value: s.id }))
+      : [];
   }
 
-normalizeToMonthly(amount: number, frequency: string): number {
+  normalizeToMonthly(amount: number, frequency: string): number {
     const f = (frequency || '').toLowerCase().trim();
     if (f.includes('hebdo')) return (amount || 0) * 4;
-    if (f.includes('2 semaines') || f.includes('deux fois') || f.includes('bi')) return (amount || 0) * 2;
+    if (f.includes('2 semaines') || f.includes('deux fois') || f.includes('bi'))
+      return (amount || 0) * 2;
     if (f.includes('annuel') || f.includes('year')) return (amount || 0) / 12;
     return amount || 0;
   }
@@ -93,7 +126,10 @@ normalizeToMonthly(amount: number, frequency: string): number {
   getWeight(expense: PersonalExpense): number {
     const total = this.totalMonthly();
     if (total <= 0) return 0;
-    const monthlyAmount = this.normalizeToMonthly(expense.amount || 0, expense.frequency);
+    const monthlyAmount = this.normalizeToMonthly(
+      expense.amount || 0,
+      expense.frequency
+    );
     return Math.round((monthlyAmount / total) * 100);
   }
 
@@ -106,8 +142,9 @@ normalizeToMonthly(amount: number, frequency: string): number {
       targetBankAccountId: 'JOINT_ACCOUNT',
       targetSubAccountId: 'JOINT_ACCOUNT_SUB',
       isGrocery: false,
-      color: this.quickPalette[Math.floor(Math.random() * this.quickPalette.length)],
-      orderIndex: this.financeService.personalExpenses().length
+      color:
+        this.quickPalette[Math.floor(Math.random() * this.quickPalette.length)],
+      orderIndex: this.financeService.personalExpenses().length,
     };
     this.financeService.addPersonalExpense(newExp).subscribe();
   }
@@ -128,7 +165,8 @@ normalizeToMonthly(amount: number, frequency: string): number {
       expense.targetSubAccountId = 'JOINT_ACCOUNT_SUB';
     } else {
       const subOptions = this.getSubAccountOptions(expense.targetBankAccountId);
-      expense.targetSubAccountId = subOptions.length > 0 ? subOptions[0].value : '';
+      expense.targetSubAccountId =
+        subOptions.length > 0 ? subOptions[0].value : '';
     }
     this.saveExpense(expense);
   }
@@ -146,7 +184,7 @@ normalizeToMonthly(amount: number, frequency: string): number {
     const temp = currentList[index];
     currentList[index] = currentList[index - 1];
     currentList[index - 1] = temp;
-    this.persistOrder(currentList.map(e => e.id));
+    this.persistOrder(currentList.map((e) => e.id));
   }
 
   moveDown(index: number, event?: Event) {
@@ -156,19 +194,21 @@ normalizeToMonthly(amount: number, frequency: string): number {
     const temp = currentList[index];
     currentList[index] = currentList[index + 1];
     currentList[index + 1] = temp;
-    this.persistOrder(currentList.map(e => e.id));
+    this.persistOrder(currentList.map((e) => e.id));
   }
 
   onDrop(event: CdkDragDrop<PersonalExpense[]>) {
     const currentList = [...this.financeService.personalExpenses()];
     moveItemInArray(currentList, event.previousIndex, event.currentIndex);
-    this.persistOrder(currentList.map(e => e.id));
+    this.persistOrder(currentList.map((e) => e.id));
   }
 
   private persistOrder(orderedIds: string[]) {
     // Optimistic local update so UI reflects immediately
-    const map = new Map(this.financeService.personalExpenses().map(e => [e.id, e]));
-    const reordered = orderedIds.map(id => map.get(id)!).filter(Boolean);
+    const map = new Map(
+      this.financeService.personalExpenses().map((e) => [e.id, e])
+    );
+    const reordered = orderedIds.map((id) => map.get(id)!).filter(Boolean);
     this.financeService.personalExpenses.set(reordered);
 
     // Save to Database

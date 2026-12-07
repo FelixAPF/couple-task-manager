@@ -1,8 +1,18 @@
-import { Component, OnInit, inject } from '@angular/core';
-import { ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
+import {
+  Component,
+  OnInit,
+  inject,
+  ChangeDetectionStrategy,
+} from '@angular/core';
+import {
+  ReactiveFormsModule,
+  FormBuilder,
+  FormGroup,
+  Validators,
+} from '@angular/forms';
 import { MessageService } from 'primeng/api';
 import { DynamicDialogConfig, DynamicDialogRef } from 'primeng/dynamicdialog';
-import { CalendarModule } from 'primeng/calendar';
+import { DatePickerModule } from 'primeng/datepicker';
 import { InputMaskModule } from 'primeng/inputmask';
 import { ContactService } from '../../../service/contact.service';
 import { SharedModule } from '../../../shared.module';
@@ -11,12 +21,8 @@ import { Contact } from '../../../model/contact';
 @Component({
   selector: 'app-contact-form-dialog',
   standalone: true,
-  imports: [
-    SharedModule,
-    ReactiveFormsModule,
-    CalendarModule,
-    InputMaskModule
-  ],
+  imports: [SharedModule, ReactiveFormsModule, DatePickerModule, InputMaskModule],
+  changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './contact-form-dialog.component.html',
 })
 export class ContactFormDialogComponent implements OnInit {
@@ -38,7 +44,7 @@ export class ContactFormDialogComponent implements OnInit {
       name: [this.contact?.name || '', Validators.required],
       email: [this.contact?.email || '', [Validators.email]],
       phoneNumber: [this.contact?.phoneNumber || '', Validators.required],
-      contactType: [this.contact?.contactType || '', Validators.required]
+      contactType: [this.contact?.contactType || '', Validators.required],
     });
   }
 
@@ -64,12 +70,22 @@ export class ContactFormDialogComponent implements OnInit {
     request$.subscribe({
       next: () => {
         const detail = this.isEditMode ? 'Contact updated' : 'Contact created';
-        this.messageService.add({ severity: 'success', summary: 'Success', detail });
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Success',
+          detail,
+        });
         this.closeDialog(true);
       },
       error: () => {
-        const detail = `Failed to ${this.isEditMode ? 'update' : 'create'} contact.`;
-        this.messageService.add({ severity: 'error', summary: 'Error', detail });
+        const detail = `Failed to ${
+          this.isEditMode ? 'update' : 'create'
+        } contact.`;
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Error',
+          detail,
+        });
       },
     });
   }

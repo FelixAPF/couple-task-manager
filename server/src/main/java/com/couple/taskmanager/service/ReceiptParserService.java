@@ -1,34 +1,20 @@
 package com.couple.taskmanager.service;
 
-import com.couple.taskmanager.model.ReceiptItem;
 import com.couple.taskmanager.model.dto.ParsedReceiptDto;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.web.client.RestTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.util.Base64;
-import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
 
 @Service
 public class ReceiptParserService {
 
-    @Value("${gemini.api.key}")
-    private String apiKey;
-
-    @Value("${gemini.api.url}")
-    private String apiUrl;
-
-    private final RestTemplate restTemplate = new RestTemplate();
+    @Autowired
+    private OllamaClientService ollamaClientService;
 
     private final ObjectMapper objectMapper = new ObjectMapper()
             .configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false)
@@ -51,9 +37,7 @@ public class ReceiptParserService {
 
     public ParsedReceiptDto parseReceiptImage(MultipartFile file) throws IOException {
         String base64Image = Base64.getEncoder().encodeToString(file.getBytes());
-        String mimeType = file.getContentType() != null ? file.getContentType() : "image/jpeg";
 
-        // UPDATED PROMPT: Added instruction to extract store name and structure as an object
         String promptText = """
         Analyze this grocery receipt image line by line. Extract the name of the store and all purchased items with their exact prices.
         CRITICAL INSTRUCTIONS FOR ACCURACY:
@@ -69,70 +53,15 @@ public class ReceiptParserService {
 
         String finalPrompt = promptText + "\n\nIMPORTANT: Return ONLY raw valid JSON matching this exact structure:\n" + RECEIPT_JSON_SCHEMA;
 
-        String jsonResponse = executeGeminiRequest(finalPrompt, mimeType, base64Image);
+        String cleanJson = ollamaClientService.chatJson(finalPrompt, base64Image, 0.1);
 
         try {
-            String cleanJson = extractJsonPayload(jsonResponse);
             return objectMapper.readValue(cleanJson, ParsedReceiptDto.class);
         } catch (Exception e) {
-            System.err.println("==== GEMINI RECEIPT PARSING ERROR ====");
-            System.err.println("Raw Response: " + jsonResponse);
+            System.err.println("==== OLLAMA RECEIPT PARSING ERROR ====");
+            System.err.println("Clean JSON: " + cleanJson);
             e.printStackTrace();
             throw new RuntimeException("Failed to map AI response to Receipt Items.");
         }
-    }
-
-    private String executeGeminiRequest(String finalPrompt, String mimeType, String base64Data) {
-        try {
-            Map<String, Object> requestBody = new HashMap<>();
-            Map<String, Object> content = new HashMap<>();
-            Map<String, Object> textPart = Map.of("text", finalPrompt);
-            Map<String, Object> filePart = Map.of("inline_data", Map.of("mime_type", mimeType, "data", base64Data));
-
-            content.put("parts", List.of(textPart, filePart));
-            requestBody.put("contents", List.of(content));
-            requestBody.put("generationConfig", Map.of("response_mime_type", "application/json"));
-
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
-
-            String urlWithKey = apiUrl + "?key=" + apiKey;
-            ResponseEntity<String> response = restTemplate.postForEntity(urlWithKey, entity, String.class);
-
-            return response.getBody();
-        } catch (Exception e) {
-            throw new RuntimeException("AI Request Error: " + e.getMessage());
-        }
-    }
-
-    private String extractJsonPayload(String jsonResponse) throws Exception {
-        Map root = objectMapper.readValue(jsonResponse, Map.class);
-        List candidates = (List) root.get("candidates");
-        if (candidates == null || candidates.isEmpty()) throw new RuntimeException("No candidates");
-
-        Map firstCandidate = (Map) candidates.get(0);
-        Map content = (Map) firstCandidate.get("content");
-        List parts = (List) content.get("parts");
-
-        String rawText = "";
-        for(Object p : parts) {
-            Map part = (Map) p;
-            if(part.containsKey("text")) {
-                rawText = (String) part.get("text");
-                break;
-            }
-        }
-
-        String cleanJson = rawText.replaceAll("(?i)```json", "").replace("```", "").trim();
-
-        int firstBrace = cleanJson.indexOf("{");
-        int lastBrace = cleanJson.lastIndexOf("}");
-
-        if (firstBrace != -1 && lastBrace != -1) {
-            cleanJson = cleanJson.substring(firstBrace, lastBrace + 1);
-        }
-
-        return cleanJson;
     }
 }

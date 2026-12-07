@@ -16,7 +16,7 @@
         @for (member of household()!.members; track trackByMemberId($index, member)) {
           <div>
             <p-card>
-              <ng-template pTemplate="title">
+              <ng-template #title>
                 <div class="flex items-center justify-between gap-3 flex-wrap">
                   <div class="flex items-center gap-3">
                     <p-avatar
@@ -43,7 +43,7 @@
                   </div>
                 </div>
               </ng-template>
-              <ng-template pTemplate="subtitle">
+              <ng-template #subtitle>
                 <p class="text-surface-600 dark:text-surface-300">Points de récompense</p>
               </ng-template>
               <div class="flex flex-col justify-center items-center py-4">

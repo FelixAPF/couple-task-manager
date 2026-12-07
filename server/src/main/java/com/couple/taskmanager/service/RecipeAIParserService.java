@@ -16,7 +16,6 @@ import org.springframework.web.client.RestTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.HashMap;
@@ -29,12 +28,6 @@ public class RecipeAIParserService {
     @Value("${gemini.api.key}")
     private String apiKey;
 
-    @Value("${gemini.api.url}")
-    private String apiUrl;
-
-    // NEW: image generation endpoint (Gemini 3 Pro Image / "Nano Banana Pro")
-    // Must point to a model ID that supports image output, e.g.:
-    // https://generativelanguage.googleapis.com/v1beta/models/gemini-3-pro-image-preview:generateContent
     @Value("${gemini.imagen.url}")
     private String imagenUrl;
 
@@ -43,6 +36,9 @@ public class RecipeAIParserService {
 
     @Autowired
     private IFileService fileService;
+
+    @Autowired
+    private OllamaClientService ollamaClientService;
 
     private final RestTemplate restTemplate = new RestTemplate();
 
@@ -59,7 +55,7 @@ public class RecipeAIParserService {
                 "basePortionRatio": 2,
                 "imageUrl": "extracted_image_url_from_source_or_null",
                 "ingredients": [
-                    { 
+                    {
                         "name": "Ingredient name",
                         "quantity": 1.5,
                         "unit": "cup/ml/g"
@@ -68,9 +64,6 @@ public class RecipeAIParserService {
             }
             """;
 
-    // NOTE: imageUrl is no longer used as a generation instruction for Gemini —
-    // bulk images are now generated directly from the recipe name after parsing.
-    // Left as null here since Gemini image gen happens in a separate call.
     private static final String GENERATE_JSON_ARRAY_SCHEMA = """
             [
                 {
@@ -80,7 +73,7 @@ public class RecipeAIParserService {
                     "basePortionRatio": 2,
                     "imageUrl": null,
                     "ingredients": [
-                        { 
+                        {
                             "name": "Ingredient name",
                             "quantity": 1.5,
                             "unit": "cup/ml/g"
@@ -91,55 +84,47 @@ public class RecipeAIParserService {
             """;
 
     public RecipeDto parseRecipe(MultipartFile file) throws IOException {
-        String base64Image = Base64.getEncoder().encodeToString(file.getBytes());
         String mimeType = file.getContentType() != null ? file.getContentType() : "application/octet-stream";
 
-        String promptText;
         if (mimeType.startsWith("video")) {
-            promptText = "WATCH this video. Extract the recipe. Translate to French. Output STRICT JSON. Extract the preparation guide and add it in the description. Make sure to estimate how many people this recipe will feed. Try to extract a valid imageUrl if visible, otherwise set to null.";
-        } else {
-            promptText = "Analyze this image. Extract recipe data. Translate to French. Output STRICT JSON. Extract the preparation guide in the description. Try to extract a valid imageUrl if visible, otherwise set to null.";
+            throw new RuntimeException("Video recipe import is not supported by the local AI model. Please upload a screenshot or photo instead.");
         }
 
-        return processSingleRecipeImage(callGeminiSingle(promptText, mimeType, base64Image, null));
+        String base64Image = Base64.getEncoder().encodeToString(file.getBytes());
+        String promptText = "Analyze this image. Extract recipe data. Translate to French. Output STRICT JSON. " +
+                "Extract the preparation guide in the description. Make sure to estimate how many people this recipe will feed under basePortionRatio. " +
+                "Set category to ONE OF: PATES, SANDWICH, BURGER, VIANDE, SANTE, SALADE, POULET, BOEUF, WRAP, SOUPE, FRUITS_DE_MER, ENTREE, POISSON, TREMPETTE, AUTRE. " +
+                "Make sure that ingredients start with capital letters. Try to extract a valid imageUrl if visible, otherwise set to null.";
+
+        return processSingleRecipeImage(callOllamaSingle(promptText, base64Image, 0.2));
     }
 
     public RecipeDto parseRecipeFromUrl(String urlString) {
         try {
             String pageText = fetchPageTextWithImages(urlString);
 
-            if (pageText != null && !pageText.isEmpty()) {
-                String prompt = """
-                    I have scraped text and image URLs from a recipe link (%s).
-                    1. Analyze the TEXT below.
-                    2. Extract the recipe data including the BEST image URL found in the list.
-                    3. Translate to French.
-                    4. Map it EXACTLY to the provided JSON structure.
-                    5. Make sure that ingredients start with capital letters.
-                    6. Make sure to estimate how many people this meal will fill under the basePortionRatio.
-                    
-                    PAGE CONTENT:
-                    %s
-                    """.formatted(urlString, pageText.substring(0, Math.min(pageText.length(), 25000)));
-
-                return processSingleRecipeImage(callGeminiSingle(prompt, null, null, null));
+            if (pageText == null || pageText.isEmpty()) {
+                throw new RuntimeException("Could not scrape recipe content from URL (site may block scraping or require JavaScript).");
             }
+
+            // Cap at 10,000 chars so the prompt fits comfortably inside 6GB VRAM
+            String trimmedContent = pageText.substring(0, Math.min(pageText.length(), 4096));
 
             String prompt = """
-                I have a URL: %s
-                1. Use Google Search to find the specific recipe details.
-                2. Extract data including the best image URL.
-                3. Translate to French.
-                4. Map it EXACTLY to the provided JSON structure.
-                5. Make sure that ingredients start with capital letters.
-                """.formatted(urlString);
-
-            return processSingleRecipeImage(callGeminiSingle(prompt, null, null, "google_search"));
-
+                I have scraped text and image URLs from a recipe link (%s).
+                1. Analyze the TEXT below.
+                2. Extract the recipe data including the BEST image URL found in the list.
+                3. Translate to French. Keep instructions concise and direct.
+                4. Map it EXACTLY to the provided JSON structure (no extra fields or commentary).
+                5. Set category to ONE OF: PATES, SANDWICH, BURGER, VIANDE, SANTE, SALADE, POULET, BOEUF, WRAP, SOUPE, FRUITS_DE_MER, ENTREE, POISSON, TREMPETTE, AUTRE.
+                6. Make sure that ingredients start with capital letters.
+                7. Estimate how many people this meal will fill under basePortionRatio.
+            
+                PAGE CONTENT:
+                %s
+                """.formatted(urlString, trimmedContent);
+            return processSingleRecipeImage(callOllamaSingle(prompt, null, 0.2));
         } catch (Exception e) {
-            if (e.getMessage() != null && e.getMessage().contains("429")) {
-                throw new RuntimeException("AI quota exceeded. Please try again later.");
-            }
             throw new RuntimeException("Smart Import Failed: " + e.getMessage());
         }
     }
@@ -148,12 +133,6 @@ public class RecipeAIParserService {
         return generateBulkRecipes(count, cuisines, null);
     }
 
-    /**
-     * @param excludeNames optional list of recipe names already in the user's collection,
-     *                     passed so the model avoids repeating them. Pull this from your
-     *                     recipe repository (e.g. distinct names for the current user) before
-     *                     calling this method for real duplicate avoidance across sessions.
-     */
     public List<RecipeDto> generateBulkRecipes(int count, List<String> cuisines, List<String> excludeNames) {
         String randomSeed = java.util.UUID.randomUUID().toString();
 
@@ -200,14 +179,13 @@ public class RecipeAIParserService {
                 "Set imageUrl to null — images will be generated separately. " +
                 "Random seed to ensure variety across calls: " + randomSeed;
 
-        List<RecipeDto> recipes = callGeminiList(prompt);
+        List<RecipeDto> recipes = callOllamaList(prompt);
         generateAndAttachImages(recipes);
         return recipes;
     }
 
     private RecipeDto processSingleRecipeImage(RecipeDto recipe) {
         if (recipe != null && recipe.getImageUrl() != null && recipe.getImageUrl().startsWith("http")) {
-            // Recipe came with a source image URL (from a scraped page) — keep downloading those as-is.
             String localFileName = fileService.storeFromUrl(recipe.getImageUrl());
             if (localFileName != null) {
                 recipe.setImageUrl(baseUrl + "/files/" + localFileName);
@@ -215,19 +193,12 @@ public class RecipeAIParserService {
                 recipe.setImageUrl(null);
             }
         } else if (recipe != null && recipe.getName() != null) {
-            // No source image (e.g. imported from a video/photo with no visible image, or generated) —
-            // generate one with Gemini instead of leaving it blank.
             String localImageUrl = generateRecipeImage(recipe.getName());
             recipe.setImageUrl(localImageUrl);
         }
         return recipe;
     }
 
-    /**
-     * Generates an image for each recipe using Gemini image generation, based on the recipe name,
-     * and replaces imageUrl with the local file path. Replaces the old Pollinations-based
-     * downloadAndReplaceImageUrls flow.
-     */
     public void generateAndAttachImages(List<RecipeDto> recipes) {
         for (RecipeDto recipe : recipes) {
             if (recipe.getName() != null && !recipe.getName().isBlank()) {
@@ -237,11 +208,6 @@ public class RecipeAIParserService {
         }
     }
 
-    /**
-     * Kept for backward compatibility with any existing callers that still pass pre-built
-     * image URLs (e.g. from a scraped page) and just need them downloaded/localized.
-     * This does NOT call Gemini — it fetches whatever URL is already set.
-     */
     public void downloadAndReplaceImageUrls(List<RecipeDto> recipes) {
         for (RecipeDto recipe : recipes) {
             if (recipe.getImageUrl() != null && recipe.getImageUrl().startsWith("http")) {
@@ -255,11 +221,7 @@ public class RecipeAIParserService {
         }
     }
 
-    /**
-     * Calls Gemini's image generation endpoint for a single dish name and returns the local
-     * server URL of the saved image, or null on failure. Used by both the single-image
-     * controller endpoint and bulk generation.
-     */
+    // --- GEMINI IMAGE GENERATION (Unchanged) ---
     public String generateRecipeImage(String dishName) {
         try {
             String prompt = "Generate a photorealistic, appetizing food photography image of this finished, "
@@ -279,7 +241,7 @@ public class RecipeAIParserService {
 
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
-            HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
+            var entity = new HttpEntity<>(requestBody, headers);
 
             String urlWithKey = imagenUrl + "?key=" + apiKey;
             ResponseEntity<String> response = restTemplate.postForEntity(urlWithKey, entity, String.class);
@@ -313,7 +275,6 @@ public class RecipeAIParserService {
         for (Object p : parts) {
             Map<String, Object> part = (Map<String, Object>) p;
 
-            // API returns camelCase "inlineData" in JSON responses.
             Map<String, Object> inlineData = (Map<String, Object>) part.get("inlineData");
             if (inlineData == null) {
                 inlineData = (Map<String, Object>) part.get("inline_data");
@@ -326,8 +287,6 @@ public class RecipeAIParserService {
                 byte[] imageBytes = Base64.getDecoder().decode(base64Data);
                 String extension = mimeType.contains("png") ? "png" : "jpg";
 
-                // IFileService needs a storeFromBytes(byte[], String extension) -> filename method.
-                // If yours has a different signature, adjust this call accordingly.
                 String localFileName = fileService.storeFromBytes(imageBytes, extension);
                 if (localFileName != null) {
                     return baseUrl + "/files/" + localFileName;
@@ -340,71 +299,32 @@ public class RecipeAIParserService {
         return null;
     }
 
-    private RecipeDto callGeminiSingle(String prompt, String mimeType, String base64Data, String toolName) {
+    // --- OLLAMA TEXT & VISION CALLS ---
+    private RecipeDto callOllamaSingle(String prompt, String base64Image, double temperature) {
         String finalPrompt = prompt + "\n\nIMPORTANT: Return ONLY raw valid JSON matching this structure:\n" + IMPORT_JSON_SCHEMA;
-        String jsonResponse = executeGeminiRequest(finalPrompt, mimeType, base64Data, toolName);
+        String cleanJson = ollamaClientService.chatJson(finalPrompt, base64Image, temperature);
 
         try {
-            String cleanJson = extractJsonPayload(jsonResponse);
             return objectMapper.readValue(cleanJson, RecipeDto.class);
         } catch (Exception e) {
-            System.err.println("==== GEMINI SINGLE PARSING ERROR ====");
-            System.err.println("Raw Response: " + jsonResponse);
+            System.err.println("==== OLLAMA SINGLE PARSING ERROR ====");
+            System.err.println("Clean JSON: " + cleanJson);
             e.printStackTrace();
             throw new RuntimeException("Failed to map AI response to Recipe object.");
         }
     }
 
-    private List<RecipeDto> callGeminiList(String prompt) {
+    private List<RecipeDto> callOllamaList(String prompt) {
         String finalPrompt = prompt + "\n\nIMPORTANT: Return ONLY raw valid JSON matching this exact structure as an ARRAY:\n" + GENERATE_JSON_ARRAY_SCHEMA;
-        String jsonResponse = executeGeminiRequest(finalPrompt, null, null, null);
+        String cleanJson = ollamaClientService.chatJson(finalPrompt, null, 0.8);
 
         try {
-            String cleanJson = extractJsonPayload(jsonResponse);
             return Arrays.asList(objectMapper.readValue(cleanJson, RecipeDto[].class));
         } catch (Exception e) {
-            System.err.println("==== GEMINI BULK PARSING ERROR ====");
-            System.err.println("Raw Response: " + jsonResponse);
+            System.err.println("==== OLLAMA BULK PARSING ERROR ====");
+            System.err.println("Clean JSON: " + cleanJson);
             e.printStackTrace();
             throw new RuntimeException("Failed to map AI response to Recipe List.");
-        }
-    }
-
-    private String executeGeminiRequest(String finalPrompt, String mimeType, String base64Data, String toolName) {
-        try {
-            Map<String, Object> requestBody = new HashMap<>();
-            Map<String, Object> content = new HashMap<>();
-            Map<String, Object> textPart = Map.of("text", finalPrompt);
-
-            if (base64Data != null) {
-                Map<String, Object> filePart = Map.of("inline_data", Map.of("mime_type", mimeType, "data", base64Data));
-                content.put("parts", List.of(textPart, filePart));
-            } else {
-                content.put("parts", List.of(textPart));
-            }
-
-            requestBody.put("contents", List.of(content));
-
-            if (toolName != null) {
-                requestBody.put("tools", List.of(Map.of(toolName, new HashMap<>())));
-            } else {
-                requestBody.put("generationConfig", Map.of(
-                        "response_mime_type", "application/json",
-                        "temperature", 0.9
-                ));
-            }
-
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            HttpEntity<Map<String, Object>> entity = new HttpEntity<>(requestBody, headers);
-
-            String urlWithKey = apiUrl + "?key=" + apiKey;
-            ResponseEntity<String> response = restTemplate.postForEntity(urlWithKey, entity, String.class);
-
-            return response.getBody();
-        } catch (Exception e) {
-            System.err.println("Gemini API Error: " + e.getMessage());
-            throw new RuntimeException("AI Request Error: " + e.getMessage());
         }
     }
 
@@ -419,45 +339,11 @@ public class RecipeAIParserService {
             sb.append(doc.body().text()).append("\n\nIMAGES FOUND ON PAGE:\n");
             doc.select("img").forEach(img -> {
                 String src = img.absUrl("src");
-                if(!src.isEmpty()) sb.append(src).append("\n");
+                if (!src.isEmpty()) sb.append(src).append("\n");
             });
             return sb.toString();
         } catch (Exception e) {
             return null;
         }
-    }
-
-    private String extractJsonPayload(String jsonResponse) throws Exception {
-        Map root = objectMapper.readValue(jsonResponse, Map.class);
-        List candidates = (List) root.get("candidates");
-        if (candidates == null || candidates.isEmpty()) throw new RuntimeException("No candidates");
-
-        Map firstCandidate = (Map) candidates.get(0);
-        Map content = (Map) firstCandidate.get("content");
-        List parts = (List) content.get("parts");
-
-        String rawText = "";
-        for(Object p : parts) {
-            Map part = (Map) p;
-            if(part.containsKey("text")) {
-                rawText = (String) part.get("text");
-                break;
-            }
-        }
-
-        String cleanJson = rawText.replaceAll("(?i)```json", "").replace("```", "").trim();
-
-        int firstBracket = cleanJson.indexOf("[");
-        int lastBracket = cleanJson.lastIndexOf("]");
-        int firstBrace = cleanJson.indexOf("{");
-        int lastBrace = cleanJson.lastIndexOf("}");
-
-        if (firstBracket != -1 && lastBracket != -1 && (firstBrace == -1 || firstBracket < firstBrace)) {
-            cleanJson = cleanJson.substring(firstBracket, lastBracket + 1);
-        } else if (firstBrace != -1 && lastBrace != -1) {
-            cleanJson = cleanJson.substring(firstBrace, lastBrace + 1);
-        }
-
-        return cleanJson;
     }
 }

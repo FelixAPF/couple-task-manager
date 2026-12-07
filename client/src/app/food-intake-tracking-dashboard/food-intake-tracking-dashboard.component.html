@@ -7,7 +7,7 @@
 
     @if (selectedMember) {
       <p-card [class]="'day-card h-full min-h-card flex flex-col bg-surface-0 dark:bg-surface-800 shadow-md hover:shadow-xl transition-all duration-300 ease-in-out hover:-translate-y-1 rounded-xl overflow-hidden cursor-default'">
-        <ng-template pTemplate="header">
+        <ng-template #header>
           <div class="p-3 bg-gradient-to-b from-surface-50 to-surface-100 dark:from-surface-700 dark:to-surface-800 border-b border-surface-200 dark:border-surface-600 flex justify-between items-center">
             <div class="w-6"></div> <h3 class="text-center text-sm uppercase tracking-wider font-bold text-primary-600 dark:text-primary-300">
             {{ selectedDay ? selectedDay.formattedDate : "Aujourd'hui" }}
@@ -69,7 +69,7 @@
         <div (click)="onDaySelectFromCalendar(day)" class="h-full">
           <p-card [class]="'day-card h-full flex flex-col bg-surface-0 dark:bg-surface-800 shadow-md hover:shadow-lg transition-all duration-300 ease-in-out hover:-translate-y-1 rounded-xl overflow-hidden cursor-pointer ' + (selectedDay?.isoDate === day.isoDate ? 'ring-2 ring-primary-500' : '')">
 
-            <ng-template pTemplate="header">
+            <ng-template #header>
               <div class="p-3 bg-gradient-to-b from-surface-50 to-surface-100 dark:from-surface-700 dark:to-surface-800 border-b border-surface-200 dark:border-surface-600">
                 <h3 class="text-center text-sm uppercase tracking-wider font-bold text-primary-600 dark:text-primary-300">
                   {{ day.formattedDate }}
@@ -251,7 +251,7 @@
     </div>
   </div>
 
-  <ng-template pTemplate="footer">
+  <ng-template #footer>
     <div class="flex w-full items-center justify-between mt-4">
       @if (isEditMode) {
         <p-button label="Supprimer" icon="pi pi-trash" (click)="deleteMeal()" [text]="true" severity="danger"></p-button>
@@ -316,7 +316,7 @@
     </div>
   </div>
 
-  <ng-template pTemplate="footer">
+  <ng-template #footer>
     <div class="flex w-full items-center justify-end gap-2 mt-4">
       <p-button label="Annuler" (click)="displayGoalDialog = false" [text]="true" severity="secondary"></p-button>
       <p-button label="Sauvegarder" icon="pi pi-check" (click)="saveGoal()" styleClass="rounded-lg"></p-button>

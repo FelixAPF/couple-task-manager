@@ -15,7 +15,7 @@
         @for (group of groupedWaysToCare(); track trackByMemberId($index, group)) {
           <div>
             <p-card>
-              <ng-template pTemplate="title">
+              <ng-template #title>
                 <!-- ... (Card title content - no changes) ... -->
                 <div class="flex items-center gap-3">
                   <p-avatar
@@ -31,7 +31,7 @@
                   </span>
                 </div>
               </ng-template>
-              <ng-template pTemplate="subtitle">
+              <ng-template #subtitle>
                 <!-- Add Button (no changes) -->
                 @if (isCurrentUser(group.member.id)) {
                   <button

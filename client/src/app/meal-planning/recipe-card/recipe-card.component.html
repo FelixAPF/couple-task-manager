@@ -1,5 +1,5 @@
 <p-card [class]="'recipe-card h-full flex flex-col bg-white dark:bg-surface-800 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.08)] transition-all duration-300 rounded-3xl overflow-hidden'">
-  <ng-template pTemplate="header">
+  <ng-template #header>
     <div class="relative h-56 bg-surface-50 dark:bg-surface-700 group">
       @if (recipe.imageUrl) {
         <img [src]="recipe.imageUrl" [alt]="recipe.name" class="w-full h-full object-cover rounded-t-3xl">
@@ -20,13 +20,13 @@
     </div>
   </ng-template>
 
-  <ng-template pTemplate="title">
+  <ng-template #title>
     <span class="block text-2xl font-bold text-surface-900 dark:text-white leading-tight mt-2" [pTooltip]="recipe.name" tooltipPosition="top">
       {{ recipe.name }}
     </span>
   </ng-template>
 
-  <ng-template pTemplate="subtitle">
+  <ng-template #subtitle>
     <div class="flex flex-wrap gap-x-2 gap-y-2 text-xs mb-4 mt-2">
       @if (recipe.category) {
         <span>
@@ -36,7 +36,7 @@
     </div>
   </ng-template>
 
-  <ng-template pTemplate="content">
+  <ng-template #content>
     <div class="flex-grow px-1">
       @if (recipe.description) {
         <p #descriptionParagraph
@@ -107,7 +107,7 @@
   </ng-template>
 
   @if (buttonsTemplate) {
-    <ng-template pTemplate="footer">
+    <ng-template #footer>
       <div class="flex justify-end gap-2 pt-4 border-t border-surface-100 dark:border-surface-700 mt-auto px-1">
         <ng-container [ngTemplateOutlet]="buttonsTemplate"></ng-container>
       </div>

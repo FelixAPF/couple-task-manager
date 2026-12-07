@@ -8,12 +8,12 @@
         [header]="reward.name | translate"
         [subheader]="reward.description | translate"
         styleClass="shadow-sm">
-        <ng-template pTemplate="header">
+        <ng-template #header>
           <div class="flex justify-center p-4">
             <i [class]="'pi ' + reward.icon" style="font-size: 3rem; color: var(--primary-color);"></i>
           </div>
         </ng-template>
-        <ng-template pTemplate="footer">
+        <ng-template #footer>
           <div class="flex justify-center">
             <p-button
               label="{{ 'rewards.claim' | translate }}"

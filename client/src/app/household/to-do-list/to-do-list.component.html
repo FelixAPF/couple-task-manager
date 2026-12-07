@@ -17,7 +17,7 @@
   <div >
 
     <p-card styleClass="mb-6">
-      <ng-template pTemplate="title">
+      <ng-template #title>
         <div class="flex justify-between items-center w-full">
           <div class="flex items-center gap-2">
             <i class="pi pi-list text-primary-500 dark:text-primary-400"></i>
@@ -80,7 +80,7 @@
     </p-card>
 
     <p-card>
-      <ng-template pTemplate="title">
+      <ng-template #title>
         <div class="flex items-center gap-2">
           <i class="pi pi-check-circle text-green-500 dark:text-green-400"></i>
           <span>Terminé</span>
@@ -172,7 +172,7 @@
     </div>
   }
 
-  <ng-template pTemplate="footer">
+  <ng-template #footer>
     <p-button type="button" label="Annuler" icon="pi pi-times" (click)="cancelRating()" [text]="true"></p-button>
     <p-button pRipple type="button" label="Confirmer" icon="pi pi-check" [loading]="isSubmittingRating()" [disabled]="ratingValue() === null || ratingValue() === 0 || isSubmittingRating()" (click)="submitRating()"></p-button>
   </ng-template>

@@ -22,7 +22,7 @@
           @for (contact of contacts(); track trackByContactId($index, contact)) {
             <div @inOut>
               <p-card (click)="showContactDetails(contact)" class="h-full flex flex-col cursor-pointer transition-shadow duration-300 hover:shadow-xl">
-                <ng-template pTemplate="header">
+                <ng-template #header>
                   <div class="flex items-center gap-4 p-4">
                     <p-avatar [label]="contact.name.charAt(0).toUpperCase()" size="large" shape="circle" styleClass="bg-primary-500 text-white dark:bg-primary-400"></p-avatar>
                     <div class="flex-grow">
@@ -46,7 +46,7 @@
                     <span>{{ contact.transactions.length }} transaction(s)</span>
                   </div>
                 </div>
-                <ng-template pTemplate="footer">
+                <ng-template #footer>
                   <div class="flex justify-end gap-2 p-3 mt-auto border-t border-surface-200 dark:border-surface-700">
                     <p-button icon="pi pi-pencil" (click)="$event.stopPropagation(); openAddEditDialog(contact)" pTooltip="Edit" tooltipPosition="top" severity="secondary" [text]="true"></p-button>
                     <p-button icon="pi pi-trash" (click)="confirmDelete($event, contact)" pTooltip="Delete" tooltipPosition="top" severity="danger" [text]="true"></p-button>

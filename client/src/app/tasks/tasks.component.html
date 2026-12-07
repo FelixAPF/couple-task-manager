@@ -153,7 +153,7 @@
         <p-multiselect [options]="allTasks" [(ngModel)]="selectedTaskIdsForGroup" optionLabel="title" optionValue="id" placeholder="Sélectionnez les tâches" appendTo="body" styleClass="w-full rounded-xl" display="chip"></p-multiselect>
       </div>
     </div>
-    <ng-template pTemplate="footer">
+    <ng-template #footer>
       <p-button label="Annuler" styleClass="p-button-text p-button-secondary p-button-rounded font-bold" (onClick)="showGroupDialog = false"></p-button>
       <p-button [label]="isEditGroupMode ? 'Mettre à jour' : 'Sauvegarder'" styleClass="p-button-rounded font-bold" (onClick)="saveGroup()" [disabled]="!newGroupName || selectedTaskIdsForGroup.length === 0"></p-button>
     </ng-template>
@@ -172,7 +172,7 @@
     <div class="w-full">
       <p-datepicker [(ngModel)]="triggerDate" [inline]="true" styleClass="w-full border-none"></p-datepicker>
     </div>
-    <ng-template pTemplate="footer">
+    <ng-template #footer>
       <p-button label="Annuler" styleClass="p-button-text p-button-secondary p-button-rounded font-bold" (onClick)="showTriggerDialog = false"></p-button>
       <p-button label="Confirmer" styleClass="p-button-warning p-button-rounded font-bold" icon="pi pi-check" (onClick)="triggerGroup()"></p-button>
     </ng-template>
@@ -186,12 +186,12 @@
     [resizable]="false"
     [baseZIndex]="10001"
     [style]="{ width: '450px', 'max-width': '95vw' }">
-    <ng-template pTemplate="content">
+    <ng-template #content>
       @if (showHistoryDialog && selectedTaskIdForHistory) {
         <app-task-history [taskId]="selectedTaskIdForHistory"></app-task-history>
       }
     </ng-template>
-    <ng-template pTemplate="footer">
+    <ng-template #footer>
       <p-button label="Fermer" styleClass="p-button-text p-button-secondary p-button-rounded font-bold" (onClick)="showHistoryDialog = false"></p-button>
     </ng-template>
   </p-dialog>

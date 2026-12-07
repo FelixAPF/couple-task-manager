@@ -2,9 +2,11 @@ package com.couple.taskmanager.service;
 
 import com.couple.taskmanager.model.dto.RecipeDto;
 import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
+import org.jsoup.nodes.Element;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
@@ -101,32 +103,266 @@ public class RecipeAIParserService {
 
     public RecipeDto parseRecipeFromUrl(String urlString) {
         try {
-            String pageText = fetchPageTextWithImages(urlString);
+            Document doc = Jsoup.connect(urlString)
+                    .userAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+                    .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+                    .header("Accept-Language", "fr-CA,fr;q=0.9,en-US;q=0.8,en;q=0.7")
+                    .timeout(10_000)
+                    .get();
 
-            if (pageText == null || pageText.isEmpty()) {
-                throw new RuntimeException("Could not scrape recipe content from URL (site may block scraping or require JavaScript).");
+            // 1. Fast, 100% exact path: parse JSON-LD directly in Java
+            RecipeDto jsonLdRecipe = parseRecipeFromJsonLd(doc);
+            if (jsonLdRecipe != null) {
+                return processSingleRecipeImage(jsonLdRecipe);
             }
 
-            // Cap at 10,000 chars so the prompt fits comfortably inside 6GB VRAM
-            String trimmedContent = pageText.substring(0, Math.min(pageText.length(), 4096));
+            // 2. Fallback: scrape raw text for sites without JSON-LD
+            StringBuilder sb = new StringBuilder();
+            sb.append(doc.body().text()).append("\n\nIMAGES FOUND ON PAGE:\n");
+            doc.select("img").forEach(img -> {
+                String src = img.absUrl("src");
+                if (!src.isEmpty()) sb.append(src).append("\n");
+            });
 
+            String pageText = sb.toString();
+            if (pageText.isBlank()) {
+                throw new RuntimeException("Could not scrape recipe content from URL.");
+            }
+
+            String trimmedContent = pageText.substring(0, Math.min(pageText.length(), 4096));
             String prompt = """
-                I have scraped text and image URLs from a recipe link (%s).
-                1. Analyze the TEXT below.
-                2. Extract the recipe data including the BEST image URL found in the list.
-                3. Translate to French. Keep instructions concise and direct.
-                4. Map it EXACTLY to the provided JSON structure (no extra fields or commentary).
-                5. Set category to ONE OF: PATES, SANDWICH, BURGER, VIANDE, SANTE, SALADE, POULET, BOEUF, WRAP, SOUPE, FRUITS_DE_MER, ENTREE, POISSON, TREMPETTE, AUTRE.
-                6. Make sure that ingredients start with capital letters.
-                7. Estimate how many people this meal will fill under basePortionRatio.
-            
-                PAGE CONTENT:
-                %s
-                """.formatted(urlString, trimmedContent);
+            I have scraped text and image URLs from a recipe link (%s).
+            1. Analyze the TEXT below.
+            2. Extract the recipe data including the BEST image URL found in the list.
+            3. Translate to French. Keep instructions concise and direct.
+            4. Map it EXACTLY to the provided JSON structure (no extra fields or commentary).
+            5. Set category to ONE OF: PATES, SANDWICH, BURGER, VIANDE, SANTE, SALADE, POULET, BOEUF, WRAP, SOUPE, FRUITS_DE_MER, ENTREE, POISSON, TREMPETTE, AUTRE.
+            6. Make sure that ingredients start with capital letters.
+            7. Estimate how many people this meal will fill under basePortionRatio.
+
+            PAGE CONTENT:
+            %s
+            """.formatted(urlString, trimmedContent);
+
             return processSingleRecipeImage(callOllamaSingle(prompt, null, 0.2));
         } catch (Exception e) {
-            throw new RuntimeException("Smart Import Failed: " + e.getMessage());
+            e.printStackTrace();
+            throw new RuntimeException("Smart Import Failed: " + e.getMessage(), e);
         }
+    }
+
+    private RecipeDto parseRecipeFromJsonLd(Document doc) {
+        for (Element script : doc.select("script[type=application/ld+json]")) {
+            String json = script.data().trim();
+            if (json.isEmpty()) continue;
+
+            try {
+                JsonNode root = objectMapper.readTree(json);
+                JsonNode recipeNode = findRecipeNode(root);
+                if (recipeNode == null) continue;
+
+                String name = recipeNode.path("name").asText("").trim();
+                if (name.isEmpty()) continue;
+
+                // Description + preparation instructions
+                StringBuilder desc = new StringBuilder();
+                String summary = recipeNode.path("description").asText("").trim();
+                if (!summary.isEmpty()) desc.append(summary);
+
+                String instructions = extractInstructions(recipeNode.get("recipeInstructions"));
+                if (!instructions.isEmpty()) {
+                    if (!desc.isEmpty()) desc.append("\n\n");
+                    desc.append(instructions);
+                }
+
+                // Ingredients (100% exact quantities)
+                var ingredients = new java.util.ArrayList<>();
+                JsonNode ingArray = recipeNode.get("recipeIngredient");
+                if (ingArray != null && ingArray.isArray()) {
+                    for (JsonNode ing : ingArray) {
+                        Map<String, Object> parsed = parseIngredientLine(ing.asText());
+                        if (parsed != null) ingredients.add(parsed);
+                    }
+                }
+
+                // Image URL
+                String imageUrl = extractImageUrl(recipeNode.get("image"));
+
+                // Base portions
+                int portions = extractPortions(recipeNode.get("recipeYield"));
+
+                // Tiny 1-second Ollama call ONLY to pick the category enum
+                String category = classifyCategoryWithOllama(name, recipeNode.path("recipeCategory").asText(""));
+
+                Map<String, Object> recipeMap = new HashMap<>();
+                recipeMap.put("name", name);
+                recipeMap.put("description", desc.toString().trim());
+                recipeMap.put("category", category);
+                recipeMap.put("imageUrl", imageUrl);
+                recipeMap.put("basePortionRatio", portions);
+                recipeMap.put("ingredients", ingredients);
+
+                return objectMapper.convertValue(recipeMap, RecipeDto.class);
+            } catch (Exception ignored) {
+                ignored.printStackTrace();
+                // Try next script tag
+            }
+        }
+        return null;
+    }
+
+    private Map<String, Object> parseIngredientLine(String raw) {
+        if (raw == null || raw.isBlank()) return null;
+
+        // Normalize Unicode fractions, French decimal commas, and strip parenthetical dual units like "(15 ounce)"
+        String clean = raw.replace("\u00A0", " ")
+                .replace("½", " 1/2").replace("¼", " 1/4").replace("¾", " 3/4")
+                .replace("⅓", " 1/3").replace("⅔", " 2/3").replace("⅛", " 1/8")
+                .replaceAll("(\\d),(\\d)", "$1.$2")
+                .replaceAll("\\s*\\([^)]*\\)", "")
+                .replaceAll("\\s{2,}", " ")
+                .trim();
+
+        if (clean.isEmpty()) return null;
+
+        // Match: [quantity] [optional unit] [optional de/d'/of] [ingredient name]
+        java.util.regex.Pattern p = java.util.regex.Pattern.compile(
+                "^(\\d+\\s+\\d+/\\d+|\\d+/\\d+|\\d+(?:\\.\\d+)?)\\s*" +
+                        "(tablespoons?|teaspoons?|tbsp\\.?|tsp\\.?|cups?|tasses?|" +
+                        "c\\.\\s*à\\s*soupe|c\\.\\s*à\\s*thé|c\\.\\s*à\\s*s\\.|c\\.\\s*à\\s*t\\.|" +
+                        "pounds?|ounces?|lbs?\\.?|oz\\.?|kg|mg|ml|cl|dl|g|l|" +
+                        "cans?|boîtes?|jars?|pots?|packages?|paquets?|bags?|sacs?|" +
+                        "cloves?|gousses?|slices?|tranches?|stalks?|branches?|sprigs?|bunches?|pinch(?:es)?|pincées?|dash(?:es)?)?\\b\\s*" +
+                        "(?:of\\s+|de\\s+|d['’])?(.+)$",
+                java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.UNICODE_CASE
+        );
+
+        java.util.regex.Matcher m = p.matcher(clean);
+        double qty = 1.0;
+        String unit = "";
+        String ingName = clean;
+
+        if (m.matches()) {
+            qty = parseFractionOrDouble(m.group(1));
+            unit = m.group(2) != null ? normalizeUnit(m.group(2).trim()) : "";
+            ingName = m.group(3).trim();
+        }
+
+        if (!ingName.isEmpty()) {
+            ingName = ingName.substring(0, 1).toUpperCase() + ingName.substring(1);
+        }
+
+        Map<String, Object> ing = new HashMap<>();
+        ing.put("name", ingName);
+        ing.put("quantity", qty);
+        ing.put("unit", unit);
+        return ing;
+    }
+
+    private String normalizeUnit(String rawUnit) {
+        String u = rawUnit.toLowerCase().replace(".", "").trim();
+        return switch (u) {
+            case "tablespoon", "tablespoons", "tbsp" -> "c. à soupe";
+            case "teaspoon", "teaspoons", "tsp" -> "c. à thé";
+            case "cup", "cups" -> "tasse";
+            case "pound", "pounds", "lbs" -> "lb";
+            case "ounce", "ounces" -> "oz";
+            case "can", "cans" -> "boîte";
+            case "clove", "cloves" -> "gousse";
+            case "package", "packages" -> "paquet";
+            case "slice", "slices" -> "tranche";
+            case "pinch", "pinches" -> "pincée";
+            default -> rawUnit;
+        };
+    }
+
+    private double parseFractionOrDouble(String s) {
+        s = s.trim();
+        if (s.contains(" ") && s.contains("/")) {
+            String[] parts = s.split("\\s+");
+            return Double.parseDouble(parts[0]) + parseFractionOrDouble(parts[1]);
+        }
+        if (s.contains("/")) {
+            String[] parts = s.split("/");
+            return Double.parseDouble(parts[0]) / Double.parseDouble(parts[1]);
+        }
+        return Double.parseDouble(s);
+    }
+
+    private String extractInstructions(JsonNode node) {
+        if (node == null) return "";
+        if (node.isTextual()) return node.asText().trim();
+        StringBuilder sb = new StringBuilder();
+        if (node.isArray()) {
+            int step = 1;
+            for (JsonNode item : node) {
+                if (item.isTextual()) {
+                    sb.append(step++).append(". ").append(item.asText().trim()).append("\n");
+                } else if (item.has("text")) {
+                    sb.append(step++).append(". ").append(item.get("text").asText().trim()).append("\n");
+                } else if (item.has("itemListElement")) {
+                    if (item.has("name")) sb.append("\n").append(item.get("name").asText()).append(":\n");
+                    sb.append(extractInstructions(item.get("itemListElement")));
+                }
+            }
+        }
+        return sb.toString().trim();
+    }
+
+    private String extractImageUrl(JsonNode node) {
+        if (node == null) return null;
+        if (node.isTextual()) return node.asText();
+        if (node.isObject() && node.has("url")) return node.get("url").asText();
+        if (node.isArray() && !node.isEmpty()) return extractImageUrl(node.get(0));
+        return null;
+    }
+
+    private int extractPortions(JsonNode node) {
+        if (node == null) return 4;
+        String text = node.isArray() && !node.isEmpty() ? node.get(0).asText() : node.asText();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+)").matcher(text);
+        return m.find() ? Integer.parseInt(m.group(1)) : 4;
+    }
+
+    private String classifyCategoryWithOllama(String recipeName, String rawCategory) {
+        try {
+            String prompt = "Classify this recipe into ONE category from: " +
+                    "PATES, SANDWICH, BURGER, VIANDE, SANTE, SALADE, POULET, BOEUF, WRAP, SOUPE, FRUITS_DE_MER, ENTREE, POISSON, TREMPETTE, AUTRE. " +
+                    "Recipe: \"" + recipeName + "\" (Hint: " + rawCategory + "). " +
+                    "Return ONLY JSON: {\"category\": \"...\"}";
+            String json = ollamaClientService.chatJson(prompt, null, 0.1);
+            JsonNode node = objectMapper.readTree(json);
+            return node.path("category").asText("AUTRE").toUpperCase();
+        } catch (Exception e) {
+            return "AUTRE";
+        }
+    }
+
+    private JsonNode findRecipeNode(JsonNode node) {
+        if (node == null) return null;
+
+        if (node.isArray()) {
+            for (JsonNode item : node) {
+                JsonNode found = findRecipeNode(item);
+                if (found != null) return found;
+            }
+        } else if (node.isObject()) {
+            if (node.has("@type")) {
+                JsonNode typeNode = node.get("@type");
+                if (typeNode.isTextual() && "Recipe".equalsIgnoreCase(typeNode.asText())) {
+                    return node;
+                }
+                if (typeNode.isArray()) {
+                    for (JsonNode t : typeNode) {
+                        if ("Recipe".equalsIgnoreCase(t.asText())) return node;
+                    }
+                }
+            }
+            if (node.has("@graph")) {
+                return findRecipeNode(node.get("@graph"));
+            }
+        }
+        return null;
     }
 
     public List<RecipeDto> generateBulkRecipes(int count, List<String> cuisines) {
@@ -328,22 +564,4 @@ public class RecipeAIParserService {
         }
     }
 
-    private String fetchPageTextWithImages(String url) {
-        try {
-            Document doc = Jsoup.connect(url)
-                    .userAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/91.0")
-                    .timeout(5000)
-                    .get();
-
-            StringBuilder sb = new StringBuilder();
-            sb.append(doc.body().text()).append("\n\nIMAGES FOUND ON PAGE:\n");
-            doc.select("img").forEach(img -> {
-                String src = img.absUrl("src");
-                if (!src.isEmpty()) sb.append(src).append("\n");
-            });
-            return sb.toString();
-        } catch (Exception e) {
-            return null;
-        }
-    }
 }

@@ -21,7 +21,7 @@ public class OllamaClientService {
     @Value("${ollama.api.url}")
     private String ollamaApiUrl;
 
-    @Value("${ollama.model.text:qwen2.5:3b}")
+    @Value("${ollama.model.text:qwen3.5:4b}")
     private String textModel;
 
     @Value("${ollama.model.vision:qwen3.5:4b}")
@@ -37,7 +37,7 @@ public class OllamaClientService {
     public OllamaClientService() {
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(10_000);  // 10 seconds
-        factory.setReadTimeout(180_000);    // 3 minutes (safe for bulk recipes / vision on GTX 1060)
+        factory.setReadTimeout(300_000);    // 3 minutes (safe for bulk recipes / vision on GTX 1060)
         this.restTemplate = new RestTemplate(factory);
     }
 
@@ -58,7 +58,10 @@ public class OllamaClientService {
 
             Map<String, Object> options = new HashMap<>();
             options.put("temperature", temperature);
-            options.put("num_ctx", 4096); // Fits comfortably inside 6GB VRAM with qwen3.5:4b
+            options.put("num_ctx", 4096);
+            options.put("num_predict", 1024);
+            options.put("repeat_penalty", 1.15);
+            options.put("repeat_last_n", 64);
 
             String selectedModel = isVision ? visionModel : textModel;
 

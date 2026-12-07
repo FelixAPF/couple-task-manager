@@ -1,9 +1,24 @@
-import { Component, OnInit, OnDestroy, inject } from '@angular/core';
+import {
+  Component,
+  OnInit,
+  OnDestroy,
+  inject,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  FormBuilder,
+  FormGroup,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { Subscription } from 'rxjs';
-import { TravelService, Trip, TripItem } from '../../../services/travel.service';
+import {
+  TravelService,
+  Trip,
+  TripItem,
+} from '../../../services/travel.service';
 import { HouseholdService } from '../../../household.service';
 import { HouseholdMember } from '../../../../model/household';
 import { TripDetailsComponent } from '../trip-details/trip-details.component';
@@ -17,10 +32,16 @@ export interface TripTiming {
 @Component({
   selector: 'app-trip-list',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, TripDetailsComponent, SharedModule],
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    TripDetailsComponent,
+    SharedModule,
+  ],
   providers: [MessageService, ConfirmationService],
   templateUrl: './trip-list.component.html',
-  styleUrls: ['./trip-list.component.css']
+  changeDetection: ChangeDetectionStrategy.Eager,
+  styleUrls: ['./trip-list.component.css'],
 })
 export class TripListComponent implements OnInit, OnDestroy {
   private travelService = inject(TravelService);
@@ -39,7 +60,7 @@ export class TripListComponent implements OnInit, OnDestroy {
 
   tripForm: FormGroup = this.fb.group({
     destination: ['', [Validators.required, Validators.minLength(2)]],
-    departureDate: [null, [Validators.required]]
+    departureDate: [null, [Validators.required]],
   });
 
   private subscription = new Subscription();
@@ -60,7 +81,7 @@ export class TripListComponent implements OnInit, OnDestroy {
             this.householdMembers = hh.members || [];
             this.loadTrips();
           }
-        }
+        },
       })
     );
   }
@@ -82,15 +103,15 @@ export class TripListComponent implements OnInit, OnDestroy {
         this.messageService.add({
           severity: 'error',
           summary: 'Erreur',
-          detail: 'Impossible de récupérer vos voyages.'
+          detail: 'Impossible de récupérer vos voyages.',
         });
-      }
+      },
     });
   }
 
   openCreateDialog(): void {
     this.tripForm.reset();
-    this.selectedParticipantIds = this.householdMembers.map(m => m.id);
+    this.selectedParticipantIds = this.householdMembers.map((m) => m.id);
     this.displayCreateTripModal = true;
   }
 
@@ -114,26 +135,33 @@ export class TripListComponent implements OnInit, OnDestroy {
     const formVal = this.tripForm.value;
     const formattedDate = this.formatDateToIso(formVal.departureDate);
 
-    this.travelService.createTrip(this.householdId, formVal.destination.trim(), formattedDate, this.selectedParticipantIds).subscribe({
-      next: (newTrip: Trip) => {
-        if (!newTrip.items) newTrip.items = [];
-        this.trips.unshift(newTrip);
-        this.displayCreateTripModal = false;
-        this.messageService.add({
-          severity: 'success',
-          summary: 'Voyage créé',
-          detail: `Destination : ${newTrip.destination}`
-        });
-      },
-      error: (err: any) => {
-        console.error('Erreur création voyage:', err);
-        this.messageService.add({
-          severity: 'error',
-          summary: 'Erreur',
-          detail: 'Échec de la création du voyage.'
-        });
-      }
-    });
+    this.travelService
+      .createTrip(
+        this.householdId,
+        formVal.destination.trim(),
+        formattedDate,
+        this.selectedParticipantIds
+      )
+      .subscribe({
+        next: (newTrip: Trip) => {
+          if (!newTrip.items) newTrip.items = [];
+          this.trips.unshift(newTrip);
+          this.displayCreateTripModal = false;
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Voyage créé',
+            detail: `Destination : ${newTrip.destination}`,
+          });
+        },
+        error: (err: any) => {
+          console.error('Erreur création voyage:', err);
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Erreur',
+            detail: 'Échec de la création du voyage.',
+          });
+        },
+      });
   }
 
   private formatDateToIso(dateInput: any): string {
@@ -158,19 +186,28 @@ export class TripListComponent implements OnInit, OnDestroy {
       acceptLabel: 'Supprimer',
       rejectLabel: 'Annuler',
       acceptButtonStyleClass: 'p-button-danger p-button-sm font-bold',
-      rejectButtonStyleClass: 'p-button-text p-button-secondary p-button-sm font-bold',
+      rejectButtonStyleClass:
+        'p-button-text p-button-secondary p-button-sm font-bold',
       accept: () => {
         this.travelService.deleteTrip(this.householdId, trip.id).subscribe({
           next: () => {
-            this.trips = this.trips.filter(t => t.id !== trip.id);
+            this.trips = this.trips.filter((t) => t.id !== trip.id);
             if (this.selectedTrip?.id === trip.id) this.selectedTrip = null;
-            this.messageService.add({ severity: 'success', summary: 'Supprimé', detail: 'Voyage retiré avec succès.' });
+            this.messageService.add({
+              severity: 'success',
+              summary: 'Supprimé',
+              detail: 'Voyage retiré avec succès.',
+            });
           },
           error: () => {
-            this.messageService.add({ severity: 'error', summary: 'Erreur', detail: 'Échec de la suppression.' });
-          }
+            this.messageService.add({
+              severity: 'error',
+              summary: 'Erreur',
+              detail: 'Échec de la suppression.',
+            });
+          },
         });
-      }
+      },
     });
   }
 
@@ -178,7 +215,7 @@ export class TripListComponent implements OnInit, OnDestroy {
     return this.householdService.getCurrentHousehold()?.currentUser?.id || null;
   }
 
-getMyItems(trip: Trip): TripItem[] {
+  getMyItems(trip: Trip): TripItem[] {
     const myId = this.getCurrentUserId();
     if (!trip.items) return [];
 

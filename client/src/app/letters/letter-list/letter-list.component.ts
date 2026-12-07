@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
 import { LetterService } from '../../service/letter.service';
@@ -12,7 +12,8 @@ import { listAnimation } from '../../animations';
   standalone: true,
   imports: [CommonModule, RouterModule],
   templateUrl: './letter-list.component.html',
-  animations: [listAnimation] // Register it
+  changeDetection: ChangeDetectionStrategy.Eager,
+  animations: [listAnimation], // Register it
 })
 export class LetterListComponent implements OnInit {
   unopenedLetters: Letter[] = [];
@@ -28,11 +29,13 @@ export class LetterListComponent implements OnInit {
   loadLetters() {
     this.isLoading = true;
     // Simulate slight delay for animation smoothness or real network
-    this.letterService.getUnopenedLetters().subscribe(data => {
+    this.letterService.getUnopenedLetters().subscribe((data) => {
       this.unopenedLetters = data;
       this.isLoading = false;
     });
-    this.letterService.getOpenedLetters().subscribe(data => this.openedLetters = data);
+    this.letterService
+      .getOpenedLetters()
+      .subscribe((data) => (this.openedLetters = data));
   }
 
   openLetter(id: number) {
@@ -41,7 +44,7 @@ export class LetterListComponent implements OnInit {
 
   deleteLetter(id: number, event: Event) {
     event.stopPropagation();
-    if(confirm('Are you sure? This memory will be lost.')) {
+    if (confirm('Are you sure? This memory will be lost.')) {
       this.letterService.deleteLetter(id).subscribe(() => {
         this.loadLetters(); // Refresh
       });

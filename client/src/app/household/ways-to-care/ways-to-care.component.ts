@@ -1,5 +1,14 @@
 // c:\Users\Felix\Documents\Projects\couple-task-manager\client\src\app\household\ways-to-care\ways-to-care.component.ts
-import { Component, computed, inject, OnInit, signal, WritableSignal, OnDestroy } from '@angular/core'; // Added OnDestroy
+import {
+  Component,
+  computed,
+  inject,
+  OnInit,
+  signal,
+  WritableSignal,
+  OnDestroy,
+  ChangeDetectionStrategy,
+} from '@angular/core'; // Added OnDestroy
 import { CommonModule } from '@angular/common';
 // Removed FormBuilder, FormGroup, ReactiveFormsModule, Validators - they moved to dialog
 import { finalize, Subject, takeUntil } from 'rxjs'; // Added Subject, takeUntil
@@ -24,13 +33,15 @@ interface GroupedWaysToCare {
   selector: 'app-ways-to-care',
   standalone: true,
   // Removed ReactiveFormsModule from imports
-  imports: [ CommonModule, SharedModule ],
+  imports: [CommonModule, SharedModule],
   templateUrl: './ways-to-care.component.html',
   styleUrls: ['./ways-to-care.component.css'],
   // Add DialogService to providers
-  providers: [ MessageService, ConfirmationService ]
+  changeDetection: ChangeDetectionStrategy.Eager,
+  providers: [MessageService, ConfirmationService],
 })
-export class WaysToCareComponent implements OnInit, OnDestroy { // Implement OnDestroy
+export class WaysToCareComponent implements OnInit, OnDestroy {
+  // Implement OnDestroy
   // --- Injected Services ---
   private waysToCareService = inject(WaysToCareService);
   private householdService = inject(HouseholdService);
@@ -39,7 +50,7 @@ export class WaysToCareComponent implements OnInit, OnDestroy { // Implement OnD
   private confirmationService = inject(ConfirmationService);
   private dialogService = inject(DialogService); // Inject DialogService
   // Removed FormBuilder
- 
+
   household: WritableSignal<Household | null> = signal(null);
   allWaysToCare = signal<WayToCare[]>([]);
   currentUser: HouseholdMember | null = null;
@@ -52,7 +63,7 @@ export class WaysToCareComponent implements OnInit, OnDestroy { // Implement OnD
   // wayToCareForm!: FormGroup;
 
   // --- Dynamic Dialog Ref ---
-  dialogRef: DynamicDialogRef | undefined;
+  dialogRef: DynamicDialogRef | null;
   private destroy$ = new Subject<void>(); // For unsubscribing
 
   // --- Computed Signal for Grouping (no changes needed) ---
@@ -63,10 +74,11 @@ export class WaysToCareComponent implements OnInit, OnDestroy { // Implement OnD
     if (!hh || !hh.members) {
       return [];
     }
-    return hh.members.map(member => ({
+    return hh.members.map((member) => ({
       member: member,
-      items: allItems.filter(item => item.assignee?.id === member.id)
-                     .sort((a, b) => a.title.localeCompare(b.title))
+      items: allItems
+        .filter((item) => item.assignee?.id === member.id)
+        .sort((a, b) => a.title.localeCompare(b.title)),
     }));
   });
 
@@ -76,7 +88,8 @@ export class WaysToCareComponent implements OnInit, OnDestroy { // Implement OnD
     this.loadInitialData();
   }
 
-  ngOnDestroy(): void { // Implement OnDestroy
+  ngOnDestroy(): void {
+    // Implement OnDestroy
     this.destroy$.next();
     this.destroy$.complete();
     // Close any open dialogs when component is destroyed
@@ -87,8 +100,9 @@ export class WaysToCareComponent implements OnInit, OnDestroy { // Implement OnD
 
   // Removed initializeForm() method
 
-  loadInitialData(): void { 
-    this.householdService.retrieveHousehold()
+  loadInitialData(): void {
+    this.householdService
+      .retrieveHousehold()
       .pipe(takeUntil(this.destroy$)) // Unsubscribe on destroy
       .subscribe({
         next: (hh) => {
@@ -96,77 +110,99 @@ export class WaysToCareComponent implements OnInit, OnDestroy { // Implement OnD
           this.currentUser = hh?.currentUser ?? null; // Set current user ID
           if (hh) {
             this.loadWaysToCare();
-          } 
+          }
         },
         error: (err) => {
-          console.error("Error loading household data:", err);
-          this.messageService.add({ severity: 'error', summary: 'Erreur', detail: 'Impossible de charger les informations du foyer.' });
-        }
+          console.error('Error loading household data:', err);
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Erreur',
+            detail: 'Impossible de charger les informations du foyer.',
+          });
+        },
       });
-  } 
+  }
 
   loadWaysToCare(): void {
-    this.waysToCareService.retrieveWaysToCare()
+    this.waysToCareService
+      .retrieveWaysToCare()
       .pipe(takeUntil(this.destroy$)) // Unsubscribe on destroy
       .subscribe({
         next: (items) => {
-          this.allWaysToCare.set(items); 
+          this.allWaysToCare.set(items);
         },
         error: (err) => {
-          console.error("Error retrieving Ways to Care:", err);
-          this.messageService.add({ severity: 'error', summary: 'Erreur', detail: 'Impossible de charger les petites attentions.' });
-        }
+          console.error('Error retrieving Ways to Care:', err);
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Erreur',
+            detail: 'Impossible de charger les petites attentions.',
+          });
+        },
       });
   }
 
   // --- MODIFIED Dialog Openers ---
   openAddDialog(): void {
     this.dialogRef = this.dialogService.open(AddEditWayToCareDialogComponent, {
-        header: 'Ajouter une Attention',
-        width: '90%',
-        modal: true,
-        contentStyle: {"overflow": "auto"},
-        data: { // Pass data to the dialog
-            isEditing: false
-        }
+      header: 'Ajouter une Attention',
+      width: '90%',
+      modal: true,
+      contentStyle: { overflow: 'auto' },
+      data: {
+        // Pass data to the dialog
+        isEditing: false,
+      },
     });
 
-    this.dialogRef.onClose
+    this.dialogRef?.onClose
       .pipe(takeUntil(this.destroy$)) // Unsubscribe on destroy
       .subscribe((newItem?: WayToCare) => {
-        if (newItem) { 
-            // Add the new item (backend should have added assignee info)
-            this.allWaysToCare.update(items =>
-                [...items, newItem].sort((a, b) => a.title.localeCompare(b.title)) // Optional sort
-            );
+        if (newItem) {
+          // Add the new item (backend should have added assignee info)
+          this.allWaysToCare.update(
+            (items) =>
+              [...items, newItem].sort((a, b) => a.title.localeCompare(b.title)) // Optional sort
+          );
         }
-    });
+      });
   }
 
   openAddEditDialog(item: WayToCare | null = null): void {
-    
     this.dialogRef = this.dialogService.open(AddEditWayToCareDialogComponent, {
-        header: item?.id ? 'Modifier l\'attention' : 'Ajouter une attention',
-        width: '90%',
-        modal: true,
-        contentStyle: {"overflow": "auto"},
-        data: { // Pass data to the dialog
-            isEditing: item?.id ? true : false,
-            item: item
-        }
+      header: item?.id ? "Modifier l'attention" : 'Ajouter une attention',
+      width: '90%',
+      modal: true,
+      contentStyle: { overflow: 'auto' },
+      data: {
+        // Pass data to the dialog
+        isEditing: item?.id ? true : false,
+        item: item,
+      },
     });
-    this.dialogRef.onClose.pipe(takeUntil(this.destroy$)).subscribe((newItem?: WayToCare) => {  
-      if(!newItem) return;
-      const saveObservable = (newItem.id !== undefined && newItem.id)
-      // Cast needed as ID is present and service expects full WayToCare for update
-      ? this.waysToCareService.updateWayToCare(newItem as WayToCare, newItem.assignee)
-      : this.waysToCareService.createWayToCare(newItem);
-      saveObservable.subscribe({
-        next: (savedItem) => {
-          this.messageService.add({ severity: 'success', summary: 'Succès', detail: `Attention ${newItem.id ? 'mise à jour' : 'ajoutée'}.` });
-          this.loadWaysToCare();
-      }});
-    })
+    this.dialogRef?.onClose
+      .pipe(takeUntil(this.destroy$))
+      .subscribe((newItem?: WayToCare) => {
+        if (!newItem) return;
+        const saveObservable =
+          newItem.id !== undefined && newItem.id
+            ? // Cast needed as ID is present and service expects full WayToCare for update
+              this.waysToCareService.updateWayToCare(
+                newItem as WayToCare,
+                newItem.assignee
+              )
+            : this.waysToCareService.createWayToCare(newItem);
+        saveObservable.subscribe({
+          next: (savedItem) => {
+            this.messageService.add({
+              severity: 'success',
+              summary: 'Succès',
+              detail: `Attention ${newItem.id ? 'mise à jour' : 'ajoutée'}.`,
+            });
+            this.loadWaysToCare();
+          },
+        });
+      });
   }
 
   // --- REMOVED Methods (moved to dialog component) ---
@@ -180,8 +216,12 @@ export class WaysToCareComponent implements OnInit, OnDestroy { // Implement OnD
     this.confirmationService.confirm({
       target: event.target as EventTarget,
       message: `Êtes-vous sûr de vouloir supprimer "${item.title}" ?`,
-      icon: 'pi pi-exclamation-triangle', acceptLabel: 'Oui', rejectLabel: 'Non',
-      accept: () => { this.deleteWayToCare(item.id!); }
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Oui',
+      rejectLabel: 'Non',
+      accept: () => {
+        this.deleteWayToCare(item.id!);
+      },
     });
   }
 
@@ -189,13 +229,21 @@ export class WaysToCareComponent implements OnInit, OnDestroy { // Implement OnD
     // ... (keep existing logic) ...
     this.waysToCareService.deleteWayToCare(id).subscribe({
       next: () => {
-        this.messageService.add({ severity: 'info', summary: 'Supprimé', detail: 'Petite attention supprimée.' });
-        this.allWaysToCare.update(items => items.filter(i => i.id !== id));
+        this.messageService.add({
+          severity: 'info',
+          summary: 'Supprimé',
+          detail: 'Petite attention supprimée.',
+        });
+        this.allWaysToCare.update((items) => items.filter((i) => i.id !== id));
       },
       error: (err) => {
         console.error(`Error deleting Way to Care ${id}:`, err);
-        this.messageService.add({ severity: 'error', summary: 'Erreur', detail: 'Impossible de supprimer la petite attention.' });
-      }
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur',
+          detail: 'Impossible de supprimer la petite attention.',
+        });
+      },
     });
   }
 

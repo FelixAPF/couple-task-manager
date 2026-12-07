@@ -1,4 +1,12 @@
-import { Component, ElementRef, HostListener, inject, OnInit, ViewChild } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  HostListener,
+  inject,
+  OnInit,
+  ViewChild,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { SharedModule } from '../../shared.module';
 import { Router, RouterModule } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
@@ -21,7 +29,8 @@ import { CommonModule } from '@angular/common';
   imports: [SharedModule, CommonModule, RouterModule],
   templateUrl: './navbar.component.html',
   styleUrl: './navbar.component.css',
-  providers: [MessageService]
+  changeDetection: ChangeDetectionStrategy.Eager,
+  providers: [MessageService],
 })
 export class NavbarComponent implements OnInit {
   @ViewChild('notificationContainer') notificationContainerRef!: ElementRef;
@@ -41,34 +50,37 @@ export class NavbarComponent implements OnInit {
   unreadCount$: Observable<number> = this.notificationService.unreadCount$;
   isLoggedIn$ = this.authService.isLoggedIn$;
   household$ = this.householdService.household$;
-  currentUser$: Observable<HouseholdMember | null> = this.householdService.currentUser$;
+  currentUser$: Observable<HouseholdMember | null> =
+    this.householdService.currentUser$;
   subscription: Subscription = new Subscription();
   household: Household | null = null;
 
   constructor(
-    private router: Router, 
-    public translate: TranslateService, 
+    private router: Router,
+    public translate: TranslateService,
     private messageService: MessageService
   ) {}
-  
-  ngOnInit(): void {
-  // 1. Periodically check notifications when logged in
-  this.subscription.add(
-    interval(60000).pipe(
-      switchMap(() => this.authService.isLoggedIn$),
-      filter(isLoggedIn => isLoggedIn)
-    ).subscribe(() => {
-      this.notificationService.refreshUnreadCount();
-    })
-  );
 
-  // 2. Listen to the household reactive subject directly (no premature HTTP call)
-  this.subscription.add(
-    this.householdService.household$.subscribe((household) => {
-      this.household = household;
-    })
-  );
-}
+  ngOnInit(): void {
+    // 1. Periodically check notifications when logged in
+    this.subscription.add(
+      interval(60000)
+        .pipe(
+          switchMap(() => this.authService.isLoggedIn$),
+          filter((isLoggedIn) => isLoggedIn)
+        )
+        .subscribe(() => {
+          this.notificationService.refreshUnreadCount();
+        })
+    );
+
+    // 2. Listen to the household reactive subject directly (no premature HTTP call)
+    this.subscription.add(
+      this.householdService.household$.subscribe((household) => {
+        this.household = household;
+      })
+    );
+  }
 
   useLanguage(language: string): void {
     this.translate.use(language);
@@ -94,7 +106,7 @@ export class NavbarComponent implements OnInit {
       severity: 'success',
       summary: 'Copié',
       detail: 'Code de foyer copié dans le presse-papiers!',
-      life: 2000
+      life: 2000,
     });
   }
 
@@ -107,11 +119,11 @@ export class NavbarComponent implements OnInit {
       width: '90%',
       modal: true,
       dismissableMask: true,
-      contentStyle: { "overflow": "auto" },
-      baseZIndex: 10000
+      contentStyle: { overflow: 'auto' },
+      baseZIndex: 10000,
     });
 
-    joinDialogRef.onClose.subscribe(() => {});
+    joinDialogRef?.onClose.subscribe(() => {});
   }
 
   // --- Notification Center Methods ---
@@ -121,7 +133,7 @@ export class NavbarComponent implements OnInit {
     }
     this.showNotifications = !this.showNotifications;
     if (this.showNotifications) {
-      this.notificationService.getNotifications().subscribe(data => {
+      this.notificationService.getNotifications().subscribe((data) => {
         this.notifications = data;
       });
       this.notificationService.markAllAsRead().subscribe();
@@ -151,7 +163,8 @@ export class NavbarComponent implements OnInit {
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent): void {
     if (this.showNotifications && this.notificationContainerRef) {
-      const clickedInside = this.notificationContainerRef.nativeElement.contains(event.target);
+      const clickedInside =
+        this.notificationContainerRef.nativeElement.contains(event.target);
       if (!clickedInside) {
         this.showNotifications = false;
       }

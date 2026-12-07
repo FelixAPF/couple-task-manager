@@ -1,6 +1,6 @@
 <nav class="bg-white/90 dark:bg-surface-950/90 backdrop-blur-md fixed top-0 left-0 right-0 z-50 flex px-4 sm:px-6 transition-colors duration-200">
   <div class="navbar-inner-container w-full h-full flex justify-between items-center relative py-2.5">
-    
+
     <!-- App Logo & Title -->
     <a routerLink="/dashboard" class="flex items-center gap-2.5 sm:gap-3 focus:outline-none group">
       <div class="relative w-9 h-9 sm:w-11 sm:h-11 rounded-2xl bg-gradient-to-br from-primary-500 to-pink-500 dark:from-primary-400 dark:to-pink-400 p-[2px] shadow-md shadow-primary-500/20 group-hover:shadow-lg group-hover:shadow-primary-500/30 transition-shadow duration-300 shrink-0">
@@ -20,129 +20,135 @@
 
     <!-- Desktop Navigation Links -->
     <div class="hidden md:flex items-center gap-1 p-1 rounded-2xl bg-surface-100/70 dark:bg-surface-800/50 border border-surface-200/60 dark:border-surface-700/50">
-      <ng-container *ngIf="(isLoggedIn$ | async) && (household$ | async) as household">
+      @if ((isLoggedIn$ | async) && (household$ | async); as household) {
         <a routerLink="/dashboard"
-           routerLinkActive="!bg-white dark:!bg-surface-900 !text-primary-600 dark:!text-primary-400 shadow-sm font-bold"
-           class="text-surface-500 dark:text-surface-400 font-semibold flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all duration-200 hover:text-surface-800 dark:hover:text-surface-100"
-           [routerLinkActiveOptions]="{exact: true}">
-            <i class="pi pi-th-large text-sm"></i>
-            <span>{{ 'side-menu.dashboard' | translate}}</span>
+          routerLinkActive="!bg-white dark:!bg-surface-900 !text-primary-600 dark:!text-primary-400 shadow-sm font-bold"
+          class="text-surface-500 dark:text-surface-400 font-semibold flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all duration-200 hover:text-surface-800 dark:hover:text-surface-100"
+          [routerLinkActiveOptions]="{exact: true}">
+          <i class="pi pi-th-large text-sm"></i>
+          <span>{{ 'side-menu.dashboard' | translate}}</span>
         </a>
-        <a routerLink="/tasks"
-           *ngIf="household.enableTasks"
-           routerLinkActive="!bg-white dark:!bg-surface-900 !text-primary-600 dark:!text-primary-400 shadow-sm font-bold"
-           class="text-surface-500 dark:text-surface-400 font-semibold flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all duration-200 hover:text-surface-800 dark:hover:text-surface-100"
-           [routerLinkActiveOptions]="{exact: true}">
+        @if (household.enableTasks) {
+          <a routerLink="/tasks"
+            routerLinkActive="!bg-white dark:!bg-surface-900 !text-primary-600 dark:!text-primary-400 shadow-sm font-bold"
+            class="text-surface-500 dark:text-surface-400 font-semibold flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all duration-200 hover:text-surface-800 dark:hover:text-surface-100"
+            [routerLinkActiveOptions]="{exact: true}">
             <i class="pi pi-list text-sm"></i>
             <span>{{ 'side-menu.tasks' | translate}}</span>
-        </a>
-        <a routerLink="/meals"
-           *ngIf="household.enableMeal"
-           routerLinkActive="!bg-white dark:!bg-surface-900 !text-primary-600 dark:!text-primary-400 shadow-sm font-bold"
-           class="text-surface-500 dark:text-surface-400 font-semibold flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all duration-200 hover:text-surface-800 dark:hover:text-surface-100"
-           [routerLinkActiveOptions]="{exact: true}">
+          </a>
+        }
+        @if (household.enableMeal) {
+          <a routerLink="/meals"
+            routerLinkActive="!bg-white dark:!bg-surface-900 !text-primary-600 dark:!text-primary-400 shadow-sm font-bold"
+            class="text-surface-500 dark:text-surface-400 font-semibold flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all duration-200 hover:text-surface-800 dark:hover:text-surface-100"
+            [routerLinkActiveOptions]="{exact: true}">
             <i class="pi pi-utensils text-sm"></i>
             <span>{{ 'side-menu.meals' | translate}}</span>
-        </a>
+          </a>
+        }
         <a routerLink="/finance/dashboard"
-           routerLinkActive="!bg-white dark:!bg-surface-900 !text-primary-600 dark:!text-primary-400 shadow-sm font-bold"
-           class="text-surface-500 dark:text-surface-400 font-semibold flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all duration-200 hover:text-surface-800 dark:hover:text-surface-100"
-           [routerLinkActiveOptions]="{exact: true}">
-            <i class="pi pi-wallet text-sm"></i>
-            <span>{{ 'side-menu.finance' | translate}}</span>
+          routerLinkActive="!bg-white dark:!bg-surface-900 !text-primary-600 dark:!text-primary-400 shadow-sm font-bold"
+          class="text-surface-500 dark:text-surface-400 font-semibold flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all duration-200 hover:text-surface-800 dark:hover:text-surface-100"
+          [routerLinkActiveOptions]="{exact: true}">
+          <i class="pi pi-wallet text-sm"></i>
+          <span>{{ 'side-menu.finance' | translate}}</span>
         </a>
-        <a routerLink="/shopping-list"
-           *ngIf="household.enableShoppingList"
-           routerLinkActive="!bg-white dark:!bg-surface-900 !text-primary-600 dark:!text-primary-400 shadow-sm font-bold"
-           class="text-surface-500 dark:text-surface-400 font-semibold flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all duration-200 hover:text-surface-800 dark:hover:text-surface-100"
-           [routerLinkActiveOptions]="{exact: true}">
+        @if (household.enableShoppingList) {
+          <a routerLink="/shopping-list"
+            routerLinkActive="!bg-white dark:!bg-surface-900 !text-primary-600 dark:!text-primary-400 shadow-sm font-bold"
+            class="text-surface-500 dark:text-surface-400 font-semibold flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all duration-200 hover:text-surface-800 dark:hover:text-surface-100"
+            [routerLinkActiveOptions]="{exact: true}">
             <i class="pi pi-shopping-cart text-sm"></i>
             <span>{{ 'side-menu.shopping-list' | translate}}</span>
-        </a>
-        <a routerLink="/food-tracking"
-           *ngIf="household.enableFoodIntakeTracking"
-           routerLinkActive="!bg-white dark:!bg-surface-900 !text-primary-600 dark:!text-primary-400 shadow-sm font-bold"
-           class="text-surface-500 dark:text-surface-400 font-semibold flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all duration-200 hover:text-surface-800 dark:hover:text-surface-100"
-           [routerLinkActiveOptions]="{exact: true}">
+          </a>
+        }
+        @if (household.enableFoodIntakeTracking) {
+          <a routerLink="/food-tracking"
+            routerLinkActive="!bg-white dark:!bg-surface-900 !text-primary-600 dark:!text-primary-400 shadow-sm font-bold"
+            class="text-surface-500 dark:text-surface-400 font-semibold flex items-center gap-2 px-3.5 py-2 rounded-xl transition-all duration-200 hover:text-surface-800 dark:hover:text-surface-100"
+            [routerLinkActiveOptions]="{exact: true}">
             <i class="fa fa-cutlery text-sm mb-0.5"></i>
             <span>{{'footer-navbar.food-intake-tracking'|translate}}</span>
-        </a>
-      </ng-container>
+          </a>
+        }
+      }
     </div>
 
     <!-- Right Controls: Notifications & Profile Trigger -->
     <div class="flex items-center gap-2 sm:gap-3">
-      
+
       <!-- ========================================================= -->
       <!-- CLEAN NOTIFICATION CENTER CONTAINER                       -->
       <!-- ========================================================= -->
-      <div #notificationContainer class="relative" *ngIf="(isLoggedIn$ | async)">
-        
-        <!-- Bell Trigger Button -->
-        <button (click)="toggleNotifications($event)"
-                class="w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center cursor-pointer text-surface-500 dark:text-surface-400 hover:text-primary-500 dark:hover:text-primary-400 transition-all duration-200 relative focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 rounded-2xl hover:bg-surface-100 dark:hover:bg-surface-800/80 active:scale-95"
-                [ngClass]="showNotifications ? 'bg-surface-100 dark:bg-surface-800 text-primary-500 dark:text-primary-400' : ''"
-                aria-label="Centre de notifications">
-          <i class="pi pi-bell text-lg sm:text-xl"></i>
-          
-          <!-- Unread Badge with Glow -->
-          <span *ngIf="(unreadCount$ | async) as count"
+      @if ((isLoggedIn$ | async)) {
+        <div #notificationContainer class="relative">
+          <!-- Bell Trigger Button -->
+          <button (click)="toggleNotifications($event)"
+            class="w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center cursor-pointer text-surface-500 dark:text-surface-400 hover:text-primary-500 dark:hover:text-primary-400 transition-all duration-200 relative focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 rounded-2xl hover:bg-surface-100 dark:hover:bg-surface-800/80 active:scale-95"
+            [ngClass]="showNotifications ? 'bg-surface-100 dark:bg-surface-800 text-primary-500 dark:text-primary-400' : ''"
+            aria-label="Centre de notifications">
+            <i class="pi pi-bell text-lg sm:text-xl"></i>
+            <!-- Unread Badge with Glow -->
+            @if ((unreadCount$ | async); as count) {
+              <span
                 class="absolute -top-1 -right-1 inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-black leading-none text-white bg-gradient-to-br from-red-500 to-pink-500 rounded-full min-w-[18px] h-[18px] shadow-sm ring-2 ring-white dark:ring-surface-950 animate-bounce">
-            {{ count > 99 ? '99+' : count }}
-          </span>
-        </button>
-
-        <!-- Mobile Backdrop: Closes on tap anywhere outside on touch devices -->
-        <div *ngIf="showNotifications"
-             class="fixed inset-0 bg-surface-950/25 backdrop-blur-[2px] z-[90] sm:hidden animate-fadein"
-             (click)="closeNotifications()">
-        </div>
-
-        <!-- Notification Panel (Responsive: Sheet on mobile, Popover on desktop) -->
-        <div *ngIf="showNotifications"
-             class="fixed sm:absolute inset-x-3 top-16 sm:inset-x-auto sm:right-0 sm:top-full sm:mt-3 w-auto sm:w-[410px] bg-white/95 dark:bg-surface-900/95 backdrop-blur-xl rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.15)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.6)] border border-surface-200/80 dark:border-surface-700/80 z-[100] overflow-hidden animate-fade-in-up origin-top-right">
-          
-          <!-- Header -->
-          <div class="px-5 py-4 border-b border-surface-100 dark:border-surface-800 bg-surface-50/70 dark:bg-surface-800/40 flex justify-between items-center">
-            <div class="flex items-center gap-2.5">
-              <div class="w-8 h-8 rounded-xl bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-300 flex items-center justify-center text-sm font-bold">
-                <i class="pi pi-bell text-xs"></i>
-              </div>
-              <h3 class="font-extrabold text-surface-900 dark:text-surface-100 m-0 text-base">Notifications</h3>
-              <span *ngIf="notifications.length" class="text-xs font-black px-2 py-0.5 rounded-full bg-surface-200/70 dark:bg-surface-700 text-surface-600 dark:text-surface-300">
-                {{ notifications.length }}
+                {{ count > 99 ? '99+' : count }}
               </span>
+            }
+          </button>
+          <!-- Mobile Backdrop: Closes on tap anywhere outside on touch devices -->
+          @if (showNotifications) {
+            <div
+              class="fixed inset-0 bg-surface-950/25 backdrop-blur-[2px] z-[90] sm:hidden animate-fadein"
+              (click)="closeNotifications()">
             </div>
-            
-            <button pButton pRipple type="button" icon="pi pi-times" 
-                    class="p-button-rounded p-button-text p-button-secondary !w-8 !h-8 text-surface-400 hover:text-surface-700 dark:hover:text-surface-200" 
-                    (click)="closeNotifications()" 
-                    aria-label="Fermer">
-            </button>
-          </div>
-
-          <!-- Notification Items Scroll List -->
-          <div class="max-h-[60vh] sm:max-h-[420px] overflow-y-auto custom-scrollbar divide-y divide-surface-100 dark:divide-surface-800/60 p-2">
-            
-            <!-- Empty State -->
-            <div *ngIf="notifications.length === 0" class="py-12 px-6 text-center">
-              <div class="w-16 h-16 mx-auto mb-3.5 rounded-3xl bg-surface-100 dark:bg-surface-800 flex items-center justify-center text-surface-400 dark:text-surface-500">
-                <i class="pi pi-bell-slash text-2xl opacity-60"></i>
+          }
+          <!-- Notification Panel (Responsive: Sheet on mobile, Popover on desktop) -->
+          @if (showNotifications) {
+            <div
+              class="fixed sm:absolute inset-x-3 top-16 sm:inset-x-auto sm:right-0 sm:top-full sm:mt-3 w-auto sm:w-[410px] bg-white/95 dark:bg-surface-900/95 backdrop-blur-xl rounded-3xl shadow-[0_20px_50px_rgba(0,0,0,0.15)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.6)] border border-surface-200/80 dark:border-surface-700/80 z-[100] overflow-hidden animate-fade-in-up origin-top-right">
+              <!-- Header -->
+              <div class="px-5 py-4 border-b border-surface-100 dark:border-surface-800 bg-surface-50/70 dark:bg-surface-800/40 flex justify-between items-center">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-8 h-8 rounded-xl bg-primary-100 dark:bg-primary-900/40 text-primary-600 dark:text-primary-300 flex items-center justify-center text-sm font-bold">
+                    <i class="pi pi-bell text-xs"></i>
+                  </div>
+                  <h3 class="font-extrabold text-surface-900 dark:text-surface-100 m-0 text-base">Notifications</h3>
+                  @if (notifications.length) {
+                    <span class="text-xs font-black px-2 py-0.5 rounded-full bg-surface-200/70 dark:bg-surface-700 text-surface-600 dark:text-surface-300">
+                      {{ notifications.length }}
+                    </span>
+                  }
+                </div>
+                <p-button pRipple type="button" icon="pi pi-times"
+                  class="p-button-rounded p-button-text p-button-secondary !w-8 !h-8 text-surface-400 hover:text-surface-700 dark:hover:text-surface-200"
+                  (click)="closeNotifications()"
+                  aria-label="Fermer">
+                </p-button>
               </div>
-              <h4 class="text-sm font-bold text-surface-800 dark:text-surface-200 m-0">Aucune notification</h4>
-              <p class="text-xs text-surface-500 dark:text-surface-400 mt-1 m-0">Vous êtes complètement à jour !</p>
-            </div>
-
-            <!-- Notification Row -->
-            <div *ngFor="let note of notifications"
-                 (click)="handleNotificationClick(note)"
-                 class="group p-3.5 rounded-2xl hover:bg-surface-100/70 dark:hover:bg-surface-800/70 cursor-pointer transition-all duration-200 flex items-start gap-3.5 relative">
-              
-              <!-- Unread Indicator Dot -->
-              <div *ngIf="!note.read" class="absolute left-1.5 top-1/2 -mt-1 w-2 h-2 bg-primary-500 rounded-full ring-2 ring-primary-100 dark:ring-primary-900/40"></div>
-
-              <!-- Notification Category Icon Capsule -->
-              <div class="flex-shrink-0 w-11 h-11 rounded-2xl flex items-center justify-center shadow-sm transition-transform duration-200 group-hover:scale-105"
+              <!-- Notification Items Scroll List -->
+              <div class="max-h-[60vh] sm:max-h-[420px] overflow-y-auto custom-scrollbar divide-y divide-surface-100 dark:divide-surface-800/60 p-2">
+                <!-- Empty State -->
+                @if (notifications.length === 0) {
+                  <div class="py-12 px-6 text-center">
+                    <div class="w-16 h-16 mx-auto mb-3.5 rounded-3xl bg-surface-100 dark:bg-surface-800 flex items-center justify-center text-surface-400 dark:text-surface-500">
+                      <i class="pi pi-bell-slash text-2xl opacity-60"></i>
+                    </div>
+                    <h4 class="text-sm font-bold text-surface-800 dark:text-surface-200 m-0">Aucune notification</h4>
+                    <p class="text-xs text-surface-500 dark:text-surface-400 mt-1 m-0">Vous êtes complètement à jour !</p>
+                  </div>
+                }
+                <!-- Notification Row -->
+                @for (note of notifications; track note) {
+                  <div
+                    (click)="handleNotificationClick(note)"
+                    class="group p-3.5 rounded-2xl hover:bg-surface-100/70 dark:hover:bg-surface-800/70 cursor-pointer transition-all duration-200 flex items-start gap-3.5 relative">
+                    <!-- Unread Indicator Dot -->
+                    @if (!note.read) {
+                      <div class="absolute left-1.5 top-1/2 -mt-1 w-2 h-2 bg-primary-500 rounded-full ring-2 ring-primary-100 dark:ring-primary-900/40"></div>
+                    }
+                    <!-- Notification Category Icon Capsule -->
+                    <div class="flex-shrink-0 w-11 h-11 rounded-2xl flex items-center justify-center shadow-sm transition-transform duration-200 group-hover:scale-105"
                    [ngClass]="{
                      'bg-pink-100 text-pink-600 dark:bg-pink-900/40 dark:text-pink-400': note.type === 'LETTER',
                      'bg-blue-100 text-blue-600 dark:bg-blue-900/40 dark:text-blue-400': note.type === 'TASK',
@@ -150,7 +156,7 @@
                      'bg-emerald-100 text-emerald-600 dark:bg-emerald-900/40 dark:text-emerald-400': note.type === 'FINANCE',
                      'bg-surface-100 text-surface-600 dark:bg-surface-700 dark:text-surface-300': note.type === 'GENERIC'
                    }">
-                <i class="text-base"
+                      <i class="text-base"
                    [ngClass]="{
                      'pi pi-envelope': note.type === 'LETTER',
                      'pi pi-check-square': note.type === 'TASK',
@@ -158,60 +164,59 @@
                      'pi pi-wallet': note.type === 'FINANCE',
                      'pi pi-info-circle': note.type === 'GENERIC'
                    }"></i>
+                    </div>
+                    <!-- Message Content -->
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center justify-between gap-2 mb-1">
+                        <h4 class="text-sm font-bold text-surface-900 dark:text-surface-100 truncate m-0 group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors">
+                          {{ note.title }}
+                        </h4>
+                        <span class="text-[10px] font-semibold text-surface-400 dark:text-surface-500 whitespace-nowrap shrink-0">
+                          {{ note.createdDate | date:'shortTime' }}
+                        </span>
+                      </div>
+                      <p class="text-xs text-surface-600 dark:text-surface-300 line-clamp-2 m-0 leading-relaxed font-medium">
+                        {{ note.message }}
+                      </p>
+                      <span class="text-[10px] text-surface-400 dark:text-surface-500 mt-1.5 block">
+                        {{ note.createdDate | date:'d MMM yyyy' }}
+                      </span>
+                    </div>
+                    <!-- Right Arrow on Hover -->
+                    <i class="pi pi-angle-right text-xs text-surface-300 dark:text-surface-600 group-hover:text-primary-500 group-hover:translate-x-0.5 transition-all self-center shrink-0"></i>
+                  </div>
+                }
               </div>
-
-              <!-- Message Content -->
-              <div class="flex-1 min-w-0">
-                <div class="flex items-center justify-between gap-2 mb-1">
-                  <h4 class="text-sm font-bold text-surface-900 dark:text-surface-100 truncate m-0 group-hover:text-primary-600 dark:group-hover:text-primary-400 transition-colors">
-                    {{ note.title }}
-                  </h4>
-                  <span class="text-[10px] font-semibold text-surface-400 dark:text-surface-500 whitespace-nowrap shrink-0">
-                    {{ note.createdDate | date:'shortTime' }}
-                  </span>
-                </div>
-                
-                <p class="text-xs text-surface-600 dark:text-surface-300 line-clamp-2 m-0 leading-relaxed font-medium">
-                  {{ note.message }}
-                </p>
-
-                <span class="text-[10px] text-surface-400 dark:text-surface-500 mt-1.5 block">
-                  {{ note.createdDate | date:'d MMM yyyy' }}
-                </span>
+              <!-- Bottom Footer -->
+              <div class="px-5 py-3 border-t border-surface-100 dark:border-surface-800 bg-surface-50/50 dark:bg-surface-800/30 flex items-center justify-between text-xs text-surface-400">
+                <button type="button" (click)="closeNotifications()" class="font-bold text-primary-600 dark:text-primary-400 hover:underline">
+                  Fermer
+                </button>
               </div>
-
-              <!-- Right Arrow on Hover -->
-              <i class="pi pi-angle-right text-xs text-surface-300 dark:text-surface-600 group-hover:text-primary-500 group-hover:translate-x-0.5 transition-all self-center shrink-0"></i>
             </div>
-
-          </div>
-
-          <!-- Bottom Footer -->
-          <div class="px-5 py-3 border-t border-surface-100 dark:border-surface-800 bg-surface-50/50 dark:bg-surface-800/30 flex items-center justify-between text-xs text-surface-400">
-            <button type="button" (click)="closeNotifications()" class="font-bold text-primary-600 dark:text-primary-400 hover:underline">
-              Fermer
-            </button>
-          </div>
-
+          }
         </div>
-      </div>
+      }
 
       <!-- Menu Toggle Avatar / Burger -->
       <div class="flex items-center">
-        <ng-container *ngIf="(currentUser$ | async) as user; else defaultMenu">
+        @if ((currentUser$ | async); as user) {
           <button (click)="toggleMenu()"
-                  class="relative w-10 h-10 sm:w-11 sm:h-11 rounded-full p-[2px] bg-gradient-to-br from-primary-500 to-pink-500 dark:from-primary-400 dark:to-pink-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-950 transition-transform active:scale-95 cursor-pointer shadow-sm">
+            class="relative w-10 h-10 sm:w-11 sm:h-11 rounded-full p-[2px] bg-gradient-to-br from-primary-500 to-pink-500 dark:from-primary-400 dark:to-pink-400 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-surface-950 transition-transform active:scale-95 cursor-pointer shadow-sm">
             <div class="w-full h-full rounded-full overflow-hidden bg-white dark:bg-surface-900 flex items-center justify-center">
-              <img *ngIf="user.imageUrl" [src]="user.imageUrl" alt="Profile" class="w-full h-full object-cover">
-              <span *ngIf="!user.imageUrl" class="text-surface-700 dark:text-surface-200 font-black text-sm">
-                {{ user.name ? user.name.charAt(0).toUpperCase() : (user.email ? user.email.charAt(0).toUpperCase() : 'U') }}
-              </span>
+              @if (user.imageUrl) {
+                <img [src]="user.imageUrl" alt="Profile" class="w-full h-full object-cover">
+              }
+              @if (!user.imageUrl) {
+                <span class="text-surface-700 dark:text-surface-200 font-black text-sm">
+                  {{ user.name ? user.name.charAt(0).toUpperCase() : (user.email ? user.email.charAt(0).toUpperCase() : 'U') }}
+                </span>
+              }
             </div>
           </button>
-        </ng-container>
-        <ng-template #defaultMenu>
-          <button pButton pRipple type="button" icon="pi pi-bars" class="p-button-text p-button-rounded !w-10 !h-10 text-surface-700 dark:text-surface-200" (click)="toggleMenu()"></button>
-        </ng-template>
+        } @else {
+          <p-button pRipple type="button" icon="pi pi-bars" class="p-button-text p-button-rounded !w-10 !h-10 text-surface-700 dark:text-surface-200" (click)="toggleMenu()"></p-button>
+        }
       </div>
 
     </div>
@@ -219,147 +224,165 @@
 </nav>
 
 <!-- Backdrop Overlay for Mobile Side Menu -->
-<div *ngIf="isMenuOpen" class="fixed inset-0 z-40 bg-surface-950/50 backdrop-blur-sm transition-opacity animate-fadein" (click)="toggleMenu()"></div>
+@if (isMenuOpen) {
+  <div class="fixed inset-0 z-40 bg-surface-950/50 backdrop-blur-sm transition-opacity animate-fadein" (click)="toggleMenu()"></div>
+}
 
 <!-- Mobile Slide-Out Drawer -->
-<div *ngIf="isMenuOpen"
-     class="mobile-menu-panel fixed top-0 right-0 h-[100dvh] w-80 max-w-[85vw] bg-white dark:bg-surface-900 shadow-2xl z-50 px-5 pt-6 pb-20 transition-transform duration-300 ease-out transform flex flex-col justify-between border-l border-surface-100 dark:border-surface-800 overflow-hidden"
-     [class.translate-x-0]="isMenuOpen"
-     [class.translate-x-full]="!isMenuOpen">
-  <!-- Top Fixed Header & Language Switcher -->
-  <div class="shrink-0">
-    <div class="flex justify-between items-center mb-5 px-1">
-      <div class="flex items-center gap-2.5">
-        <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-primary-500 to-pink-500 p-[2px] shrink-0">
-          <div class="w-full h-full rounded-[9px] bg-white dark:bg-surface-900 flex items-center justify-center overflow-hidden">
-            <img src="assets/app.png" alt="" class="h-4 w-4 object-contain">
+@if (isMenuOpen) {
+  <div
+    class="mobile-menu-panel fixed top-0 right-0 h-[100dvh] w-80 max-w-[85vw] bg-white dark:bg-surface-900 shadow-2xl z-50 px-5 pt-6 pb-20 transition-transform duration-300 ease-out transform flex flex-col justify-between border-l border-surface-100 dark:border-surface-800 overflow-hidden"
+    [class.translate-x-0]="isMenuOpen"
+    [class.translate-x-full]="!isMenuOpen">
+    <!-- Top Fixed Header & Language Switcher -->
+    <div class="shrink-0">
+      <div class="flex justify-between items-center mb-5 px-1">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-primary-500 to-pink-500 p-[2px] shrink-0">
+            <div class="w-full h-full rounded-[9px] bg-white dark:bg-surface-900 flex items-center justify-center overflow-hidden">
+              <img src="assets/app.png" alt="" class="h-4 w-4 object-contain">
+            </div>
           </div>
+          <span class="font-black text-lg text-surface-900 dark:text-surface-100 tracking-tight">{{'side-menu.menu'|translate}}</span>
         </div>
-        <span class="font-black text-lg text-surface-900 dark:text-surface-100 tracking-tight">{{'side-menu.menu'|translate}}</span>
+        <p-button pRipple type="button" icon="pi pi-times" class="p-button-text p-button-rounded p-button-secondary !w-10 !h-10" (click)="toggleMenu()"></p-button>
       </div>
-      <button pButton pRipple type="button" icon="pi pi-times" class="p-button-text p-button-rounded p-button-secondary !w-10 !h-10" (click)="toggleMenu()"></button>
-    </div>
-    <!-- Language Switcher -->
-    <div class="flex bg-surface-100 dark:bg-surface-800 p-1 rounded-2xl mb-2 border border-surface-200/60 dark:border-surface-700/60">
-       <button (click)="useLanguage('en')"
-               class="flex-1 py-1.5 text-xs font-bold rounded-xl transition-all duration-200"
+      <!-- Language Switcher -->
+      <div class="flex bg-surface-100 dark:bg-surface-800 p-1 rounded-2xl mb-2 border border-surface-200/60 dark:border-surface-700/60">
+        <button (click)="useLanguage('en')"
+          class="flex-1 py-1.5 text-xs font-bold rounded-xl transition-all duration-200"
                [ngClass]="translate.currentLang === 'en'
                  ? 'bg-white dark:bg-surface-700 text-primary-600 dark:text-white shadow-sm'
                  : 'text-surface-400 dark:text-surface-500'">EN</button>
-       <button (click)="useLanguage('fr')"
-               class="flex-1 py-1.5 text-xs font-bold rounded-xl transition-all duration-200"
+        <button (click)="useLanguage('fr')"
+          class="flex-1 py-1.5 text-xs font-bold rounded-xl transition-all duration-200"
                [ngClass]="translate.currentLang === 'fr'
                  ? 'bg-white dark:bg-surface-700 text-primary-600 dark:text-white shadow-sm'
                  : 'text-surface-400 dark:text-surface-500'">FR</button>
+      </div>
+    </div>
+    <!-- Scrollable Navigation Links -->
+    <div class="flex flex-col overflow-y-auto pr-1 my-2 custom-scrollbar flex-grow">
+      @if ((isLoggedIn$ | async) && (household$ | async); as household) {
+        <span class="menu-item px-3 pt-1 pb-2 text-[10px] font-black uppercase tracking-widest text-surface-400 dark:text-surface-500">Foyer</span>
+        <a routerLink="/letters" class="menu-item flex items-center gap-3.5 px-3 py-3 rounded-2xl font-bold text-surface-700 dark:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800 hover:translate-x-0.5 transition-all" (click)="toggleMenu()">
+          <div class="w-9 h-9 rounded-xl bg-pink-50 dark:bg-pink-900/30 text-pink-500 flex items-center justify-center shrink-0">
+            <i class="pi pi-envelope text-sm"></i>
+          </div>
+          <span>Lettres</span>
+        </a>
+        <a routerLink="/procedures" class="menu-item flex items-center gap-3.5 px-3 py-3 rounded-2xl font-bold text-surface-700 dark:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800 hover:translate-x-0.5 transition-all" (click)="toggleMenu()">
+          <div class="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-500 flex items-center justify-center shrink-0">
+            <i class="pi pi-list text-sm"></i>
+          </div>
+          <span>Procedures</span>
+        </a>
+        @if (household.enableWaysToCare) {
+          <a routerLink="/household/ways-to-care" class="menu-item flex items-center gap-3.5 px-3 py-3 rounded-2xl font-bold text-surface-700 dark:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800 hover:translate-x-0.5 transition-all" (click)="toggleMenu()">
+            <div class="w-9 h-9 rounded-xl bg-red-50 dark:bg-red-900/30 text-red-500 flex items-center justify-center shrink-0">
+              <i class="pi pi-heart-fill text-sm"></i>
+            </div>
+            <span>{{ 'side-menu.ways-to-care' | translate}}</span>
+          </a>
+        }
+        @if (household) {
+          <a routerLink="/household/rewards" class="menu-item flex items-center gap-3.5 px-3 py-3 rounded-2xl font-bold text-surface-700 dark:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800 hover:translate-x-0.5 transition-all" (click)="toggleMenu()">
+            <div class="w-9 h-9 rounded-xl bg-yellow-50 dark:bg-yellow-900/30 text-yellow-500 flex items-center justify-center shrink-0">
+              <i class="pi pi-star-fill text-sm"></i>
+            </div>
+            <span>{{ 'side-menu.rewards' | translate}}</span>
+          </a>
+        }
+        @if (household.enableToDoList) {
+          <a routerLink="/household/to-do" class="menu-item flex items-center gap-3.5 px-3 py-3 rounded-2xl font-bold text-surface-700 dark:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800 hover:translate-x-0.5 transition-all" (click)="toggleMenu()">
+            <div class="w-9 h-9 rounded-xl bg-purple-50 dark:bg-purple-900/30 text-purple-500 flex items-center justify-center shrink-0">
+              <i class="pi pi-car text-sm"></i>
+            </div>
+            <span>{{ 'side-menu.to-do-list' | translate}}</span>
+          </a>
+        }
+        @if (household.enableWishList) {
+          <a routerLink="/household/wish-list" class="menu-item flex items-center gap-3.5 px-3 py-3 rounded-2xl font-bold text-surface-700 dark:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800 hover:translate-x-0.5 transition-all" (click)="toggleMenu()">
+            <div class="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-900/30 text-teal-500 flex items-center justify-center shrink-0">
+              <i class="pi pi-shopping-bag text-sm"></i>
+            </div>
+            <span>{{ 'side-menu.wish-list' | translate}}</span>
+          </a>
+        }
+        <a routerLink="/pokedex" class="menu-item flex items-center gap-3.5 px-3 py-3 rounded-2xl font-bold text-surface-700 dark:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800 hover:translate-x-0.5 transition-all" (click)="toggleMenu()">
+          <div class="w-9 h-9 rounded-xl bg-orange-50 dark:bg-orange-900/30 text-orange-500 flex items-center justify-center shrink-0">
+            <i class="pi pi-box text-sm"></i>
+          </div>
+          <span>Pokédex & Coffres</span>
+        </a>
+        @if (household.enableTravelChecklist) {
+          <a routerLink="/household/travel" class="menu-item flex items-center gap-3.5 px-3 py-3 rounded-2xl font-bold text-surface-700 dark:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800 hover:translate-x-0.5 transition-all" (click)="toggleMenu()">
+            <div class="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-500 flex items-center justify-center shrink-0">
+              <i class="fa-solid fa-plane text-sm"></i>
+            </div>
+            <span>{{ 'Travel Checklist' | translate}}</span>
+          </a>
+        }
+        @if (isAdmin()) {
+          <span class="menu-item px-3 pt-3 pb-2 text-[10px] font-black uppercase tracking-widest text-surface-400 dark:text-surface-500">Admin</span>
+          <a routerLink="/admin/dashboard" class="menu-item flex items-center gap-3.5 px-3 py-3 rounded-2xl font-bold text-surface-700 dark:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800 hover:translate-x-0.5 transition-all" (click)="toggleMenu()">
+            <div class="w-9 h-9 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 flex items-center justify-center shrink-0">
+              <i class="pi pi-chart-bar text-sm"></i>
+            </div>
+            <span>{{'admin.dashboard'|translate}}</span>
+          </a>
+        }
+      }
+    </div>
+    <!-- Bottom Drawer Actions -->
+    <div class="pt-3 border-t border-surface-100 dark:border-surface-800 flex flex-col gap-1.5 shrink-0 bg-white dark:bg-surface-900">
+      @if ((isLoggedIn$ | async) && (household$ | async); as household) {
+        @if (household.householdJoinKey) {
+          <div class="p-3 rounded-2xl bg-surface-50 dark:bg-surface-800/60 border-2 border-dashed border-surface-200 dark:border-surface-700/60 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <span class="block text-[9px] font-black uppercase tracking-widest text-surface-400 mb-1">{{'side-menu.household-invitation-code'|translate}}</span>
+              <span class="font-mono text-sm font-bold text-primary-600 dark:text-primary-400 truncate block">
+                {{ household.householdJoinKey }}
+              </span>
+            </div>
+            <p-button pRipple type="button" icon="pi pi-copy"
+              class="p-button-sm p-button-text p-button-secondary !w-9 !h-9 shrink-0 !rounded-xl"
+              [pTooltip]="'side-menu.tooltip.copy-code' | translate" tooltipPosition="top"
+              [cdkCopyToClipboard]="household.householdJoinKey"
+              (cdkCopyToClipboardCopied)="onCopySuccess()">
+            </p-button>
+          </div>
+        }
+      }
+      @if ((isLoggedIn$ | async)) {
+        <p-button
+          pRipple
+          type="button"
+          icon="pi pi-users"
+          label="{{'side-menu.join-household' | translate}}"
+          class="p-button-secondary p-button-text font-bold !justify-start !px-3 !py-2.5 !rounded-xl text-sm"
+          (click)="openJoinHouseholdDialog()">
+        </p-button>
+      }
+      @if ((isLoggedIn$ | async) && (household$ | async)) {
+        <a
+          routerLink="/household/manage"
+          class="flex items-center gap-3 px-3 py-2.5 rounded-xl font-bold text-surface-700 dark:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors text-sm"
+          (click)="toggleMenu()">
+          <i class="pi pi-cog text-sm text-surface-500"></i>
+          <span>{{ 'side-menu.manage-household' | translate}}</span>
+        </a>
+      }
+      @if (isLoggedIn$ | async) {
+        <p-button
+          pRipple
+          type="button"
+          icon="pi pi-sign-out"
+          label="{{'side-menu.logout' | translate}}"
+          class="p-button-danger p-button-text font-bold !justify-start !px-3 !py-2.5 !rounded-xl text-sm hover:bg-red-50 dark:hover:bg-red-900/20"
+          (click)="logout()">
+        </p-button>
+      }
     </div>
   </div>
-
-  <!-- Scrollable Navigation Links -->
-  <div class="flex flex-col overflow-y-auto pr-1 my-2 custom-scrollbar flex-grow">
-    <ng-container *ngIf="(isLoggedIn$ | async) && (household$ | async) as household">
-      <span class="menu-item px-3 pt-1 pb-2 text-[10px] font-black uppercase tracking-widest text-surface-400 dark:text-surface-500">Foyer</span>
-      <a routerLink="/letters" class="menu-item flex items-center gap-3.5 px-3 py-3 rounded-2xl font-bold text-surface-700 dark:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800 hover:translate-x-0.5 transition-all" (click)="toggleMenu()">
-        <div class="w-9 h-9 rounded-xl bg-pink-50 dark:bg-pink-900/30 text-pink-500 flex items-center justify-center shrink-0">
-          <i class="pi pi-envelope text-sm"></i>
-        </div>
-        <span>Lettres</span>
-      </a>
-      <a routerLink="/procedures" class="menu-item flex items-center gap-3.5 px-3 py-3 rounded-2xl font-bold text-surface-700 dark:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800 hover:translate-x-0.5 transition-all" (click)="toggleMenu()">
-        <div class="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-500 flex items-center justify-center shrink-0">
-          <i class="pi pi-list text-sm"></i>
-        </div>
-        <span>Procedures</span>
-      </a>
-      <a *ngIf="household.enableWaysToCare" routerLink="/household/ways-to-care" class="menu-item flex items-center gap-3.5 px-3 py-3 rounded-2xl font-bold text-surface-700 dark:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800 hover:translate-x-0.5 transition-all" (click)="toggleMenu()">
-        <div class="w-9 h-9 rounded-xl bg-red-50 dark:bg-red-900/30 text-red-500 flex items-center justify-center shrink-0">
-          <i class="pi pi-heart-fill text-sm"></i>
-        </div>
-        <span>{{ 'side-menu.ways-to-care' | translate}}</span>
-      </a>
-      <a *ngIf="household" routerLink="/household/rewards" class="menu-item flex items-center gap-3.5 px-3 py-3 rounded-2xl font-bold text-surface-700 dark:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800 hover:translate-x-0.5 transition-all" (click)="toggleMenu()">
-        <div class="w-9 h-9 rounded-xl bg-yellow-50 dark:bg-yellow-900/30 text-yellow-500 flex items-center justify-center shrink-0">
-          <i class="pi pi-star-fill text-sm"></i>
-        </div>
-        <span>{{ 'side-menu.rewards' | translate}}</span>
-      </a>
-      <a *ngIf="household.enableToDoList" routerLink="/household/to-do" class="menu-item flex items-center gap-3.5 px-3 py-3 rounded-2xl font-bold text-surface-700 dark:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800 hover:translate-x-0.5 transition-all" (click)="toggleMenu()">
-        <div class="w-9 h-9 rounded-xl bg-purple-50 dark:bg-purple-900/30 text-purple-500 flex items-center justify-center shrink-0">
-          <i class="pi pi-car text-sm"></i>
-        </div>
-        <span>{{ 'side-menu.to-do-list' | translate}}</span>
-      </a>
-      <a *ngIf="household.enableWishList" routerLink="/household/wish-list" class="menu-item flex items-center gap-3.5 px-3 py-3 rounded-2xl font-bold text-surface-700 dark:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800 hover:translate-x-0.5 transition-all" (click)="toggleMenu()">
-        <div class="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-900/30 text-teal-500 flex items-center justify-center shrink-0">
-          <i class="pi pi-shopping-bag text-sm"></i>
-        </div>
-        <span>{{ 'side-menu.wish-list' | translate}}</span>
-      </a>
-      <a routerLink="/pokedex" class="menu-item flex items-center gap-3.5 px-3 py-3 rounded-2xl font-bold text-surface-700 dark:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800 hover:translate-x-0.5 transition-all" (click)="toggleMenu()">
-        <div class="w-9 h-9 rounded-xl bg-orange-50 dark:bg-orange-900/30 text-orange-500 flex items-center justify-center shrink-0">
-          <i class="pi pi-box text-sm"></i>
-        </div>
-        <span>Pokédex & Coffres</span>
-      </a>
-      <a *ngIf="household.enableTravelChecklist" routerLink="/household/travel" class="menu-item flex items-center gap-3.5 px-3 py-3 rounded-2xl font-bold text-surface-700 dark:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800 hover:translate-x-0.5 transition-all" (click)="toggleMenu()">
-        <div class="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-500 flex items-center justify-center shrink-0">
-          <i class="fa-solid fa-plane text-sm"></i>
-        </div>
-        <span>{{ 'Travel Checklist' | translate}}</span>
-      </a>
-      <ng-container *ngIf="isAdmin()">
-        <span class="menu-item px-3 pt-3 pb-2 text-[10px] font-black uppercase tracking-widest text-surface-400 dark:text-surface-500">Admin</span>
-        <a routerLink="/admin/dashboard" class="menu-item flex items-center gap-3.5 px-3 py-3 rounded-2xl font-bold text-surface-700 dark:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800 hover:translate-x-0.5 transition-all" (click)="toggleMenu()">
-          <div class="w-9 h-9 rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300 flex items-center justify-center shrink-0">
-            <i class="pi pi-chart-bar text-sm"></i>
-          </div>
-          <span>{{'admin.dashboard'|translate}}</span>
-        </a>
-      </ng-container>
-    </ng-container>
-  </div>
-
-  <!-- Bottom Drawer Actions -->
-  <div class="pt-3 border-t border-surface-100 dark:border-surface-800 flex flex-col gap-1.5 shrink-0 bg-white dark:bg-surface-900">
-    <ng-container *ngIf="(isLoggedIn$ | async) && (household$ | async) as household">
-        <div *ngIf="household.householdJoinKey" class="p-3 rounded-2xl bg-surface-50 dark:bg-surface-800/60 border-2 border-dashed border-surface-200 dark:border-surface-700/60 flex items-center justify-between gap-2">
-            <div class="min-w-0">
-                <span class="block text-[9px] font-black uppercase tracking-widest text-surface-400 mb-1">{{'side-menu.household-invitation-code'|translate}}</span>
-                <span class="font-mono text-sm font-bold text-primary-600 dark:text-primary-400 truncate block">
-                    {{ household.householdJoinKey }}
-                </span>
-            </div>
-            <button pButton pRipple type="button" icon="pi pi-copy"
-                    class="p-button-sm p-button-text p-button-secondary !w-9 !h-9 shrink-0 !rounded-xl"
-                    [pTooltip]="'side-menu.tooltip.copy-code' | translate" tooltipPosition="top"
-                    [cdkCopyToClipboard]="household.householdJoinKey"
-                    (cdkCopyToClipboardCopied)="onCopySuccess()">
-            </button>
-        </div>
-    </ng-container>
-    <button *ngIf="(isLoggedIn$ | async)"
-            pButton
-            pRipple
-            type="button"
-            icon="pi pi-users"
-            label="{{'side-menu.join-household' | translate}}"
-            class="p-button-secondary p-button-text font-bold !justify-start !px-3 !py-2.5 !rounded-xl text-sm"
-            (click)="openJoinHouseholdDialog()">
-    </button>
-    <a *ngIf="(isLoggedIn$ | async) && (household$ | async)"
-       routerLink="/household/manage"
-       class="flex items-center gap-3 px-3 py-2.5 rounded-xl font-bold text-surface-700 dark:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors text-sm"
-       (click)="toggleMenu()">
-       <i class="pi pi-cog text-sm text-surface-500"></i>
-       <span>{{ 'side-menu.manage-household' | translate}}</span>
-    </a>
-    <button *ngIf="isLoggedIn$ | async"
-            pButton
-            pRipple
-            type="button"
-            icon="pi pi-sign-out"
-            label="{{'side-menu.logout' | translate}}"
-            class="p-button-danger p-button-text font-bold !justify-start !px-3 !py-2.5 !rounded-xl text-sm hover:bg-red-50 dark:hover:bg-red-900/20"
-            (click)="logout()">
-    </button>
-  </div>
-</div>
+}

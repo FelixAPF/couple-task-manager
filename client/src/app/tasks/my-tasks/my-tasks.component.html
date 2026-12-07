@@ -2,56 +2,94 @@
   <p-toast position="bottom-center"></p-toast>
 
   <!-- "Completed Today" Floating Banner -->
-  <div *ngIf="todayCompleted && todayCompleted.length > 0"
-        class="mb-8 relative overflow-hidden bg-white dark:bg-surface-800 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-surface-100 dark:border-surface-700 p-5 transition-all animate-fadein">
-    <div class="absolute top-0 left-0 w-2 h-full bg-gradient-to-b from-emerald-400 to-teal-500"></div>
-    <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pl-4">
-        
+  @if (todayCompleted && todayCompleted.length > 0) {
+  <div
+    class="mb-8 relative overflow-hidden bg-white dark:bg-surface-800 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-surface-100 dark:border-surface-700 p-5 transition-all animate-fadein"
+  >
+    <div
+      class="absolute top-0 left-0 w-2 h-full bg-gradient-to-b from-emerald-400 to-teal-500"
+    ></div>
+    <div
+      class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pl-4"
+    >
       <div class="flex items-center gap-3">
         <div class="bg-emerald-100 dark:bg-emerald-900/30 p-2 rounded-2xl">
-          <i class="pi pi-star-fill text-emerald-600 dark:text-emerald-400 text-xl"></i>
+          <i
+            class="pi pi-star-fill text-emerald-600 dark:text-emerald-400 text-xl"
+          ></i>
         </div>
         <div>
-          <h3 class="text-sm font-bold text-surface-900 dark:text-surface-100 m-0">Accomplissements du jour</h3>
-          <p class="text-xs text-surface-500 dark:text-surface-400 m-0 mt-1">{{todayCompleted.length}} tâche(s) rayée(s) de la liste !</p>
+          <h3
+            class="text-sm font-bold text-surface-900 dark:text-surface-100 m-0"
+          >
+            Accomplissements du jour
+          </h3>
+          <p class="text-xs text-surface-500 dark:text-surface-400 m-0 mt-1">
+            {{ todayCompleted.length }} tâche(s) rayée(s) de la liste !
+          </p>
         </div>
       </div>
-
       <div class="flex flex-wrap gap-2">
-        <div *ngFor="let log of todayCompleted" class="flex items-center gap-2 bg-surface-50 dark:bg-surface-900/50 px-3 py-1.5 rounded-full border border-surface-200 dark:border-surface-700">
-          <img [src]="log.completedBy?.imageUrl || 'assets/placeholder.jpg'" class="w-6 h-6 rounded-full object-cover shadow-sm" [pTooltip]="log.completedBy?.name" tooltipPosition="top">
-          <span class="text-xs font-medium text-surface-700 dark:text-surface-300 max-w-[120px] truncate">
-            <span class="line-through opacity-70">{{log.taskTitle}}</span>
+        @for (log of todayCompleted; track log) {
+        <div
+          class="flex items-center gap-2 bg-surface-50 dark:bg-surface-900/50 px-3 py-1.5 rounded-full border border-surface-200 dark:border-surface-700"
+        >
+          <img
+            [src]="log.completedBy?.imageUrl || 'assets/placeholder.jpg'"
+            class="w-6 h-6 rounded-full object-cover shadow-sm"
+            [pTooltip]="$safeNavigationMigration(log.completedBy?.name)"
+            tooltipPosition="top"
+          />
+          <span
+            class="text-xs font-medium text-surface-700 dark:text-surface-300 max-w-[120px] truncate"
+          >
+            <span class="line-through opacity-70">{{ log.taskTitle }}</span>
           </span>
-          
-          <button *ngIf="log.completedBy?.id !== selectedAssignee?.id && !log.isThanked"
-                  (click)="sendThankYou(log)"
-                  class="ml-1 text-lg hover:scale-110 transition-transform active:scale-95"
-                  pTooltip="Remercier pour cette tâche !" tooltipPosition="top">
+          @if (log.completedBy?.id !== selectedAssignee?.id && !log.isThanked) {
+          <button
+            (click)="sendThankYou(log)"
+            class="ml-1 text-lg hover:scale-110 transition-transform active:scale-95"
+            pTooltip="Remercier pour cette tâche !"
+            tooltipPosition="top"
+          >
             👏
           </button>
-          
-          <span *ngIf="log.isThanked" class="ml-1 text-red-500 animate-fadein" pTooltip="Remercié !" tooltipPosition="top">
+          } @if (log.isThanked) {
+          <span
+            class="ml-1 text-red-500 animate-fadein"
+            pTooltip="Remercié !"
+            tooltipPosition="top"
+          >
             <i class="pi pi-heart-fill text-xs"></i>
           </span>
+          }
         </div>
+        }
       </div>
     </div>
   </div>
+  }
 
   <!-- Header Section -->
-  <div class="flex flex-col sm:flex-row justify-between items-center gap-4 mb-6" [formGroup]="formGroup">
+  <div
+    class="flex flex-col sm:flex-row justify-between items-center gap-4 mb-6"
+    [formGroup]="formGroup"
+  >
     <div class="flex items-center gap-3">
-      <h2 class="text-3xl font-black tracking-tight text-surface-900 dark:text-white m-0">
+      <h2
+        class="text-3xl font-black tracking-tight text-surface-900 dark:text-white m-0"
+      >
         Mes Tâches
       </h2>
-      <span class="bg-surface-200 dark:bg-surface-700 text-surface-600 dark:text-surface-300 font-bold px-3 py-1 rounded-full text-sm">
+      <span
+        class="bg-surface-200 dark:bg-surface-700 text-surface-600 dark:text-surface-300 font-bold px-3 py-1 rounded-full text-sm"
+      >
         {{ tasks.length }}
       </span>
     </div>
 
     <div class="w-full sm:w-48">
-      <p-dropdown
+      <p-select
         styleClass="w-full rounded-2xl border-surface-200 dark:border-surface-700 shadow-sm"
         formControlName="displayDuration"
         (onChange)="onFrequencySelectChange($event)"
@@ -59,132 +97,176 @@
         optionValue="value"
         optionLabel="label"
         appendTo="body"
-      ></p-dropdown>
+      ></p-select>
     </div>
   </div>
 
   <!-- Empty State -->
-  <div *ngIf="!tasks || tasks.length === 0" class="flex flex-col items-center justify-center py-16 px-4 bg-white dark:bg-surface-800 rounded-3xl border border-dashed border-surface-300 dark:border-surface-600">
+  @if (!tasks || tasks.length === 0) {
+  <div
+    class="flex flex-col items-center justify-center py-16 px-4 bg-white dark:bg-surface-800 rounded-3xl border border-dashed border-surface-300 dark:border-surface-600"
+  >
     <div class="bg-emerald-50 dark:bg-emerald-900/20 p-6 rounded-full mb-4">
       <i class="pi pi-check text-5xl text-emerald-500"></i>
     </div>
-    <h3 class="text-xl font-bold text-surface-900 dark:text-surface-100 mb-2">Tout est propre !</h3>
-    <p class="text-surface-500 dark:text-surface-400 text-center max-w-sm">Aucune tâche assignée pour cette période. Profitez de votre temps libre !</p>
+    <h3 class="text-xl font-bold text-surface-900 dark:text-surface-100 mb-2">
+      Tout est propre !
+    </h3>
+    <p class="text-surface-500 dark:text-surface-400 text-center max-w-sm">
+      Aucune tâche assignée pour cette période. Profitez de votre temps libre !
+    </p>
   </div>
+  }
 
   <!-- Task Grid -->
   <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-    <div *ngFor="let task of tasks" class="bg-white dark:bg-surface-800 rounded-3xl shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] dark:shadow-none border border-surface-100 dark:border-surface-700 p-6 flex flex-col justify-between group hover:shadow-[0_8px_30px_rgb(0,0,0,0.08)] transition-all duration-300 hover:-translate-y-1">
-        
-        <div>
-            <!-- Title and Assignee/Claimer Avatars -->
-            <div class="flex justify-between items-start mb-2 gap-2">
-                <h3 class="font-bold text-xl text-surface-900 dark:text-white leading-tight m-0">{{ task.title }}</h3>
-                
-                <div class="shrink-0 flex items-center">
-                    <!-- 1. Permanently Assigned -->
-                    <img *ngIf="task.assignee" 
-                         [src]="task.assignee.imageUrl || 'assets/placeholder.jpg'" 
-                         class="w-8 h-8 rounded-full object-cover shadow-sm ring-2 ring-white dark:ring-surface-800" 
-                         [pTooltip]="'Assignée à ' + task.assignee.name" 
-                         tooltipPosition="left"
-                         onError="this.src='assets/placeholder.jpg'">
-                         
-                    <!-- 2. Temporarily Claimed -->
-                    <div *ngIf="!task.assignee && task.claimedBy" class="relative">
-                        <img [src]="task.claimedBy.imageUrl || 'assets/placeholder.jpg'" 
-                             class="w-8 h-8 rounded-full object-cover shadow-sm ring-2 ring-purple-400 dark:ring-purple-500" 
-                             [pTooltip]="'Réclamée par ' + task.claimedBy.name" 
-                             tooltipPosition="left"
-                             onError="this.src='assets/placeholder.jpg'">
-                        <!-- Small badge indicator -->
-                        <div class="absolute -bottom-1 -right-1 bg-purple-500 rounded-full w-4 h-4 flex items-center justify-center ring-2 ring-white dark:ring-surface-800"
-                             pTooltip="Prise en charge temporaire" tooltipPosition="bottom">
-                            <i class="pi pi-hand-paper text-[8px] text-white"></i>
-                        </div>
-                    </div>
-
-                    <!-- 3. Unassigned / Available -->
-                    <div *ngIf="!task.assignee && !task.claimedBy" 
-                         class="w-8 h-8 rounded-full bg-surface-100 dark:bg-surface-700 flex items-center justify-center shadow-sm ring-2 ring-white dark:ring-surface-800" 
-                         pTooltip="Disponible" 
-                         tooltipPosition="left">
-                        <i class="pi pi-users text-surface-400 text-sm"></i>
-                    </div>
-                </div>
+    @for (task of tasks; track task) {
+    <div
+      class="bg-white dark:bg-surface-800 rounded-3xl shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] dark:shadow-none border border-surface-100 dark:border-surface-700 p-6 flex flex-col justify-between group hover:shadow-[0_8px_30px_rgb(0,0,0,0.08)] transition-all duration-300 hover:-translate-y-1"
+    >
+      <div>
+        <!-- Title and Assignee/Claimer Avatars -->
+        <div class="flex justify-between items-start mb-2 gap-2">
+          <h3
+            class="font-bold text-xl text-surface-900 dark:text-white leading-tight m-0"
+          >
+            {{ task.title }}
+          </h3>
+          <div class="shrink-0 flex items-center">
+            <!-- 1. Permanently Assigned -->
+            @if (task.assignee) {
+            <img
+              [src]="task.assignee.imageUrl || 'assets/placeholder.jpg'"
+              class="w-8 h-8 rounded-full object-cover shadow-sm ring-2 ring-white dark:ring-surface-800"
+              [pTooltip]="'Assignée à ' + task.assignee.name"
+              tooltipPosition="left"
+              onError="this.src='assets/placeholder.jpg'"
+            />
+            }
+            <!-- 2. Temporarily Claimed -->
+            @if (!task.assignee && task.claimedBy) {
+            <div class="relative">
+              <img
+                [src]="task.claimedBy.imageUrl || 'assets/placeholder.jpg'"
+                class="w-8 h-8 rounded-full object-cover shadow-sm ring-2 ring-purple-400 dark:ring-purple-500"
+                [pTooltip]="'Réclamée par ' + task.claimedBy.name"
+                tooltipPosition="left"
+                onError="this.src='assets/placeholder.jpg'"
+              />
+              <!-- Small badge indicator -->
+              <div
+                class="absolute -bottom-1 -right-1 bg-purple-500 rounded-full w-4 h-4 flex items-center justify-center ring-2 ring-white dark:ring-surface-800"
+                pTooltip="Prise en charge temporaire"
+                tooltipPosition="bottom"
+              >
+                <i class="pi pi-hand-paper text-[8px] text-white"></i>
+              </div>
             </div>
-            
-            <p class="text-surface-500 dark:text-surface-400 text-sm line-clamp-2 mb-5 min-h-[2.5rem]">
-                {{ task.description || 'Aucune description fournie.' }}
-            </p>
-
-            <div class="flex flex-wrap gap-2 mb-6">
-                <!-- Deadline Pill -->
-                <span class="text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1.5"
-                      [ngClass]="datePastDeadline(task.dueDate) ? 'bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-400' : 'bg-surface-100 text-surface-600 dark:bg-surface-700 dark:text-surface-300'"
-                      *ngIf="task.dueDate">
-                    <i class="pi pi-calendar text-[10px]" [ngClass]="{'text-red-500 dark:text-red-400': datePastDeadline(task.dueDate)}"></i> 
-                    {{ task.dueDate | date:'d MMM' }}
-                    <span *ngIf="datePastDeadline(task.dueDate)">(En retard)</span>
-                </span>
-
-                <!-- Room Pill -->
-                <span class="text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1.5 bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400" *ngIf="task.room">
-                    <i class="pi pi-map-marker text-[10px]"></i> 
-                    {{ task.room }}
-                </span>
+            }
+            <!-- 3. Unassigned / Available -->
+            @if (!task.assignee && !task.claimedBy) {
+            <div
+              class="w-8 h-8 rounded-full bg-surface-100 dark:bg-surface-700 flex items-center justify-center shadow-sm ring-2 ring-white dark:ring-surface-800"
+              pTooltip="Disponible"
+              tooltipPosition="left"
+            >
+              <i class="pi pi-users text-surface-400 text-sm"></i>
             </div>
+            }
+          </div>
         </div>
-
-        <!-- Actions -->
-        <div class="flex items-center justify-end pt-4 mt-auto border-t border-surface-100 dark:border-surface-700/50">
-            
-            <ng-container *ngIf="task.procedure; else standardComplete">
-                <button pButton pRipple
-                        label="Démarrer la procédure"
-                        icon="pi pi-play"
-                        class="p-button-rounded p-button-primary w-full font-bold shadow-sm"
-                        (click)="startProcedure(task)">
-                </button>
-            </ng-container>
-
-            <ng-template #standardComplete>
-                <div class="flex w-full items-center justify-between gap-2">
-                    <button pButton pRipple 
-                            label="Ignorer" 
-                            class="p-button-text p-button-secondary p-button-rounded font-semibold flex-1 hover:bg-surface-100 dark:hover:bg-surface-700 px-2" 
-                            (click)="skipTask(task)">
-                    </button>
-
-                    <!-- CLAIM BUTTON (Only shows if completely unassigned & unclaimed) -->
-                    <button *ngIf="!task.assignee && !task.claimedBy" pButton pRipple 
-                            label="Je la prends" 
-                            icon="pi pi-hand-paper" 
-                            class="p-button-rounded p-button-info p-button-outlined font-bold flex-1 px-2" 
-                            (click)="claimTask(task)"
-                            pTooltip="Prendre en charge pour cette fois">
-                    </button>
-
-                    <!-- UNCLAIM BUTTON (Only shows if claimed by the current user) -->
-                    <button *ngIf="!task.assignee && task.claimedBy?.id === selectedAssignee?.id" pButton pRipple 
-                            label="Relâcher" 
-                            icon="pi pi-times" 
-                            class="p-button-rounded p-button-warning p-button-outlined font-bold flex-1 px-2" 
-                            (click)="unclaimTask(task)"
-                            pTooltip="Remettre la tâche disponible">
-                    </button>
-                    
-                    <button pButton pRipple 
-                            label="Compléter" 
-                            icon="pi pi-check" 
-                            class="p-button-rounded p-button-success shadow-md shadow-green-500/20 font-bold flex-1 px-2" 
-                            (click)="completeTask(task)">
-                    </button>
-                </div>
-            </ng-template>
+        <p
+          class="text-surface-500 dark:text-surface-400 text-sm line-clamp-2 mb-5 min-h-[2.5rem]"
+        >
+          {{ task.description || "Aucune description fournie." }}
+        </p>
+        <div class="flex flex-wrap gap-2 mb-6">
+          <!-- Deadline Pill -->
+          @if (task.dueDate) {
+          <span
+            class="text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1.5"
+            [ngClass]="
+              datePastDeadline(task.dueDate)
+                ? 'bg-red-50 text-red-600 dark:bg-red-900/30 dark:text-red-400'
+                : 'bg-surface-100 text-surface-600 dark:bg-surface-700 dark:text-surface-300'
+            "
+          >
+            <i
+              class="pi pi-calendar text-[10px]"
+              [ngClass]="{
+                'text-red-500 dark:text-red-400': datePastDeadline(task.dueDate)
+              }"
+            ></i>
+            {{ task.dueDate | date : "d MMM" }}
+            @if (datePastDeadline(task.dueDate)) {
+            <span>(En retard)</span>
+            }
+          </span>
+          }
+          <!-- Room Pill -->
+          @if (task.room) {
+          <span
+            class="text-xs font-bold px-3 py-1.5 rounded-full flex items-center gap-1.5 bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400"
+          >
+            <i class="pi pi-map-marker text-[10px]"></i>
+            {{ task.room }}
+          </span>
+          }
         </div>
-
+      </div>
+      <!-- Actions -->
+      <div
+        class="flex items-center justify-end pt-4 mt-auto border-t border-surface-100 dark:border-surface-700/50"
+      >
+        @if (task.procedure) {
+        <p-button
+          pRipple
+          label="Démarrer la procédure"
+          icon="pi pi-play"
+          class="p-button-rounded p-button-primary w-full font-bold shadow-sm"
+          (click)="startProcedure(task)"
+        ></p-button>
+        } @else {
+        <div class="flex w-full items-center justify-between gap-2">
+          <p-button
+            pRipple
+            label="Ignorer"
+            class="p-button-text p-button-secondary p-button-rounded font-semibold flex-1 hover:bg-surface-100 dark:hover:bg-surface-700 px-2"
+            (click)="skipTask(task)"
+          ></p-button>
+          <!-- CLAIM BUTTON (Only shows if completely unassigned & unclaimed) -->
+          @if (!task.assignee && !task.claimedBy) {
+          <p-button
+            pRipple
+            label="Je la prends"
+            icon="pi pi-hand-paper"
+            class="p-button-rounded p-button-info p-button-outlined font-bold flex-1 px-2"
+            (click)="claimTask(task)"
+            pTooltip="Prendre en charge pour cette fois"
+          ></p-button>
+          }
+          <!-- UNCLAIM BUTTON (Only shows if claimed by the current user) -->
+          @if (!task.assignee && task.claimedBy?.id === selectedAssignee?.id) {
+          <p-button
+            pRipple
+            label="Relâcher"
+            icon="pi pi-times"
+            class="p-button-rounded p-button-warning p-button-outlined font-bold flex-1 px-2"
+            (click)="unclaimTask(task)"
+            pTooltip="Remettre la tâche disponible"
+          ></p-button>
+          }
+          <p-button
+            pRipple
+            label="Compléter"
+            icon="pi pi-check"
+            class="p-button-rounded p-button-success shadow-md shadow-green-500/20 font-bold flex-1 px-2"
+            (click)="completeTask(task)"
+          ></p-button>
+        </div>
+        }
+      </div>
     </div>
+    }
   </div>
-
 </div>

@@ -1,12 +1,12 @@
 <p-toast></p-toast>
-<p-confirmDialog></p-confirmDialog>
+<p-confirmdialog></p-confirmdialog>
 
 <div class="admin-shell">
 
   <!-- ================= TOP HEADER BANNER ================= -->
   <header class="admin-header">
     <div class="flex items-center gap-3">
-      <button pButton icon="pi pi-arrow-left" [rounded]="true" [text]="true" class="back-nav-btn" routerLink="/admin/dashboard" aria-label="Retour au menu admin"></button>
+      <p-button icon="pi pi-arrow-left" [rounded]="true" [text]="true" class="back-nav-btn" routerLink="/admin/dashboard" aria-label="Retour au menu admin"></p-button>
       <div>
         <span class="header-badge">Administration</span>
         <h1 class="header-title">Blind Box & Collections</h1>
@@ -14,13 +14,13 @@
     </div>
 
     <!-- Quick Grant Test Button -->
-    <button pButton pRipple label="Donner des clés" icon="pi pi-gift" class="grant-quick-btn" (click)="openGrantKeyDialog()"></button>
-    <button pButton pRipple 
-        label="Galerie des 20 Effets" 
-        icon="pi pi-sparkles" 
-        class="p-button-warning p-button-rounded font-bold shadow-md"
-        (click)="openEffectsShowcase()">
-</button>
+    <p-button pRipple label="Donner des clés" icon="pi pi-gift" class="grant-quick-btn" (click)="openGrantKeyDialog()"></p-button>
+    <p-button pRipple
+      label="Galerie des 20 Effets"
+      icon="pi pi-sparkles"
+      class="p-button-warning p-button-rounded font-bold shadow-md"
+      (click)="openEffectsShowcase()">
+    </p-button>
   </header>
 
   <!-- ================= MOBILE SEGMENTED PILL SWITCHER ================= -->
@@ -46,246 +46,247 @@
   <!-- ========================================================= -->
   <!-- TAB 1: COLLECTIONS & DRILL-DOWN ITEMS                     -->
   <!-- ========================================================= -->
-  <main *ngIf="activeTab === 'collections'">
-
-    <!-- VIEW A: ALL COLLECTIONS LIST -->
-    <div *ngIf="!activeCollection" class="view-block animate-fadein">
-      <div class="section-title-row">
-        <div>
-          <h2>Collections actives</h2>
-          <p>Choisissez une collection pour gérer son catalogue de cartes.</p>
-        </div>
-        <button pButton pRipple label="Créer" icon="pi pi-plus" class="p-button-primary p-button-rounded font-bold" (click)="openCreateCollection()"></button>
-      </div>
-
-      <div class="cards-stack">
-        <div *ngFor="let col of collections" class="touch-card collection-card" (click)="activeCollection = col">
-          <div class="col-thumb">
-            <img [src]="col.bannerUrl || 'assets/placeholder.jpg'" [alt]="col.name">
-            <span class="count-bubble">{{ col.items?.length || 0 }} cartes</span>
+  @if (activeTab === 'collections') {
+    <main>
+      <!-- VIEW A: ALL COLLECTIONS LIST -->
+      @if (!activeCollection) {
+        <div class="view-block animate-fadein">
+          <div class="section-title-row">
+            <div>
+              <h2>Collections actives</h2>
+              <p>Choisissez une collection pour gérer son catalogue de cartes.</p>
+            </div>
+            <p-button pRipple label="Créer" icon="pi pi-plus" class="p-button-primary p-button-rounded font-bold" (click)="openCreateCollection()"></p-button>
           </div>
-
-          <div class="card-details flex-grow min-w-0">
-            <h3>{{ col.name }}</h3>
-            <p class="truncate">{{ col.description || 'Aucune description' }}</p>
-          </div>
-
-          <div class="card-actions" (click)="$event.stopPropagation()">
-            <button pButton icon="pi pi-pencil" [rounded]="true" [text]="true" class="p-button-secondary" (click)="openEditCollection(col, $event)"></button>
-            <button pButton icon="pi pi-trash" [rounded]="true" [text]="true" class="p-button-danger" (click)="confirmDeleteCollection($event, col)"></button>
-            <i class="pi pi-chevron-right chevron-icon"></i>
-          </div>
-        </div>
-
-        <div *ngIf="collections.length === 0" class="empty-box">
-          <i class="pi pi-inbox text-4xl mb-2 opacity-50"></i>
-          <p>Aucune collection créée pour le moment.</p>
-        </div>
-      </div>
-    </div>
-
-    <!-- VIEW B: DRILL-DOWN INTO COLLECTION'S CARDS -->
-    <div *ngIf="activeCollection" class="view-block animate-fadein">
-      
-      <!-- Drill-Down Subheader -->
-      <div class="drilldown-bar">
-        <button type="button" class="back-to-cols-btn" (click)="activeCollection = null">
-          <i class="pi pi-arrow-left"></i>
-          <span>Toutes les collections</span>
-        </button>
-
-        <div class="flex items-center gap-2">
-          <button pButton pRipple label="Ajouter une carte" icon="pi pi-plus" class="p-button-primary p-button-rounded p-button-sm font-bold" (click)="openCreateItem()"></button>
-        </div>
-      </div>
-
-      <div class="collection-hero-mini">
-        <img [src]="activeCollection.bannerUrl || 'assets/placeholder.jpg'" [alt]="activeCollection.name" class="mini-banner">
-        <div class="mini-info">
-          <h2>{{ activeCollection.name }}</h2>
-          <span>{{ activeCollection.items?.length || 0 }} cartes enregistrées</span>
-        </div>
-      </div>
-
-      <!-- Quick Search Bar -->
-      <div class="search-wrap">
-        <i class="pi pi-search search-icon"></i>
-        <input pInputText type="text" [(ngModel)]="itemSearchTerm" placeholder="Rechercher par nom, titre ou rareté..." class="search-input" />
-        <button *ngIf="itemSearchTerm" (click)="itemSearchTerm = ''" class="clear-search-btn"><i class="pi pi-times"></i></button>
-      </div>
-
-      <!-- Layout Split : Cartes à gauche + Sidebar Tiers à droite -->
-      <div class="tier-editor-layout">
-        
-        <!-- Colonne Gauche : Cartes déplaçables -->
-        <div class="cards-stack flex-grow">
-          <div *ngFor="let item of filteredActiveItems" 
-               class="touch-card item-card"
-               [draggable]="true"
-               (dragstart)="onItemDragStart($event, item)"
-               (dragend)="onItemDragEnd()"
-               [class.is-dragging]="draggedItem?.id === item.id">
-            
-            <i class="pi pi-bars drag-handle text-surface-400"></i>
-
-            <!-- Card Thumbnail with Rarity Border (Cliquable pour aperçu) -->
-            <div class="item-thumb preview-clickable" 
-                 [style.borderColor]="item.rarity?.borderColor || '#94a3b8'"
-                 (click)="openPreview(item, $event)"
-                 pTooltip="Cliquer pour voir l'aperçu utilisateur"
-                 tooltipPosition="top">
-              <img [src]="item.imageUrl || 'assets/placeholder.jpg'" [alt]="item.name">
-              <span class="num-badge">#{{ item.itemNumber.toString().padStart(3, '0') }}</span>
-              <div class="thumb-hover-overlay">
-                <i class="pi pi-eye"></i>
+          <div class="cards-stack">
+            @for (col of collections; track col) {
+              <div class="touch-card collection-card" (click)="activeCollection = col">
+                <div class="col-thumb">
+                  <img [src]="col.bannerUrl || 'assets/placeholder.jpg'" [alt]="col.name">
+                  <span class="count-bubble">{{ col.items?.length || 0 }} cartes</span>
+                </div>
+                <div class="card-details flex-grow min-w-0">
+                  <h3>{{ col.name }}</h3>
+                  <p class="truncate">{{ col.description || 'Aucune description' }}</p>
+                </div>
+                <div class="card-actions" (click)="$event.stopPropagation()">
+                  <p-button icon="pi pi-pencil" [rounded]="true" [text]="true" class="p-button-secondary" (click)="openEditCollection(col, $event)"></p-button>
+                  <p-button icon="pi pi-trash" [rounded]="true" [text]="true" class="p-button-danger" (click)="confirmDeleteCollection($event, col)"></p-button>
+                  <i class="pi pi-chevron-right chevron-icon"></i>
+                </div>
               </div>
-            </div>
-
-            <div class="card-details flex-grow min-w-0">
-              <div class="flex items-center gap-2 mb-1">
-                <span class="rarity-pill" [style.backgroundColor]="item.rarity?.badgeColor || '#334155'">
-                  {{ item.rarity?.name || 'Inconnu' }}
-                </span>
+            }
+            @if (collections.length === 0) {
+              <div class="empty-box">
+                <i class="pi pi-inbox text-4xl mb-2 opacity-50"></i>
+                <p>Aucune collection créée pour le moment.</p>
               </div>
-              <h3>{{ item.name }}</h3>
-              <p class="truncate">{{ item.subtitle || 'Shinobi' }}</p>
-            </div>
-
-            <div class="card-actions">
-              <button pButton icon="pi pi-pencil" [rounded]="true" [text]="true" class="p-button-secondary" (click)="openEditItem(item, $event)"></button>
-              <button pButton icon="pi pi-trash" [rounded]="true" [text]="true" class="p-button-danger" (click)="confirmDeleteItem($event, item)"></button>
-            </div>
-          </div>
-
-          <div *ngIf="filteredActiveItems.length === 0" class="empty-box">
-            <i class="pi pi-search text-3xl mb-2 opacity-50"></i>
-            <p>Aucun personnage ne correspond à votre recherche.</p>
+            }
           </div>
         </div>
-
-        <!-- Colonne Droite : Tiers de rareté fixes (Drop Targets) -->
-        <aside class="rarity-tier-sidebar">
-          <div class="sidebar-header">
-            <span class="header-label">Déposer sur un Tier</span>
-          </div>
-
-          <div class="tier-drop-zones">
-            <div *ngFor="let r of rarities"
-                 class="tier-drop-target"
-                 [class.is-hovered]="hoveredRarityId === r.id"
-                 [style.--tier-color]="r.badgeColor"
-                 [style.--tier-border]="r.borderColor"
-                 (dragover)="onRarityDragOver($event, r)"
-                 (dragleave)="onRarityDragLeave(r)"
-                 (drop)="onRarityDrop($event, r)">
-              
-              <div class="flex items-center gap-2 min-w-0">
-                <span class="tier-orb" [style.backgroundColor]="r.badgeColor" [style.boxShadow]="'0 0 10px ' + r.borderColor"></span>
-                <span class="tier-name truncate" [style.color]="r.badgeColor">{{ r.name }}</span>
-              </div>
-              <span class="tier-order text-xs text-surface-400 font-mono font-bold">#{{ r.displayOrder }}</span>
+      }
+      <!-- VIEW B: DRILL-DOWN INTO COLLECTION'S CARDS -->
+      @if (activeCollection) {
+        <div class="view-block animate-fadein">
+          <!-- Drill-Down Subheader -->
+          <div class="drilldown-bar">
+            <button type="button" class="back-to-cols-btn" (click)="activeCollection = null">
+              <i class="pi pi-arrow-left"></i>
+              <span>Toutes les collections</span>
+            </button>
+            <div class="flex items-center gap-2">
+              <p-button pRipple label="Ajouter une carte" icon="pi pi-plus" class="p-button-primary p-button-rounded p-button-sm font-bold" (click)="openCreateItem()"></p-button>
             </div>
           </div>
-        </aside>
-
-      </div>
-    </div>
-  </main>
+          <div class="collection-hero-mini">
+            <img [src]="activeCollection.bannerUrl || 'assets/placeholder.jpg'" [alt]="activeCollection.name" class="mini-banner">
+            <div class="mini-info">
+              <h2>{{ activeCollection.name }}</h2>
+              <span>{{ activeCollection.items?.length || 0 }} cartes enregistrées</span>
+            </div>
+          </div>
+          <!-- Quick Search Bar -->
+          <div class="search-wrap">
+            <i class="pi pi-search search-icon"></i>
+            <input pInputText type="text" [(ngModel)]="itemSearchTerm" placeholder="Rechercher par nom, titre ou rareté..." class="search-input" />
+            @if (itemSearchTerm) {
+              <button (click)="itemSearchTerm = ''" class="clear-search-btn"><i class="pi pi-times"></i></button>
+            }
+          </div>
+          <!-- Layout Split : Cartes à gauche + Sidebar Tiers à droite -->
+          <div class="tier-editor-layout">
+            <!-- Colonne Gauche : Cartes déplaçables -->
+            <div class="cards-stack flex-grow">
+              @for (item of filteredActiveItems; track item) {
+                <div
+                  class="touch-card item-card"
+                  [draggable]="true"
+                  (dragstart)="onItemDragStart($event, item)"
+                  (dragend)="onItemDragEnd()"
+                  [class.is-dragging]="draggedItem?.id === item.id">
+                  <i class="pi pi-bars drag-handle text-surface-400"></i>
+                  <!-- Card Thumbnail with Rarity Border (Cliquable pour aperçu) -->
+                  <div class="item-thumb preview-clickable"
+                    [style.borderColor]="item.rarity?.borderColor || '#94a3b8'"
+                    (click)="openPreview(item, $event)"
+                    pTooltip="Cliquer pour voir l'aperçu utilisateur"
+                    tooltipPosition="top">
+                    <img [src]="item.imageUrl || 'assets/placeholder.jpg'" [alt]="item.name">
+                    <span class="num-badge">#{{ item.itemNumber.toString().padStart(3, '0') }}</span>
+                    <div class="thumb-hover-overlay">
+                      <i class="pi pi-eye"></i>
+                    </div>
+                  </div>
+                  <div class="card-details flex-grow min-w-0">
+                    <div class="flex items-center gap-2 mb-1">
+                      <span class="rarity-pill" [style.backgroundColor]="item.rarity?.badgeColor || '#334155'">
+                        {{ item.rarity?.name || 'Inconnu' }}
+                      </span>
+                    </div>
+                    <h3>{{ item.name }}</h3>
+                    <p class="truncate">{{ item.subtitle || 'Shinobi' }}</p>
+                  </div>
+                  <div class="card-actions">
+                    <p-button icon="pi pi-pencil" [rounded]="true" [text]="true" class="p-button-secondary" (click)="openEditItem(item, $event)"></p-button>
+                    <p-button icon="pi pi-trash" [rounded]="true" [text]="true" class="p-button-danger" (click)="confirmDeleteItem($event, item)"></p-button>
+                  </div>
+                </div>
+              }
+              @if (filteredActiveItems.length === 0) {
+                <div class="empty-box">
+                  <i class="pi pi-search text-3xl mb-2 opacity-50"></i>
+                  <p>Aucun personnage ne correspond à votre recherche.</p>
+                </div>
+              }
+            </div>
+            <!-- Colonne Droite : Tiers de rareté fixes (Drop Targets) -->
+            <aside class="rarity-tier-sidebar">
+              <div class="sidebar-header">
+                <span class="header-label">Déposer sur un Tier</span>
+              </div>
+              <div class="tier-drop-zones">
+                @for (r of rarities; track r) {
+                  <div
+                    class="tier-drop-target"
+                    [class.is-hovered]="hoveredRarityId === r.id"
+                    [style.--tier-color]="r.badgeColor"
+                    [style.--tier-border]="r.borderColor"
+                    (dragover)="onRarityDragOver($event, r)"
+                    (dragleave)="onRarityDragLeave(r)"
+                    (drop)="onRarityDrop($event, r)">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="tier-orb" [style.backgroundColor]="r.badgeColor" [style.boxShadow]="'0 0 10px ' + r.borderColor"></span>
+                      <span class="tier-name truncate" [style.color]="r.badgeColor">{{ r.name }}</span>
+                    </div>
+                    <span class="tier-order text-xs text-surface-400 font-mono font-bold">#{{ r.displayOrder }}</span>
+                  </div>
+                }
+              </div>
+            </aside>
+          </div>
+        </div>
+      }
+    </main>
+  }
 
   <!-- ========================================================= -->
   <!-- TAB 2: RARITIES & VISUAL EFFECTS                          -->
   <!-- ========================================================= -->
-  <main *ngIf="activeTab === 'rarities'" class="view-block animate-fadein">
-    <div class="section-title-row">
-      <div>
-        <h2>Rangs & Shaders Holographiques</h2>
-        <p>Ajustez les bordures lumineuses et les probabilités d'apparition.</p>
-      </div>
-      <button pButton pRipple label="Créer un rang" icon="pi pi-plus" class="p-button-primary p-button-rounded font-bold" (click)="openCreateRarity()"></button>
-    </div>
-
-    <div class="cards-stack">
-      <div *ngFor="let r of rarities" class="touch-card rarity-card" [style.borderLeftColor]="r.borderColor">
-        
-        <div class="rarity-preview-orb" [style.backgroundColor]="r.badgeColor" [style.boxShadow]="'0 0 16px ' + r.borderColor + '80'">
-          <span class="text-xs font-mono font-black text-white">#{{ r.displayOrder }}</span>
+  @if (activeTab === 'rarities') {
+    <main class="view-block animate-fadein">
+      <div class="section-title-row">
+        <div>
+          <h2>Rangs & Shaders Holographiques</h2>
+          <p>Ajustez les bordures lumineuses et les probabilités d'apparition.</p>
         </div>
-
-        <div class="card-details flex-grow min-w-0">
-          <div class="flex items-center gap-2">
-            <h3>{{ r.name }}</h3>
-            <span class="effect-tag" [ngClass]="'tag-' + r.effectType.toLowerCase()">{{ r.effectType }}</span>
+        <p-button pRipple label="Créer un rang" icon="pi pi-plus" class="p-button-primary p-button-rounded font-bold" (click)="openCreateRarity()"></p-button>
+      </div>
+      <div class="cards-stack">
+        @for (r of rarities; track r) {
+          <div class="touch-card rarity-card" [style.borderLeftColor]="r.borderColor">
+            <div class="rarity-preview-orb" [style.backgroundColor]="r.badgeColor" [style.boxShadow]="'0 0 16px ' + r.borderColor + '80'">
+              <span class="text-xs font-mono font-black text-white">#{{ r.displayOrder }}</span>
+            </div>
+            <div class="card-details flex-grow min-w-0">
+              <div class="flex items-center gap-2">
+                <h3>{{ r.name }}</h3>
+                <span class="effect-tag" [ngClass]="'tag-' + r.effectType.toLowerCase()">{{ r.effectType }}</span>
+              </div>
+              <p>Taux d'apparition standard : <strong>{{ r.defaultDropRate }}%</strong></p>
+            </div>
+            <div class="card-actions">
+              <p-button icon="pi pi-pencil" [rounded]="true" [text]="true" class="p-button-secondary" (click)="openEditRarity(r)"></p-button>
+              <p-button icon="pi pi-trash" [rounded]="true" [text]="true" class="p-button-danger" (click)="confirmDeleteRarity($event, r)"></p-button>
+            </div>
           </div>
-          <p>Taux d'apparition standard : <strong>{{ r.defaultDropRate }}%</strong></p>
-        </div>
-
-        <div class="card-actions">
-          <button pButton icon="pi pi-pencil" [rounded]="true" [text]="true" class="p-button-secondary" (click)="openEditRarity(r)"></button>
-          <button pButton icon="pi pi-trash" [rounded]="true" [text]="true" class="p-button-danger" (click)="confirmDeleteRarity($event, r)"></button>
-        </div>
+        }
+        @if (rarities.length === 0) {
+          <div class="empty-box">
+            <p>Aucun rang configuré.</p>
+          </div>
+        }
       </div>
-
-      <div *ngIf="rarities.length === 0" class="empty-box">
-        <p>Aucun rang configuré.</p>
-      </div>
-    </div>
-  </main>
+    </main>
+  }
 
   <!-- ========================================================= -->
   <!-- TAB 3: KEYS & BOXES                                      -->
   <!-- ========================================================= -->
-  <main *ngIf="activeTab === 'keys'" class="view-block animate-fadein">
-    <div class="section-title-row">
-      <div>
-        <h2>Clés & Coffres</h2>
-        <p>Ces clés peuvent être offertes en récompense pour l'accomplissement des corvées.</p>
+  @if (activeTab === 'keys') {
+    <main class="view-block animate-fadein">
+      <div class="section-title-row">
+        <div>
+          <h2>Clés & Coffres</h2>
+          <p>Ces clés peuvent être offertes en récompense pour l'accomplissement des corvées.</p>
+        </div>
+        <p-button pRipple label="Nouvelle clé" icon="pi pi-plus" class="p-button-primary p-button-rounded font-bold" (click)="openCreateKey()"></p-button>
       </div>
-      <button pButton pRipple label="Nouvelle clé" icon="pi pi-plus" class="p-button-primary p-button-rounded font-bold" (click)="openCreateKey()"></button>
-    </div>
-
-    <div class="cards-stack">
-      <div *ngFor="let k of keys" class="touch-card key-card">
-        
-        <div class="key-orb-icon" [style.backgroundColor]="k.color || '#f97316'" [style.boxShadow]="'0 0 14px ' + (k.color || '#f97316') + '80'">
-          <i [class]="k.icon"></i>
-        </div>
-
-        <div class="card-details flex-grow min-w-0">
-          <h3>{{ k.name }}</h3>
-          <p>Ouvre : <strong>{{ k.blindBox?.name }}</strong> &bull; Collection : <em>{{ k.blindBox?.collection?.name || 'Globale' }}</em></p>
-        </div>
-
-        <div class="card-actions">
-          <div class="key-orb-icon" [style.backgroundColor]="k.color || '#f97316'" (click)="changeActivationStatus(k.id)" >
-            <i [class]="k.activated ? 'pi pi-pause-circle' : 'pi pi-play-circle'"></i>
+      <div class="cards-stack">
+        @for (k of keys; track k) {
+          <div class="touch-card key-card">
+            <div class="key-orb-icon" [style.backgroundColor]="k.color || '#f97316'" [style.boxShadow]="'0 0 14px ' + (k.color || '#f97316') + '80'">
+              <i [class]="k.icon"></i>
+            </div>
+            <div class="card-details flex-grow min-w-0">
+              <h3>{{ k.name }}</h3>
+              <p>Ouvre : <strong>{{ k.blindBox?.name }}</strong> &bull; Collection : <em>{{ k.blindBox?.collection?.name || 'Globale' }}</em></p>
+            </div>
+            <div class="card-actions">
+              <div class="key-orb-icon" [style.backgroundColor]="k.color || '#f97316'" (click)="changeActivationStatus(k.id)" >
+                <i [class]="k.activated ? 'pi pi-pause-circle' : 'pi pi-play-circle'"></i>
+              </div>
+              <p-button label="Donner" icon="pi pi-gift" class="p-button-sm p-button-warning p-button-rounded font-bold" (click)="openGrantKeyDialog(k.id)"></p-button>
+            </div>
           </div>
-          <button pButton label="Donner" icon="pi pi-gift" class="p-button-sm p-button-warning p-button-rounded font-bold" (click)="openGrantKeyDialog(k.id)"></button>
-        </div>
+        }
+        @if (keys.length === 0) {
+          <div class="empty-box">
+            <p>Aucune clé configurée.</p>
+          </div>
+        }
       </div>
-
-      <div *ngIf="keys.length === 0" class="empty-box">
-        <p>Aucune clé configurée.</p>
-      </div>
-    </div>
-  </main>
+    </main>
+  }
 
   <!-- ========================================================= -->
   <!-- TAB 4: SYSTEM SETTINGS                                    -->
   <!-- ========================================================= -->
-  <main *ngIf="activeTab === 'settings'" class="view-block animate-fadein">
-    <div class="settings-card">
-      <div class="flex items-center gap-3">
-        <div class="setting-icon-box">
-          <i class="pi pi-eye"></i>
+  @if (activeTab === 'settings') {
+    <main class="view-block animate-fadein">
+      <div class="settings-card">
+        <div class="flex items-center gap-3">
+          <div class="setting-icon-box">
+            <i class="pi pi-eye"></i>
+          </div>
+          <div>
+            <h3>Inspection mutuelle du Pokédex</h3>
+            <p>Permettre aux partenaires du foyer de consulter mutuellement leurs collections.</p>
+          </div>
         </div>
-        <div>
-          <h3>Inspection mutuelle du Pokédex</h3>
-          <p>Permettre aux partenaires du foyer de consulter mutuellement leurs collections.</p>
-        </div>
+        <p-toggleswitch [(ngModel)]="partnerInspectionEnabled" (onChange)="onToggleInspection($event)"></p-toggleswitch>
       </div>
-      <p-inputSwitch [(ngModel)]="partnerInspectionEnabled" (onChange)="onToggleInspection($event)"></p-inputSwitch>
-    </div>
-  </main>
+    </main>
+  }
 </div>
 
 <!-- ========================================================= -->
@@ -302,33 +303,35 @@
     <div class="input-group">
       <label>Couleur du rang</label>
       <div class="palette-row">
-        <button *ngFor="let c of colorPalette" type="button" class="swatch-btn" [style.backgroundColor]="c" (click)="editingRarity.borderColor = c; editingRarity.badgeColor = c" [class.selected]="editingRarity.borderColor === c"></button>
+        @for (c of colorPalette; track c) {
+          <button type="button" class="swatch-btn" [style.backgroundColor]="c" (click)="editingRarity.borderColor = c; editingRarity.badgeColor = c" [class.selected]="editingRarity.borderColor === c"></button>
+        }
       </div>
       <div class="flex gap-2 items-center mt-2">
-        <p-colorPicker [(ngModel)]="editingRarity.borderColor" appendTo="body"></p-colorPicker>
+        <p-colorpicker [(ngModel)]="editingRarity.borderColor" appendTo="body"></p-colorpicker>
         <input pInputText [(ngModel)]="editingRarity.borderColor" class="w-full font-mono text-xs !rounded-xl" />
       </div>
     </div>
 
     <div class="input-group">
       <label>Effet visuel spécial</label>
-      <p-dropdown [options]="effectOptions" [(ngModel)]="editingRarity.effectType" optionLabel="label" optionValue="value" styleClass="w-full !rounded-2xl" appendTo="body"></p-dropdown>
+      <p-select [options]="effectOptions" [(ngModel)]="editingRarity.effectType" optionLabel="label" optionValue="value" styleClass="w-full !rounded-2xl" appendTo="body"></p-select>
     </div>
 
     <div class="grid grid-cols-2 gap-3">
       <div class="input-group">
         <label>Taux de drop (%)</label>
-        <p-inputNumber [(ngModel)]="editingRarity.defaultDropRate" [min]="0.1" [max]="100" suffix="%" styleClass="w-full" inputStyleClass="w-full !rounded-2xl font-bold"></p-inputNumber>
+        <p-inputnumber [(ngModel)]="editingRarity.defaultDropRate" [min]="0.1" [max]="100" suffix="%" styleClass="w-full" inputStyleClass="w-full !rounded-2xl font-bold"></p-inputnumber>
       </div>
       <div class="input-group">
         <label>Ordre (#)</label>
-        <p-inputNumber [(ngModel)]="editingRarity.displayOrder" [min]="1" styleClass="w-full" inputStyleClass="w-full !rounded-2xl font-bold"></p-inputNumber>
+        <p-inputnumber [(ngModel)]="editingRarity.displayOrder" [min]="1" styleClass="w-full" inputStyleClass="w-full !rounded-2xl font-bold"></p-inputnumber>
       </div>
     </div>
 
     <div class="dialog-footer">
-      <button pButton label="Annuler" class="p-button-text p-button-secondary font-bold" (click)="showRarityDialog = false"></button>
-      <button pButton label="Sauvegarder" icon="pi pi-check" class="p-button-primary p-button-rounded font-bold" (click)="saveRarity()"></button>
+      <p-button label="Annuler" class="p-button-text p-button-secondary font-bold" (click)="showRarityDialog = false"></p-button>
+      <p-button label="Sauvegarder" icon="pi pi-check" class="p-button-primary p-button-rounded font-bold" (click)="saveRarity()"></p-button>
     </div>
   </div>
 </p-dialog>
@@ -345,7 +348,7 @@
 
     <div class="input-group">
       <label>Description</label>
-      <textarea pInputTextarea [(ngModel)]="editingCollection.description" rows="2" placeholder="Description de l'univers..." class="w-full !rounded-2xl"></textarea>
+      <textarea pTextarea [(ngModel)]="editingCollection.description" rows="2" placeholder="Description de l'univers..." class="w-full !rounded-2xl"></textarea>
     </div>
 
     <!-- Banner Upload -->
@@ -353,15 +356,17 @@
       <label>Bannière de la collection</label>
       <div class="flex items-center gap-2">
         <input type="file" #bannerInput class="hidden" accept="image/*" (change)="onUploadCollectionBanner($event)">
-        <button pButton icon="pi pi-upload" label="Téléverser" class="p-button-outlined p-button-secondary !rounded-2xl font-bold" (click)="bannerInput.click()" [loading]="isUploadingImage"></button>
+        <p-button icon="pi pi-upload" label="Téléverser" class="p-button-outlined p-button-secondary !rounded-2xl font-bold" (click)="bannerInput.click()" [loading]="isUploadingImage"></p-button>
         <input pInputText [(ngModel)]="editingCollection.bannerUrl" placeholder="Ou URL d'image..." class="flex-grow !rounded-2xl text-xs" />
       </div>
-      <img *ngIf="editingCollection.bannerUrl" [src]="editingCollection.bannerUrl" class="image-preview mt-2">
+      @if (editingCollection.bannerUrl) {
+        <img [src]="editingCollection.bannerUrl" class="image-preview mt-2">
+      }
     </div>
 
     <div class="dialog-footer">
-      <button pButton label="Annuler" class="p-button-text p-button-secondary font-bold" (click)="showCollectionDialog = false"></button>
-      <button pButton label="Sauvegarder" icon="pi pi-check" class="p-button-primary p-button-rounded font-bold" (click)="saveCollection()"></button>
+      <p-button label="Annuler" class="p-button-text p-button-secondary font-bold" (click)="showCollectionDialog = false"></p-button>
+      <p-button label="Sauvegarder" icon="pi pi-check" class="p-button-primary p-button-rounded font-bold" (click)="saveCollection()"></p-button>
     </div>
   </div>
 </p-dialog>
@@ -374,11 +379,11 @@
     <div class="grid grid-cols-3 gap-2">
       <div class="col-span-1 input-group">
         <label>N° (#)</label>
-        <p-inputNumber [(ngModel)]="editingItem.itemNumber" [min]="1" styleClass="w-full" inputStyleClass="w-full !rounded-2xl font-bold text-center"></p-inputNumber>
+        <p-inputnumber [(ngModel)]="editingItem.itemNumber" [min]="1" styleClass="w-full" inputStyleClass="w-full !rounded-2xl font-bold text-center"></p-inputnumber>
       </div>
       <div class="col-span-2 input-group">
         <label>Rareté</label>
-        <p-dropdown [options]="rarities" [(ngModel)]="editingItem.rarity" optionLabel="name" placeholder="Sélectionner" styleClass="w-full !rounded-2xl" appendTo="body"></p-dropdown>
+        <p-select [options]="rarities" [(ngModel)]="editingItem.rarity" optionLabel="name" placeholder="Sélectionner" styleClass="w-full !rounded-2xl" appendTo="body"></p-select>
       </div>
     </div>
 
@@ -394,232 +399,238 @@
 
     <div class="input-group">
       <label>Citation / Lore</label>
-      <textarea pInputTextarea [(ngModel)]="editingItem.description" rows="2" placeholder="Citation marquante ou biographie..." class="w-full !rounded-2xl"></textarea>
+      <textarea pTextarea [(ngModel)]="editingItem.description" rows="2" placeholder="Citation marquante ou biographie..." class="w-full !rounded-2xl"></textarea>
     </div>
 
     <!-- ========================================================= -->
-      <!-- SURCHARGE DE L'EFFET SPÉCIAL DIRECTEMENT SUR LA CARTE     -->
-      <!-- ========================================================= -->
-      <div class="bg-surface-50 dark:bg-surface-900/60 p-4 rounded-2xl border border-surface-200 dark:border-surface-700 flex flex-col gap-3">
-        <div class="flex items-center justify-between">
-          <label class="text-xs font-bold uppercase tracking-wider text-surface-600 dark:text-surface-300">
-            Effet Spécial Personnalisé (Surcharge)
-          </label>
-          <span class="text-[11px] text-surface-400">Optionnel</span>
-        </div>
-
-        <!-- Dropdown Surcharge -->
-        <p-dropdown [options]="cardOverrideOptions" 
-                    [(ngModel)]="editingItem.overrideEffectType" 
-                    optionLabel="label" 
-                    optionValue="value" 
-                    styleClass="w-full !rounded-2xl" 
-                    appendTo="body">
-        </p-dropdown>
-
-        <!-- Checkbox Combiner les Deux Effets -->
-        <div *ngIf="editingItem.overrideEffectType" class="flex items-center gap-2 pt-2 border-t border-surface-200 dark:border-surface-700/60">
-          <input type="checkbox" 
-                 id="combineEffectsCheckbox" 
-                 [(ngModel)]="editingItem.combineEffects" 
-                 class="w-4 h-4 text-primary-600 rounded border-surface-300 cursor-pointer">
-          <label for="combineEffectsCheckbox" class="text-xs font-semibold text-surface-700 dark:text-surface-300 cursor-pointer">
-            ✨ Combiner les deux effets (Cumuler l'effet de la rareté et l'effet de la carte)
-          </label>
-        </div>
+    <!-- SURCHARGE DE L'EFFET SPÉCIAL DIRECTEMENT SUR LA CARTE     -->
+    <!-- ========================================================= -->
+    <div class="bg-surface-50 dark:bg-surface-900/60 p-4 rounded-2xl border border-surface-200 dark:border-surface-700 flex flex-col gap-3">
+      <div class="flex items-center justify-between">
+        <label class="text-xs font-bold uppercase tracking-wider text-surface-600 dark:text-surface-300">
+          Effet Spécial Personnalisé (Surcharge)
+        </label>
+        <span class="text-[11px] text-surface-400">Optionnel</span>
       </div>
 
-<!-- Artwork Upload -->
-    <div class="input-group">
-      <label>Illustration (Photo)</label>
-      <div class="flex items-center gap-2">
-        <input type="file" #cardInput class="hidden" accept="image/*" (change)="onUploadItemArtwork($event)">
-        <button pButton icon="pi pi-camera" label="Choisir" class="p-button-outlined p-button-secondary !rounded-2xl font-bold" (click)="cardInput.click()" [loading]="isUploadingImage"></button>
-        <input pInputText [(ngModel)]="editingItem.imageUrl" placeholder="Ou URL d'image..." class="flex-grow !rounded-2xl text-xs" />
+      <!-- Dropdown Surcharge -->
+      <p-select [options]="cardOverrideOptions"
+        [(ngModel)]="editingItem.overrideEffectType"
+        optionLabel="label"
+        optionValue="value"
+        styleClass="w-full !rounded-2xl"
+        appendTo="body">
+      </p-select>
+
+      <!-- Checkbox Combiner les Deux Effets -->
+      @if (editingItem.overrideEffectType) {
+        <div class="flex items-center gap-2 pt-2 border-t border-surface-200 dark:border-surface-700/60">
+          <input type="checkbox"
+            id="combineEffectsCheckbox"
+            [(ngModel)]="editingItem.combineEffects"
+            class="w-4 h-4 text-primary-600 rounded border-surface-300 cursor-pointer">
+            <label for="combineEffectsCheckbox" class="text-xs font-semibold text-surface-700 dark:text-surface-300 cursor-pointer">
+              ✨ Combiner les deux effets (Cumuler l'effet de la rareté et l'effet de la carte)
+            </label>
+          </div>
+        }
       </div>
-      <!-- Clic sur l'image de la modale d'édition pour tester l'effet -->
-      <div *ngIf="editingItem.imageUrl" 
-           class="item-preview-container cursor-pointer"
-           (click)="openPreview(editingItem)"
-           pTooltip="Cliquer pour voir le rendu avec effets"
-           tooltipPosition="bottom">
-        <img [src]="editingItem.imageUrl" class="image-preview item-preview mt-2">
-        <div class="preview-test-tag">
-          <i class="pi pi-sparkles"></i> Tester le rendu de la carte
-        </div>
-      </div>
-    </div>
 
-    <div class="dialog-footer">
-      <button pButton label="Annuler" class="p-button-text p-button-secondary font-bold" (click)="showItemDialog = false"></button>
-      <button pButton label="Sauvegarder" icon="pi pi-check" class="p-button-primary p-button-rounded font-bold" (click)="saveItem()"></button>
-    </div>
-  </div>
-</p-dialog>
-
-<!-- ========================================================= -->
-<!-- MODAL: ADD KEY & BOX                                      -->
-<!-- ========================================================= -->
-<p-dialog [(visible)]="showKeyDialog" [dismissableMask]="true" [modal]="true" header="Configurer une Clé" [style]="{width: '92vw', maxWidth: '440px'}" styleClass="mobile-dialog">
-  <div class="dialog-body">
-    <div class="input-group">
-      <label>Nom de la Clé</label>
-      <input pInputText [(ngModel)]="editingKey.name" placeholder="Ex: Clé Naruto Shippuden" class="w-full !rounded-2xl !py-3 font-bold" />
-    </div>
-    <div>
-      <p-checkbox inputId="activated-checkbox" [binary]="true" [(ngModel)]="editingKey.activated" class="w-full !rounded-2xl !py-3 font-bold" />
-      <label pLabel for="activated-checkbox">  Activée</label>
-    </div>
-
-    <div class="grid grid-cols-2 gap-3">
+      <!-- Artwork Upload -->
       <div class="input-group">
-        <label>Icône</label>
-        <input pInputText [(ngModel)]="editingKey.icon" placeholder="pi pi-key" class="w-full font-mono text-xs !rounded-2xl" />
-      </div>
-      <div class="input-group">
-        <label>Couleur</label>
+        <label>Illustration (Photo)</label>
         <div class="flex items-center gap-2">
-          <p-colorPicker [(ngModel)]="editingKey.color" appendTo="body"></p-colorPicker>
-          <input pInputText [(ngModel)]="editingKey.color" class="w-full font-mono text-xs !rounded-2xl" />
+          <input type="file" #cardInput class="hidden" accept="image/*" (change)="onUploadItemArtwork($event)">
+          <p-button icon="pi pi-camera" label="Choisir" class="p-button-outlined p-button-secondary !rounded-2xl font-bold" (click)="cardInput.click()" [loading]="isUploadingImage"></p-button>
+          <input pInputText [(ngModel)]="editingItem.imageUrl" placeholder="Ou URL d'image..." class="flex-grow !rounded-2xl text-xs" />
         </div>
+        <!-- Clic sur l'image de la modale d'édition pour tester l'effet -->
+        @if (editingItem.imageUrl) {
+          <div
+            class="item-preview-container cursor-pointer"
+            (click)="openPreview(editingItem)"
+            pTooltip="Cliquer pour voir le rendu avec effets"
+            tooltipPosition="bottom">
+            <img [src]="editingItem.imageUrl" class="image-preview item-preview mt-2">
+            <div class="preview-test-tag">
+              <i class="pi pi-sparkles"></i> Tester le rendu de la carte
+            </div>
+          </div>
+        }
+      </div>
+
+      <div class="dialog-footer">
+        <p-button label="Annuler" class="p-button-text p-button-secondary font-bold" (click)="showItemDialog = false"></p-button>
+        <p-button label="Sauvegarder" icon="pi pi-check" class="p-button-primary p-button-rounded font-bold" (click)="saveItem()"></p-button>
       </div>
     </div>
+  </p-dialog>
 
-    <div class="box-subcard">
-      <label class="block text-xs font-black uppercase text-orange-500 mb-2">Coffre Mystère Déverrouillé</label>
-      <div class="flex flex-col gap-3">
+  <!-- ========================================================= -->
+  <!-- MODAL: ADD KEY & BOX                                      -->
+  <!-- ========================================================= -->
+  <p-dialog [(visible)]="showKeyDialog" [dismissableMask]="true" [modal]="true" header="Configurer une Clé" [style]="{width: '92vw', maxWidth: '440px'}" styleClass="mobile-dialog">
+    <div class="dialog-body">
+      <div class="input-group">
+        <label>Nom de la Clé</label>
+        <input pInputText [(ngModel)]="editingKey.name" placeholder="Ex: Clé Naruto Shippuden" class="w-full !rounded-2xl !py-3 font-bold" />
+      </div>
+      <div>
+        <p-checkbox inputId="activated-checkbox" [binary]="true" [(ngModel)]="editingKey.activated" class="w-full !rounded-2xl !py-3 font-bold" />
+        <label pLabel for="activated-checkbox">  Activée</label>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3">
         <div class="input-group">
-          <label>Nom du Coffre</label>
-          <input pInputText [(ngModel)]="editingKey.blindBox.name" placeholder="Ex: Boîte Shinobi Standard" class="w-full !rounded-xl" />
+          <label>Icône</label>
+          <input pInputText [(ngModel)]="editingKey.icon" placeholder="pi pi-key" class="w-full font-mono text-xs !rounded-2xl" />
         </div>
         <div class="input-group">
-          <label>Collection Cible</label>
-          <p-dropdown [options]="collections" [(ngModel)]="editingKey.blindBox.collection" optionLabel="name" placeholder="Sélectionner" styleClass="w-full !rounded-xl" appendTo="body"></p-dropdown>
+          <label>Couleur</label>
+          <div class="flex items-center gap-2">
+            <p-colorpicker [(ngModel)]="editingKey.color" appendTo="body"></p-colorpicker>
+            <input pInputText [(ngModel)]="editingKey.color" class="w-full font-mono text-xs !rounded-2xl" />
+          </div>
         </div>
       </div>
-    </div>
 
-    <div class="dialog-footer">
-      <button pButton label="Annuler" class="p-button-text p-button-secondary font-bold" (click)="showKeyDialog = false"></button>
-      <button pButton label="Sauvegarder" icon="pi pi-check" class="p-button-primary p-button-rounded font-bold" (click)="saveKey()"></button>
-    </div>
-  </div>
-</p-dialog>
-
-<!-- ========================================================= -->
-<!-- MODAL: GRANT KEYS TOOL                                    -->
-<!-- ========================================================= -->
-<p-dialog [(visible)]="showGrantKeyDialog" [dismissableMask]="true" [modal]="true" header="Donner des clés (Test)" [style]="{width: '92vw', maxWidth: '400px'}" styleClass="mobile-dialog">
-  <div class="dialog-body">
-    <div class="input-group">
-      <label>Destinataire</label>
-      <p-dropdown [options]="householdMembers" [(ngModel)]="grantTargetUserId" optionLabel="name" optionValue="id" placeholder="Sélectionner un membre" styleClass="w-full !rounded-2xl" appendTo="body"></p-dropdown>
-    </div>
-
-    <div class="input-group">
-      <label>Clé à offrir</label>
-      <p-dropdown [options]="keys" [(ngModel)]="grantTargetKeyId" optionLabel="name" optionValue="id" placeholder="Sélectionner la clé" styleClass="w-full !rounded-2xl" appendTo="body"></p-dropdown>
-    </div>
-
-    <div class="input-group">
-      <label>Nombre de clés</label>
-      <p-inputNumber [(ngModel)]="grantQuantity" [min]="1" [showButtons]="true" styleClass="w-full" inputStyleClass="w-full !rounded-2xl font-bold text-center"></p-inputNumber>
-    </div>
-
-    <div class="dialog-footer">
-      <button pButton label="Annuler" class="p-button-text p-button-secondary font-bold" (click)="showGrantKeyDialog = false"></button>
-      <button pButton label="Envoyer" icon="pi pi-gift" class="p-button-warning p-button-rounded font-bold" (click)="submitGrantKey()"></button>
-    </div>
-  </div>
-</p-dialog>
-
-<!-- ========================================================= -->
-<!-- MODAL: ADMIN CARD USER PREVIEW                            -->
-<!-- ========================================================= -->
-<p-dialog [(visible)]="showPreviewDialog" [dismissableMask]="true" [modal]="true" header="Aperçu Joueur" [style]="{width: '92vw', maxWidth: '420px'}" styleClass="dark-modal">
-  <div *ngIf="previewItem" class="admin-preview-body">
-    <!-- LA CLASSE DYNAMIQUE PREND EN COMPTE LA SURCHARGE ET LES EFFETS CUMULÉS -->
-    <div class="s-card preview-card"
-         [ngClass]="getCardEffectClasses(previewItem)"
-         [style.borderColor]="previewItem.rarity?.borderColor || '#6c4ce0'"
-         [style.boxShadow]="'0 0 0 1px ' + (previewItem.rarity?.borderColor || '#6c4ce0') + '60, 0 12px 35px -4px ' + (previewItem.rarity?.borderColor || '#6c4ce0') + '90'">
-      <span class="s-card-number">N&deg;{{ (previewItem.itemNumber || 1).toString().padStart(3, '0') }}</span>
-      <div class="s-card-art">
-        <img [src]="previewItem.imageUrl || 'assets/placeholder.jpg'" [alt]="previewItem.name">
-        <span class="s-card-badge" [style.backgroundColor]="previewItem.rarity?.badgeColor || '#6c4ce0'">
-          {{ previewItem.rarity?.name || 'Rareté' }}
-        </span>
-        <div class="s-card-fade"></div>
-      </div>
-      <div class="s-card-name">
-        <h3>{{ previewItem.name || 'Nom du personnage' }}</h3>
-        <p>{{ previewItem.subtitle || 'Titre / Épithète' }}</p>
-      </div>
-    </div>
-
-    <!-- Informations sur les effets actifs -->
-    <div class="preview-meta-pill" [style.borderColor]="previewItem.rarity?.borderColor">
-      <span class="meta-label">Effets actifs :</span>
-      <strong [style.color]="previewItem.rarity?.badgeColor">
-        {{ getCardEffectClasses(previewItem) || 'Standard (Aucun)' }}
-      </strong>
-    </div>
-
-    <button pButton label="Fermer l'aperçu" class="p-button-secondary p-button-rounded font-bold w-full mt-3" (click)="showPreviewDialog = false"></button>
-  </div>
-</p-dialog>
-
-<!-- ================= MODALE SHOWCASE DES 20 EFFETS ================= -->
-<p-dialog [(visible)]="showEffectsShowcaseDialog" 
-          [modal]="true" 
-          [dismissableMask]="true"
-          header="Galerie des 20 Effets Spéciaux" 
-          styleClass="dark-modal" 
-          [style]="{width: '95vw', maxWidth: '850px'}">
-  <div class="effects-showcase-container">
-    
-    <!-- Colonne Gauche : Sélecteur d'Effets -->
-    <div class="effects-selector-list">
-      <button *ngFor="let eff of allEffectsList"
-              type="button"
-              class="effect-select-pill"
-              [class.active]="showcaseEffect === eff.value"
-              (click)="selectShowcaseEffect(eff.value)">
-        <div class="flex items-center gap-2.5">
-          <i [class]="eff.icon" class="text-sm"></i>
-          <span class="font-bold text-xs">{{ eff.label }}</span>
+      <div class="box-subcard">
+        <label class="block text-xs font-black uppercase text-orange-500 mb-2">Coffre Mystère Déverrouillé</label>
+        <div class="flex flex-col gap-3">
+          <div class="input-group">
+            <label>Nom du Coffre</label>
+            <input pInputText [(ngModel)]="editingKey.blindBox.name" placeholder="Ex: Boîte Shinobi Standard" class="w-full !rounded-xl" />
+          </div>
+          <div class="input-group">
+            <label>Collection Cible</label>
+            <p-select [options]="collections" [(ngModel)]="editingKey.blindBox.collection" optionLabel="name" placeholder="Sélectionner" styleClass="w-full !rounded-xl" appendTo="body"></p-select>
+          </div>
         </div>
-        <em class="category-tag">{{ eff.category }}</em>
-      </button>
-    </div>
+      </div>
 
-    <!-- Colonne Droite : Carte Démo Interactive -->
-    <div class="showcase-card-preview">
-      <div class="s-card preview-card"
-           [ngClass]="'effect-' + (showcaseEffect || 'STANDARD').toLowerCase()"
-           style="width: 220px;">
-        <span class="s-card-number">N&deg;001</span>
-        <div class="s-card-art">
-          <!-- Affiche l'image d'un personnage de votre collection ou le placeholder -->
-          <img [src]="getDemoImageUrl()" alt="Aperçu">
-          <span class="s-card-badge" style="background-color: #f97316;">
-            {{ showcaseEffect || 'STANDARD' }}
+      <div class="dialog-footer">
+        <p-button label="Annuler" class="p-button-text p-button-secondary font-bold" (click)="showKeyDialog = false"></p-button>
+        <p-button label="Sauvegarder" icon="pi pi-check" class="p-button-primary p-button-rounded font-bold" (click)="saveKey()"></p-button>
+      </div>
+    </div>
+  </p-dialog>
+
+  <!-- ========================================================= -->
+  <!-- MODAL: GRANT KEYS TOOL                                    -->
+  <!-- ========================================================= -->
+  <p-dialog [(visible)]="showGrantKeyDialog" [dismissableMask]="true" [modal]="true" header="Donner des clés (Test)" [style]="{width: '92vw', maxWidth: '400px'}" styleClass="mobile-dialog">
+    <div class="dialog-body">
+      <div class="input-group">
+        <label>Destinataire</label>
+        <p-select [options]="householdMembers" [(ngModel)]="grantTargetUserId" optionLabel="name" optionValue="id" placeholder="Sélectionner un membre" styleClass="w-full !rounded-2xl" appendTo="body"></p-select>
+      </div>
+
+      <div class="input-group">
+        <label>Clé à offrir</label>
+        <p-select [options]="keys" [(ngModel)]="grantTargetKeyId" optionLabel="name" optionValue="id" placeholder="Sélectionner la clé" styleClass="w-full !rounded-2xl" appendTo="body"></p-select>
+      </div>
+
+      <div class="input-group">
+        <label>Nombre de clés</label>
+        <p-inputnumber [(ngModel)]="grantQuantity" [min]="1" [showButtons]="true" styleClass="w-full" inputStyleClass="w-full !rounded-2xl font-bold text-center"></p-inputnumber>
+      </div>
+
+      <div class="dialog-footer">
+        <p-button label="Annuler" class="p-button-text p-button-secondary font-bold" (click)="showGrantKeyDialog = false"></p-button>
+        <p-button label="Envoyer" icon="pi pi-gift" class="p-button-warning p-button-rounded font-bold" (click)="submitGrantKey()"></p-button>
+      </div>
+    </div>
+  </p-dialog>
+
+  <!-- ========================================================= -->
+  <!-- MODAL: ADMIN CARD USER PREVIEW                            -->
+  <!-- ========================================================= -->
+  <p-dialog [(visible)]="showPreviewDialog" [dismissableMask]="true" [modal]="true" header="Aperçu Joueur" [style]="{width: '92vw', maxWidth: '420px'}" styleClass="dark-modal">
+    @if (previewItem) {
+      <div class="admin-preview-body">
+        <!-- LA CLASSE DYNAMIQUE PREND EN COMPTE LA SURCHARGE ET LES EFFETS CUMULÉS -->
+        <div class="s-card preview-card"
+          [ngClass]="getCardEffectClasses(previewItem)"
+          [style.borderColor]="previewItem.rarity?.borderColor || '#6c4ce0'"
+          [style.boxShadow]="'0 0 0 1px ' + (previewItem.rarity?.borderColor || '#6c4ce0') + '60, 0 12px 35px -4px ' + (previewItem.rarity?.borderColor || '#6c4ce0') + '90'">
+          <span class="s-card-number">N&deg;{{ (previewItem.itemNumber || 1).toString().padStart(3, '0') }}</span>
+          <div class="s-card-art">
+            <img [src]="previewItem.imageUrl || 'assets/placeholder.jpg'" [alt]="previewItem.name">
+            <span class="s-card-badge" [style.backgroundColor]="previewItem.rarity?.badgeColor || '#6c4ce0'">
+              {{ previewItem.rarity?.name || 'Rareté' }}
+            </span>
+            <div class="s-card-fade"></div>
+          </div>
+          <div class="s-card-name">
+            <h3>{{ previewItem.name || 'Nom du personnage' }}</h3>
+            <p>{{ previewItem.subtitle || 'Titre / Épithète' }}</p>
+          </div>
+        </div>
+        <!-- Informations sur les effets actifs -->
+        <div class="preview-meta-pill" [style.borderColor]="previewItem.rarity?.borderColor">
+          <span class="meta-label">Effets actifs :</span>
+          <strong [style.color]="previewItem.rarity?.badgeColor">
+            {{ getCardEffectClasses(previewItem) || 'Standard (Aucun)' }}
+          </strong>
+        </div>
+        <p-button label="Fermer l'aperçu" class="p-button-secondary p-button-rounded font-bold w-full mt-3" (click)="showPreviewDialog = false"></p-button>
+      </div>
+    }
+  </p-dialog>
+
+  <!-- ================= MODALE SHOWCASE DES 20 EFFETS ================= -->
+  <p-dialog [(visible)]="showEffectsShowcaseDialog"
+    [modal]="true"
+    [dismissableMask]="true"
+    header="Galerie des 20 Effets Spéciaux"
+    styleClass="dark-modal"
+    [style]="{width: '95vw', maxWidth: '850px'}">
+    <div class="effects-showcase-container">
+
+      <!-- Colonne Gauche : Sélecteur d'Effets -->
+      <div class="effects-selector-list">
+        @for (eff of allEffectsList; track eff) {
+          <button
+            type="button"
+            class="effect-select-pill"
+            [class.active]="showcaseEffect === eff.value"
+            (click)="selectShowcaseEffect(eff.value)">
+            <div class="flex items-center gap-2.5">
+              <i [class]="eff.icon" class="text-sm"></i>
+              <span class="font-bold text-xs">{{ eff.label }}</span>
+            </div>
+            <em class="category-tag">{{ eff.category }}</em>
+          </button>
+        }
+      </div>
+
+      <!-- Colonne Droite : Carte Démo Interactive -->
+      <div class="showcase-card-preview">
+        <div class="s-card preview-card"
+          [ngClass]="'effect-' + (showcaseEffect || 'STANDARD').toLowerCase()"
+          style="width: 220px;">
+          <span class="s-card-number">N&deg;001</span>
+          <div class="s-card-art">
+            <!-- Affiche l'image d'un personnage de votre collection ou le placeholder -->
+            <img [src]="getDemoImageUrl()" alt="Aperçu">
+            <span class="s-card-badge" style="background-color: #f97316;">
+              {{ showcaseEffect || 'STANDARD' }}
+            </span>
+            <div class="s-card-fade"></div>
+          </div>
+          <div class="s-card-name">
+            <h3>Carte Démo FX</h3>
+            <p>{{ showcaseEffect || 'STANDARD' }}</p>
+          </div>
+        </div>
+
+        <div class="showcase-meta-footer mt-4 text-center">
+          <span class="text-xs text-surface-400 font-bold block mb-1">Shader en temps réel :</span>
+          <span class="active-effect-pill">
+            <i class="pi pi-sparkles text-xs mr-1"></i> {{ showcaseEffect || 'STANDARD' }}
           </span>
-          <div class="s-card-fade"></div>
-        </div>
-        <div class="s-card-name">
-          <h3>Carte Démo FX</h3>
-          <p>{{ showcaseEffect || 'STANDARD' }}</p>
         </div>
       </div>
 
-      <div class="showcase-meta-footer mt-4 text-center">
-        <span class="text-xs text-surface-400 font-bold block mb-1">Shader en temps réel :</span>
-        <span class="active-effect-pill">
-          <i class="pi pi-sparkles text-xs mr-1"></i> {{ showcaseEffect || 'STANDARD' }}
-        </span>
-      </div>
     </div>
-
-  </div>
-</p-dialog>
+  </p-dialog>

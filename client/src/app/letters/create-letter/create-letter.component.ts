@@ -1,6 +1,12 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, FormArray, Validators, ReactiveFormsModule } from '@angular/forms';
+import {
+  FormBuilder,
+  FormGroup,
+  FormArray,
+  Validators,
+  ReactiveFormsModule,
+} from '@angular/forms';
 import { Router } from '@angular/router';
 import { LetterService } from '../../service/letter.service';
 import { HouseholdService } from '../../service/household.service';
@@ -11,7 +17,8 @@ import { HouseholdMember } from '../../model/household';
   standalone: true,
   imports: [CommonModule, ReactiveFormsModule],
   templateUrl: './create-letter.component.html',
-  styleUrls: ['./create-letter.component.css']
+  changeDetection: ChangeDetectionStrategy.Eager,
+  styleUrls: ['./create-letter.component.css'],
 })
 export class CreateLetterComponent implements OnInit {
   letterForm: FormGroup;
@@ -31,22 +38,20 @@ export class CreateLetterComponent implements OnInit {
       description: ['', Validators.required],
       hasOptions: [false],
       optionsTitle: [''],
-      options: this.fb.array([])
+      options: this.fb.array([]),
     });
   }
 
   ngOnInit(): void {
-    this.householdService.retrieveHousehold().subscribe(household => {
+    this.householdService.retrieveHousehold().subscribe((household) => {
       // Filter out current user if needed, or backend handles "self" check
-      if(household?.currentUser)
-        this.currentUser = household.currentUser;
-      if(!household?.members) return;
+      if (household?.currentUser) this.currentUser = household.currentUser;
+      if (!household?.members) return;
       this.householdMembers = household?.members;
-
     });
 
     // Watch for toggle changes
-    this.letterForm.get('hasOptions')?.valueChanges.subscribe(val => {
+    this.letterForm.get('hasOptions')?.valueChanges.subscribe((val) => {
       if (val) {
         this.addInitialOptions();
         this.letterForm.get('optionsTitle')?.setValidators(Validators.required);
@@ -59,7 +64,9 @@ export class CreateLetterComponent implements OnInit {
   }
 
   get nonSelfHouseholdMembers(): HouseholdMember[] {
-    return this.householdMembers.filter(member => member.id !== this.currentUser?.id);
+    return this.householdMembers.filter(
+      (member) => member.id !== this.currentUser?.id
+    );
   }
 
   get options(): FormArray {

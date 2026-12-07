@@ -1,4 +1,10 @@
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import {
+  Component,
+  OnDestroy,
+  OnInit,
+  inject,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
@@ -9,9 +15,9 @@ import { DialogModule } from 'primeng/dialog';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 import { InputNumberModule } from 'primeng/inputnumber';
-import { DropdownModule } from 'primeng/dropdown';
+import { SelectModule } from 'primeng/select';
 import { ColorPickerModule } from 'primeng/colorpicker';
-import { InputSwitchModule } from 'primeng/inputswitch';
+import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { ToastModule } from 'primeng/toast';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { ConfirmationService, MessageService } from 'primeng/api';
@@ -25,7 +31,7 @@ import {
   BlindBoxItem,
   BlindBoxKey,
   BlindBoxCollection,
-  CardEffectType
+  CardEffectType,
 } from '../../model/blind-box.model';
 import { HouseholdMember } from '../../model/household';
 import { SoundService } from '../../service/sound.service';
@@ -45,15 +51,16 @@ export type AdminTab = 'rarities' | 'collections' | 'keys' | 'settings';
     ButtonModule,
     InputTextModule,
     InputNumberModule,
-    DropdownModule,
+    SelectModule,
     ColorPickerModule,
-    InputSwitchModule,
+    ToggleSwitchModule,
     ToastModule,
-    ConfirmDialogModule
+    ConfirmDialogModule,
   ],
   templateUrl: './blind-box-admin.component.html',
   styleUrls: ['./blind-box-admin.component.css'],
-  providers: [MessageService, ConfirmationService]
+  changeDetection: ChangeDetectionStrategy.Eager,
+  providers: [MessageService, ConfirmationService],
 })
 export class BlindBoxAdminComponent implements OnInit, OnDestroy {
   private blindBoxService = inject(BlindBoxService);
@@ -85,50 +92,177 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
     { label: 'Standard (Neutre)', value: 'STANDARD' },
     { label: 'Foil (Brillant métallique)', value: 'FOIL' },
     { label: 'Holographique (Prismatique Arc-en-ciel)', value: 'HOLOGRAPHIC' },
-    { label: 'Rainbow Shimmer (Paillettes & Étoiles)', value: 'RAINBOW_SHIMMER' },
-    { label: 'Lightning (Éclairs électriques & Aura)', value: 'LIGHTNING' }
+    {
+      label: 'Rainbow Shimmer (Paillettes & Étoiles)',
+      value: 'RAINBOW_SHIMMER',
+    },
+    { label: 'Lightning (Éclairs électriques & Aura)', value: 'LIGHTNING' },
   ];
 
   // Liste exhaustive des 20 effets avec libellés et émojis
-  allEffectsList: { label: string; value: CardEffectType; icon: string; category: string }[] = [
-    { label: 'Standard (Neutre)', value: 'STANDARD', icon: 'pi pi-circle', category: 'Classique' },
-    { label: 'Foil (Brillant métallique)', value: 'FOIL', icon: 'pi pi-sparkles', category: 'Classique' },
-    { label: 'Holographique (Prisme Arc-en-ciel)', value: 'HOLOGRAPHIC', icon: 'pi pi-sun', category: 'Classique' },
-    { label: 'Rainbow Shimmer (Poussière d\'étoiles)', value: 'RAINBOW_SHIMMER', icon: 'pi pi-star', category: 'Cosmique' },
-    { label: 'Lightning (Éclairs électriques)', value: 'LIGHTNING', icon: 'pi pi-bolt', category: 'Élémentaire' },
-    { label: 'Flames (Flammes ardentes & Chaleur)', value: 'FLAMES', icon: 'fa-solid fa-fire', category: 'Élémentaire' },
-    { label: 'Frost Ice (Givre cristallin)', value: 'FROST_ICE', icon: 'fa-solid fa-snowflake', category: 'Élémentaire' },
-    { label: 'Cosmic Void (Nébuleuse & Trou Noir)', value: 'COSMIC_VOID', icon: 'fa-solid fa-meteor', category: 'Cosmique' },
-    { label: 'Cherry Blossom (Pétales de Sakura)', value: 'CHERRY_BLOSSOM', icon: 'fa-solid fa-leaf', category: 'Nature' },
-    { label: 'Golden Luxury (Or Pur 24k)', value: 'GOLDEN_LUXURY', icon: 'fa-solid fa-coins', category: 'Légende' },
-    { label: 'Shadow Smoke (Fumée Noire Maudite)', value: 'SHADOW_SMOKE', icon: 'fa-solid fa-smog', category: 'Sombre' },
-    { label: 'Blood Moon (Lune de Sang)', value: 'BLOOD_MOON', icon: 'fa-solid fa-moon', category: 'Sombre' },
-    { label: 'Neon Cyberpunk (Grille Synthwave)', value: 'NEON_CYBERPUNK', icon: 'fa-solid fa-vr-cardboard', category: 'Cyber' },
-    { label: 'Poison Toxic (Vert Acide)', value: 'POISON_TOXIC', icon: 'fa-solid fa-skull-crossbones', category: 'Élémentaire' },
-    { label: 'Divine Aura (Lumière Sainte)', value: 'DIVINE_AURA', icon: 'fa-solid fa-dove', category: 'Légende' },
-    { label: 'Earthquake (Failles de Lave)', value: 'EARTH_QUAKE', icon: 'fa-solid fa-volcano', category: 'Élémentaire' },
-    { label: 'Wind Vortex (Lames de Vent)', value: 'WIND_VORTEX', icon: 'fa-solid fa-wind', category: 'Élémentaire' },
-    { label: 'Bubble Ocean (Bulles Marines)', value: 'BUBBLE_OCEAN', icon: 'fa-solid fa-water', category: 'Nature' },
-    { label: 'Amethyst Crystal (Prismes Violets)', value: 'AMETHYST_CRYSTAL', icon: 'fa-solid fa-gem', category: 'Magie' },
-    { label: 'Matrix Glitch (Pluie Numérique)', value: 'MATRIX_GLITCH', icon: 'fa-solid fa-code', category: 'Cyber' }
+  allEffectsList: {
+    label: string;
+    value: CardEffectType;
+    icon: string;
+    category: string;
+  }[] = [
+    {
+      label: 'Standard (Neutre)',
+      value: 'STANDARD',
+      icon: 'pi pi-circle',
+      category: 'Classique',
+    },
+    {
+      label: 'Foil (Brillant métallique)',
+      value: 'FOIL',
+      icon: 'pi pi-sparkles',
+      category: 'Classique',
+    },
+    {
+      label: 'Holographique (Prisme Arc-en-ciel)',
+      value: 'HOLOGRAPHIC',
+      icon: 'pi pi-sun',
+      category: 'Classique',
+    },
+    {
+      label: "Rainbow Shimmer (Poussière d'étoiles)",
+      value: 'RAINBOW_SHIMMER',
+      icon: 'pi pi-star',
+      category: 'Cosmique',
+    },
+    {
+      label: 'Lightning (Éclairs électriques)',
+      value: 'LIGHTNING',
+      icon: 'pi pi-bolt',
+      category: 'Élémentaire',
+    },
+    {
+      label: 'Flames (Flammes ardentes & Chaleur)',
+      value: 'FLAMES',
+      icon: 'fa-solid fa-fire',
+      category: 'Élémentaire',
+    },
+    {
+      label: 'Frost Ice (Givre cristallin)',
+      value: 'FROST_ICE',
+      icon: 'fa-solid fa-snowflake',
+      category: 'Élémentaire',
+    },
+    {
+      label: 'Cosmic Void (Nébuleuse & Trou Noir)',
+      value: 'COSMIC_VOID',
+      icon: 'fa-solid fa-meteor',
+      category: 'Cosmique',
+    },
+    {
+      label: 'Cherry Blossom (Pétales de Sakura)',
+      value: 'CHERRY_BLOSSOM',
+      icon: 'fa-solid fa-leaf',
+      category: 'Nature',
+    },
+    {
+      label: 'Golden Luxury (Or Pur 24k)',
+      value: 'GOLDEN_LUXURY',
+      icon: 'fa-solid fa-coins',
+      category: 'Légende',
+    },
+    {
+      label: 'Shadow Smoke (Fumée Noire Maudite)',
+      value: 'SHADOW_SMOKE',
+      icon: 'fa-solid fa-smog',
+      category: 'Sombre',
+    },
+    {
+      label: 'Blood Moon (Lune de Sang)',
+      value: 'BLOOD_MOON',
+      icon: 'fa-solid fa-moon',
+      category: 'Sombre',
+    },
+    {
+      label: 'Neon Cyberpunk (Grille Synthwave)',
+      value: 'NEON_CYBERPUNK',
+      icon: 'fa-solid fa-vr-cardboard',
+      category: 'Cyber',
+    },
+    {
+      label: 'Poison Toxic (Vert Acide)',
+      value: 'POISON_TOXIC',
+      icon: 'fa-solid fa-skull-crossbones',
+      category: 'Élémentaire',
+    },
+    {
+      label: 'Divine Aura (Lumière Sainte)',
+      value: 'DIVINE_AURA',
+      icon: 'fa-solid fa-dove',
+      category: 'Légende',
+    },
+    {
+      label: 'Earthquake (Failles de Lave)',
+      value: 'EARTH_QUAKE',
+      icon: 'fa-solid fa-volcano',
+      category: 'Élémentaire',
+    },
+    {
+      label: 'Wind Vortex (Lames de Vent)',
+      value: 'WIND_VORTEX',
+      icon: 'fa-solid fa-wind',
+      category: 'Élémentaire',
+    },
+    {
+      label: 'Bubble Ocean (Bulles Marines)',
+      value: 'BUBBLE_OCEAN',
+      icon: 'fa-solid fa-water',
+      category: 'Nature',
+    },
+    {
+      label: 'Amethyst Crystal (Prismes Violets)',
+      value: 'AMETHYST_CRYSTAL',
+      icon: 'fa-solid fa-gem',
+      category: 'Magie',
+    },
+    {
+      label: 'Matrix Glitch (Pluie Numérique)',
+      value: 'MATRIX_GLITCH',
+      icon: 'fa-solid fa-code',
+      category: 'Cyber',
+    },
   ];
 
   // Options pour le dropdown de surcharge de la carte (avec option d'héritage)
   cardOverrideOptions = [
     { label: '🛡️ Hériter de la Rareté (Par défaut)', value: null },
-    ...this.allEffectsList.map(e => ({ label: `${e.label}`, value: e.value }))
+    ...this.allEffectsList.map((e) => ({
+      label: `${e.label}`,
+      value: e.value,
+    })),
   ];
 
   // Modal Showcase / Galerie des Effets
   showEffectsShowcaseDialog = false;
   showcaseEffect: CardEffectType = 'FLAMES';
 
-openEffectsShowcase(): void {
+  openEffectsShowcase(): void {
     this.showEffectsShowcaseDialog = true;
   }
 
   // Quick Palette for 1-tap color selection
-  colorPalette = ['#000000','#88b6f7', '#e3efff','#aeff00','#ff00a6', '#ff0000','#91c9a7', '#94a3b8', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899', '#ef4444', '#ffd166'];
+  colorPalette = [
+    '#000000',
+    '#88b6f7',
+    '#e3efff',
+    '#aeff00',
+    '#ff00a6',
+    '#ff0000',
+    '#91c9a7',
+    '#94a3b8',
+    '#3b82f6',
+    '#10b981',
+    '#f59e0b',
+    '#8b5cf6',
+    '#ec4899',
+    '#ef4444',
+    '#ffd166',
+  ];
 
   // Modals
   showRarityDialog = false;
@@ -194,7 +328,11 @@ openEffectsShowcase(): void {
     event.preventDefault();
     this.hoveredRarityId = null;
 
-    if (!this.draggedItem || !targetRarity.id || this.draggedItem.rarity?.id === targetRarity.id) {
+    if (
+      !this.draggedItem ||
+      !targetRarity.id ||
+      this.draggedItem.rarity?.id === targetRarity.id
+    ) {
       return;
     }
 
@@ -211,7 +349,7 @@ openEffectsShowcase(): void {
           severity: 'success',
           summary: 'Rareté ajustée',
           detail: `${item.name} déplacé en "${targetRarity.name}"`,
-          life: 1500
+          life: 1500,
         });
       },
       error: (err) => {
@@ -220,9 +358,9 @@ openEffectsShowcase(): void {
         this.messageService.add({
           severity: 'error',
           summary: 'Erreur',
-          detail: 'Impossible de mettre à jour le rang.'
+          detail: 'Impossible de mettre à jour le rang.',
         });
-      }
+      },
     });
   }
 
@@ -231,12 +369,18 @@ openEffectsShowcase(): void {
   }
 
   loadAllData(): void {
-    this.blindBoxService.getRarities().subscribe(data => this.rarities = data || []);
-    this.blindBoxService.getKeys().subscribe(data => this.keys = data || []);
-    this.blindBoxService.isInspectionEnabled().subscribe(enabled => this.partnerInspectionEnabled = enabled);
+    this.blindBoxService
+      .getRarities()
+      .subscribe((data) => (this.rarities = data || []));
+    this.blindBoxService
+      .getKeys()
+      .subscribe((data) => (this.keys = data || []));
+    this.blindBoxService
+      .isInspectionEnabled()
+      .subscribe((enabled) => (this.partnerInspectionEnabled = enabled));
     this.loadCollections();
 
-    this.householdService.retrieveHousehold().subscribe(hh => {
+    this.householdService.retrieveHousehold().subscribe((hh) => {
       if (hh?.members) {
         this.householdMembers = hh.members;
       }
@@ -244,10 +388,12 @@ openEffectsShowcase(): void {
   }
 
   loadCollections(): void {
-    this.blindBoxService.getAdminCollections().subscribe(data => {
+    this.blindBoxService.getAdminCollections().subscribe((data) => {
       this.collections = data || [];
       if (this.activeCollection) {
-        this.activeCollection = this.collections.find(c => c.id === this.activeCollection!.id) || null;
+        this.activeCollection =
+          this.collections.find((c) => c.id === this.activeCollection!.id) ||
+          null;
       }
     });
   }
@@ -257,10 +403,11 @@ openEffectsShowcase(): void {
     if (!this.activeCollection?.items) return [];
     const term = this.itemSearchTerm.trim().toLowerCase();
     if (!term) return this.activeCollection.items;
-    return this.activeCollection.items.filter(i =>
-      i.name.toLowerCase().includes(term) ||
-      (i.subtitle && i.subtitle.toLowerCase().includes(term)) ||
-      (i.rarity?.name && i.rarity.name.toLowerCase().includes(term))
+    return this.activeCollection.items.filter(
+      (i) =>
+        i.name.toLowerCase().includes(term) ||
+        (i.subtitle && i.subtitle.toLowerCase().includes(term)) ||
+        (i.rarity?.name && i.rarity.name.toLowerCase().includes(term))
     );
   }
 
@@ -274,7 +421,7 @@ openEffectsShowcase(): void {
       badgeColor: '#1d4ed8',
       effectType: 'STANDARD',
       defaultDropRate: 15.0,
-      displayOrder: (this.rarities?.length || 0) + 1
+      displayOrder: (this.rarities?.length || 0) + 1,
     };
   }
 
@@ -302,9 +449,18 @@ openEffectsShowcase(): void {
       next: () => {
         this.showRarityDialog = false;
         this.loadAllData();
-        this.messageService.add({ severity: 'success', summary: 'Succès', detail: 'Rareté enregistrée.' });
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Succès',
+          detail: 'Rareté enregistrée.',
+        });
       },
-      error: () => this.messageService.add({ severity: 'error', summary: 'Erreur', detail: 'Échec de la sauvegarde.' })
+      error: () =>
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur',
+          detail: 'Échec de la sauvegarde.',
+        }),
     });
   }
 
@@ -322,10 +478,14 @@ openEffectsShowcase(): void {
         this.blindBoxService.deleteRarity(rarity.id).subscribe({
           next: () => {
             this.loadAllData();
-            this.messageService.add({ severity: 'success', summary: 'Supprimée', detail: 'Rareté retirée.' });
-          }
+            this.messageService.add({
+              severity: 'success',
+              summary: 'Supprimée',
+              detail: 'Rareté retirée.',
+            });
+          },
         });
-      }
+      },
     });
   }
 
@@ -338,7 +498,7 @@ openEffectsShowcase(): void {
       description: '',
       bannerUrl: '',
       active: true,
-      displayOrder: (this.collections?.length || 0) + 1
+      displayOrder: (this.collections?.length || 0) + 1,
     };
   }
 
@@ -360,9 +520,18 @@ openEffectsShowcase(): void {
       next: () => {
         this.showCollectionDialog = false;
         this.loadCollections();
-        this.messageService.add({ severity: 'success', summary: 'Succès', detail: 'Collection enregistrée.' });
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Succès',
+          detail: 'Collection enregistrée.',
+        });
       },
-      error: () => this.messageService.add({ severity: 'error', summary: 'Erreur', detail: 'Échec de la sauvegarde.' })
+      error: () =>
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur',
+          detail: 'Échec de la sauvegarde.',
+        }),
     });
   }
 
@@ -383,10 +552,14 @@ openEffectsShowcase(): void {
               this.activeCollection = null;
             }
             this.loadCollections();
-            this.messageService.add({ severity: 'success', summary: 'Supprimée', detail: 'Collection supprimée.' });
-          }
+            this.messageService.add({
+              severity: 'success',
+              summary: 'Supprimée',
+              detail: 'Collection supprimée.',
+            });
+          },
         });
-      }
+      },
     });
   }
 
@@ -399,12 +572,20 @@ openEffectsShowcase(): void {
       next: (res: any) => {
         this.isUploadingImage = false;
         this.editingCollection.bannerUrl = res.url || `${res.fileName}`;
-        this.messageService.add({ severity: 'success', summary: 'Bannière téléversée', detail: 'Image prête.' });
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Bannière téléversée',
+          detail: 'Image prête.',
+        });
       },
       error: () => {
         this.isUploadingImage = false;
-        this.messageService.add({ severity: 'error', summary: 'Erreur', detail: 'Échec du téléversement.' });
-      }
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur',
+          detail: 'Échec du téléversement.',
+        });
+      },
     });
   }
 
@@ -419,7 +600,7 @@ openEffectsShowcase(): void {
       subtitle: '',
       description: '',
       imageUrl: '',
-      rarity: this.rarities[0] || null!
+      rarity: this.rarities[0] || null!,
     };
   }
 
@@ -440,16 +621,25 @@ openEffectsShowcase(): void {
 
     const payload: any = {
       ...this.editingItem,
-      collection: this.activeCollection
+      collection: this.activeCollection,
     };
 
     this.blindBoxService.saveItem(payload).subscribe({
       next: () => {
         this.showItemDialog = false;
         this.loadCollections();
-        this.messageService.add({ severity: 'success', summary: 'Succès', detail: 'Personnage sauvegardé.' });
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Succès',
+          detail: 'Personnage sauvegardé.',
+        });
       },
-      error: () => this.messageService.add({ severity: 'error', summary: 'Erreur', detail: 'Échec de la sauvegarde.' })
+      error: () =>
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur',
+          detail: 'Échec de la sauvegarde.',
+        }),
     });
   }
 
@@ -467,10 +657,14 @@ openEffectsShowcase(): void {
         this.blindBoxService.deleteItem(item.id).subscribe({
           next: () => {
             this.loadCollections();
-            this.messageService.add({ severity: 'success', summary: 'Supprimée', detail: 'Carte retirée.' });
-          }
+            this.messageService.add({
+              severity: 'success',
+              summary: 'Supprimée',
+              detail: 'Carte retirée.',
+            });
+          },
         });
-      }
+      },
     });
   }
 
@@ -483,12 +677,20 @@ openEffectsShowcase(): void {
       next: (res: any) => {
         this.isUploadingImage = false;
         this.editingItem.imageUrl = res.url || res.fileName;
-        this.messageService.add({ severity: 'success', summary: 'Artwork téléversé', detail: 'Image prête.' });
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Artwork téléversé',
+          detail: 'Image prête.',
+        });
       },
       error: () => {
         this.isUploadingImage = false;
-        this.messageService.add({ severity: 'error', summary: 'Erreur', detail: 'Échec du téléversement.' });
-      }
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur',
+          detail: 'Échec du téléversement.',
+        });
+      },
     });
   }
 
@@ -505,8 +707,8 @@ openEffectsShowcase(): void {
       blindBox: {
         name: '',
         description: '',
-        collection: this.collections[0] || null
-      }
+        collection: this.collections[0] || null,
+      },
     };
   }
 
@@ -515,7 +717,7 @@ openEffectsShowcase(): void {
       this.messageService.add({
         severity: 'warn',
         summary: 'Attention',
-        detail: 'Créez d\'abord une collection avant de configurer une clé.'
+        detail: "Créez d'abord une collection avant de configurer une clé.",
       });
       return;
     }
@@ -524,13 +726,24 @@ openEffectsShowcase(): void {
   }
 
   saveKey(): void {
-    if (!this.editingKey.name?.trim() || !this.editingKey.blindBox?.name?.trim()) {
-      this.messageService.add({ severity: 'warn', summary: 'Validation', detail: 'Nom de la clé et du coffre requis.' });
+    if (
+      !this.editingKey.name?.trim() ||
+      !this.editingKey.blindBox?.name?.trim()
+    ) {
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Validation',
+        detail: 'Nom de la clé et du coffre requis.',
+      });
       return;
     }
 
     if (!this.editingKey.blindBox?.collection?.id) {
-      this.messageService.add({ severity: 'warn', summary: 'Validation', detail: 'Sélectionnez une collection cible.' });
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Validation',
+        detail: 'Sélectionnez une collection cible.',
+      });
       return;
     }
 
@@ -542,9 +755,18 @@ openEffectsShowcase(): void {
       next: () => {
         this.showKeyDialog = false;
         this.loadAllData();
-        this.messageService.add({ severity: 'success', summary: 'Succès', detail: 'Clé et coffre configurés.' });
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Succès',
+          detail: 'Clé et coffre configurés.',
+        });
       },
-      error: () => this.messageService.add({ severity: 'error', summary: 'Erreur', detail: 'Échec de la sauvegarde.' })
+      error: () =>
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur',
+          detail: 'Échec de la sauvegarde.',
+        }),
     });
   }
 
@@ -556,20 +778,36 @@ openEffectsShowcase(): void {
   }
 
   submitGrantKey(): void {
-    if (!this.grantTargetUserId || !this.grantTargetKeyId || this.grantQuantity < 1) return;
+    if (
+      !this.grantTargetUserId ||
+      !this.grantTargetKeyId ||
+      this.grantQuantity < 1
+    )
+      return;
 
-    this.blindBoxService.grantKey(this.grantTargetUserId, this.grantTargetKeyId, this.grantQuantity).subscribe({
-      next: () => {
-        this.showGrantKeyDialog = false;
-        this.soundService.playKeyAdded();
-        this.messageService.add({
-          severity: 'success',
-          summary: 'Clés envoyées',
-          detail: `${this.grantQuantity} clé(s) attribuée(s) avec succès.`
-        });
-      },
-      error: () => this.messageService.add({ severity: 'error', summary: 'Erreur', detail: 'Échec de l\'envoi des clés.' })
-    });
+    this.blindBoxService
+      .grantKey(
+        this.grantTargetUserId,
+        this.grantTargetKeyId,
+        this.grantQuantity
+      )
+      .subscribe({
+        next: () => {
+          this.showGrantKeyDialog = false;
+          this.soundService.playKeyAdded();
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Clés envoyées',
+            detail: `${this.grantQuantity} clé(s) attribuée(s) avec succès.`,
+          });
+        },
+        error: () =>
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Erreur',
+            detail: "Échec de l'envoi des clés.",
+          }),
+      });
   }
 
   onToggleInspection(event: any): void {
@@ -578,13 +816,17 @@ openEffectsShowcase(): void {
         this.messageService.add({
           severity: 'success',
           summary: 'Paramètre mis à jour',
-          detail: `Inspection ${event.checked ? 'activée' : 'désactivée'}.`
+          detail: `Inspection ${event.checked ? 'activée' : 'désactivée'}.`,
         });
       },
       error: () => {
         this.partnerInspectionEnabled = !event.checked;
-        this.messageService.add({ severity: 'error', summary: 'Erreur', detail: 'Impossible de mettre à jour le paramètre.' });
-      }
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur',
+          detail: 'Impossible de mettre à jour le paramètre.',
+        });
+      },
     });
   }
 
@@ -593,20 +835,34 @@ openEffectsShowcase(): void {
   }
 
   getDemoImageUrl(): string {
-    if (this.activeCollection?.items && this.activeCollection.items.length > 0) {
-      const itemWithImg = this.activeCollection.items.find(i => i.imageUrl);
+    if (
+      this.activeCollection?.items &&
+      this.activeCollection.items.length > 0
+    ) {
+      const itemWithImg = this.activeCollection.items.find((i) => i.imageUrl);
       if (itemWithImg?.imageUrl) return itemWithImg.imageUrl;
     }
     return 'assets/placeholder.jpg';
   }
 
-  changeActivationStatus(id: any){
-    if(!id) return;
-    this.subscription.add(this.blindBoxService.changeActivationKeyStatus(id).subscribe());
+  changeActivationStatus(id: any) {
+    if (!id) return;
+    this.subscription.add(
+      this.blindBoxService.changeActivationKeyStatus(id).subscribe()
+    );
   }
 
   // Résout la liste des classes CSS d'effets à appliquer sur la carte
-getCardEffectClasses(card?: BlindBoxItem | { rarity?: BlindBoxRarity; overrideEffectType?: CardEffectType | null; combineEffects?: boolean } | null): string {
+  getCardEffectClasses(
+    card?:
+      | BlindBoxItem
+      | {
+          rarity?: BlindBoxRarity;
+          overrideEffectType?: CardEffectType | null;
+          combineEffects?: boolean;
+        }
+      | null
+  ): string {
     if (!card) return '';
     const rarityEffect = card.rarity?.effectType || 'STANDARD';
     const override = card.overrideEffectType;
@@ -614,7 +870,9 @@ getCardEffectClasses(card?: BlindBoxItem | { rarity?: BlindBoxRarity; overrideEf
 
     // Cas B : Pas de surcharge -> Effet de la rareté
     if (!override || override === 'STANDARD') {
-      return rarityEffect !== 'STANDARD' ? `effect-${rarityEffect.toLowerCase()}` : '';
+      return rarityEffect !== 'STANDARD'
+        ? `effect-${rarityEffect.toLowerCase()}`
+        : '';
     }
 
     // Cas Combiné : Rareté + Surcharge personnalisée

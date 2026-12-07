@@ -2,651 +2,704 @@
 <div class="registry-shell">
 
   <!-- ================= HERO ================= -->
-  <header class="hero" 
-          [class.master-completed]="isCollectionCompleted"
-          [style.--collection-accent]="activeTheme.accentColor">
-    
+  <header class="hero"
+    [class.master-completed]="isCollectionCompleted"
+    [style.--collection-accent]="activeTheme.accentColor">
+
     <!-- Dynamic Theme Glow -->
     <div class="hero-glow" [style.background]="activeTheme.gradient"></div>
 
     <!-- Thematic Spinning Ambient Background Motif -->
     <div class="hero-ambient-bg" aria-hidden="true">
       <div class="spinning-motif" [style.animation-duration]="activeTheme.rotationDuration">
-        
+
         <!-- ================= 1. NARUTO: HIGH-DETAIL SHARINGAN ================= -->
-        <svg *ngIf="activeTheme.motifType === 'sharingan'" viewBox="0 0 100 100" class="hero-motif-svg sharingan-svg">
-          <defs>
-            <radialGradient id="sharinganIrisGrad" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stop-color="#991b1b" />
-              <stop offset="35%" stop-color="#dc2626" />
-              <stop offset="75%" stop-color="#ef4444" />
-              <stop offset="90%" stop-color="#b91c1c" />
-              <stop offset="100%" stop-color="#450a0a" />
-            </radialGradient>
-            <filter id="sharinganGlow" x="-20%" y="-20%" width="140%" height="140%">
-              <feDropShadow dx="0" dy="0" stdDeviation="3" flood-color="#ef4444" flood-opacity="0.8"/>
-            </filter>
-          </defs>
-
-          <!-- Outer Black Sclera Border -->
-          <circle cx="50" cy="50" r="47" fill="#09090b" stroke="#ef4444" stroke-width="1.5" stroke-opacity="0.4" />
-          
-          <!-- Red Iris with subtle glow -->
-          <circle cx="50" cy="50" r="44" fill="url(#sharinganIrisGrad)" filter="url(#sharinganGlow)" />
-          
-          <!-- Fine Chakra Ray striations -->
-          <g stroke="#7f1d1d" stroke-width="0.75" opacity="0.65">
-            <line x1="50" y1="6" x2="50" y2="18" />
-            <line x1="50" y1="82" x2="50" y2="94" />
-            <line x1="6" y1="50" x2="18" y2="50" />
-            <line x1="82" y1="50" x2="94" y2="50" />
-            <line x1="19" y1="19" x2="28" y2="28" />
-            <line x1="72" y1="72" x2="81" y2="81" />
-            <line x1="19" y1="81" x2="28" y2="72" />
-            <line x1="72" y1="28" x2="81" y2="19" />
-          </g>
-
-          <!-- Inner Iris Chakra Orbit Ring connecting the tomoes -->
-          <circle cx="50" cy="50" r="27" fill="none" stroke="#18181b" stroke-width="1.75" opacity="0.85" />
-          <circle cx="50" cy="50" r="37" fill="none" stroke="#7f1d1d" stroke-width="0.75" opacity="0.5" stroke-dasharray="2 3" />
-
-          <!-- Center Pupil with light glint -->
-          <circle cx="50" cy="50" r="9.5" fill="#09090b" />
-          <circle cx="47" cy="47" r="2" fill="#ffffff" opacity="0.5" />
-
-          <!-- 3 Authentic Tomoe (Curved comma beads) -->
-          <g transform="rotate(30 50 50)">
-            <path d="M 50 20.5 C 54.5 20.5, 57.5 23.5, 57.5 27 C 57.5 30.5, 54.5 33.5, 50 33.5 C 46.5 33.5, 44.5 31.5, 44 29 C 43.5 22.5, 47.5 17, 57 14 C 53 17.5, 51 19.5, 50 20.5 Z" fill="#09090b" />
-          </g>
-          <g transform="rotate(150 50 50)">
-            <path d="M 50 20.5 C 54.5 20.5, 57.5 23.5, 57.5 27 C 57.5 30.5, 54.5 33.5, 50 33.5 C 46.5 33.5, 44.5 31.5, 44 29 C 43.5 22.5, 47.5 17, 57 14 C 53 17.5, 51 19.5, 50 20.5 Z" fill="#09090b" />
-          </g>
-          <g transform="rotate(270 50 50)">
-            <path d="M 50 20.5 C 54.5 20.5, 57.5 23.5, 57.5 27 C 57.5 30.5, 54.5 33.5, 50 33.5 C 46.5 33.5, 44.5 31.5, 44 29 C 43.5 22.5, 47.5 17, 57 14 C 53 17.5, 51 19.5, 50 20.5 Z" fill="#09090b" />
-          </g>
-        </svg>
+        @if (activeTheme.motifType === 'sharingan') {
+          <svg viewBox="0 0 100 100" class="hero-motif-svg sharingan-svg">
+            <defs>
+              <radialGradient id="sharinganIrisGrad" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#991b1b" />
+                <stop offset="35%" stop-color="#dc2626" />
+                <stop offset="75%" stop-color="#ef4444" />
+                <stop offset="90%" stop-color="#b91c1c" />
+                <stop offset="100%" stop-color="#450a0a" />
+              </radialGradient>
+              <filter id="sharinganGlow" x="-20%" y="-20%" width="140%" height="140%">
+                <feDropShadow dx="0" dy="0" stdDeviation="3" flood-color="#ef4444" flood-opacity="0.8"/>
+              </filter>
+            </defs>
+            <!-- Outer Black Sclera Border -->
+            <circle cx="50" cy="50" r="47" fill="#09090b" stroke="#ef4444" stroke-width="1.5" stroke-opacity="0.4" />
+            <!-- Red Iris with subtle glow -->
+            <circle cx="50" cy="50" r="44" fill="url(#sharinganIrisGrad)" filter="url(#sharinganGlow)" />
+            <!-- Fine Chakra Ray striations -->
+            <g stroke="#7f1d1d" stroke-width="0.75" opacity="0.65">
+              <line x1="50" y1="6" x2="50" y2="18" />
+              <line x1="50" y1="82" x2="50" y2="94" />
+              <line x1="6" y1="50" x2="18" y2="50" />
+              <line x1="82" y1="50" x2="94" y2="50" />
+              <line x1="19" y1="19" x2="28" y2="28" />
+              <line x1="72" y1="72" x2="81" y2="81" />
+              <line x1="19" y1="81" x2="28" y2="72" />
+              <line x1="72" y1="28" x2="81" y2="19" />
+            </g>
+            <!-- Inner Iris Chakra Orbit Ring connecting the tomoes -->
+            <circle cx="50" cy="50" r="27" fill="none" stroke="#18181b" stroke-width="1.75" opacity="0.85" />
+            <circle cx="50" cy="50" r="37" fill="none" stroke="#7f1d1d" stroke-width="0.75" opacity="0.5" stroke-dasharray="2 3" />
+            <!-- Center Pupil with light glint -->
+            <circle cx="50" cy="50" r="9.5" fill="#09090b" />
+            <circle cx="47" cy="47" r="2" fill="#ffffff" opacity="0.5" />
+            <!-- 3 Authentic Tomoe (Curved comma beads) -->
+            <g transform="rotate(30 50 50)">
+              <path d="M 50 20.5 C 54.5 20.5, 57.5 23.5, 57.5 27 C 57.5 30.5, 54.5 33.5, 50 33.5 C 46.5 33.5, 44.5 31.5, 44 29 C 43.5 22.5, 47.5 17, 57 14 C 53 17.5, 51 19.5, 50 20.5 Z" fill="#09090b" />
+            </g>
+            <g transform="rotate(150 50 50)">
+              <path d="M 50 20.5 C 54.5 20.5, 57.5 23.5, 57.5 27 C 57.5 30.5, 54.5 33.5, 50 33.5 C 46.5 33.5, 44.5 31.5, 44 29 C 43.5 22.5, 47.5 17, 57 14 C 53 17.5, 51 19.5, 50 20.5 Z" fill="#09090b" />
+            </g>
+            <g transform="rotate(270 50 50)">
+              <path d="M 50 20.5 C 54.5 20.5, 57.5 23.5, 57.5 27 C 57.5 30.5, 54.5 33.5, 50 33.5 C 46.5 33.5, 44.5 31.5, 44 29 C 43.5 22.5, 47.5 17, 57 14 C 53 17.5, 51 19.5, 50 20.5 Z" fill="#09090b" />
+            </g>
+          </svg>
+        }
 
         <!-- ================= 2. BLEACH: MENOS GRANDE (GILLIAN) ================= -->
-        <svg *ngIf="activeTheme.motifType === 'menos_grande'" viewBox="0 0 100 100" class="hero-motif-svg menos-svg">
-          <defs>
-            <radialGradient id="ceroChargeGlow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stop-color="#ff0055" stop-opacity="0.95"/>
-              <stop offset="50%" stop-color="#9333ea" stop-opacity="0.4"/>
-              <stop offset="100%" stop-color="transparent" stop-opacity="0"/>
-            </radialGradient>
-            <linearGradient id="menosBoneGrad" x1="20%" y1="0%" x2="80%" y2="100%">
-              <stop offset="0%" stop-color="#ffffff"/>
-              <stop offset="65%" stop-color="#e2e8f0"/>
-              <stop offset="100%" stop-color="#94a3b8"/>
-            </linearGradient>
-            <filter id="menosReiatsu" x="-25%" y="-25%" width="150%" height="150%">
-              <feDropShadow dx="0" dy="0" stdDeviation="3.5" flood-color="#a855f7" flood-opacity="0.75"/>
-            </filter>
-          </defs>
-
-          <!-- Menos Grande Black Shroud / Cloak Silhouette -->
+        @if (activeTheme.motifType === 'menos_grande') {
+          <svg viewBox="0 0 100 100" class="hero-motif-svg menos-svg">
+            <defs>
+              <radialGradient id="ceroChargeGlow" cx="50%" cy="50%" r="50%">
+                <stop offset="0%" stop-color="#ff0055" stop-opacity="0.95"/>
+                <stop offset="50%" stop-color="#9333ea" stop-opacity="0.4"/>
+                <stop offset="100%" stop-color="transparent" stop-opacity="0"/>
+              </radialGradient>
+              <linearGradient id="menosBoneGrad" x1="20%" y1="0%" x2="80%" y2="100%">
+                <stop offset="0%" stop-color="#ffffff"/>
+                <stop offset="65%" stop-color="#e2e8f0"/>
+                <stop offset="100%" stop-color="#94a3b8"/>
+              </linearGradient>
+              <filter id="menosReiatsu" x="-25%" y="-25%" width="150%" height="150%">
+                <feDropShadow dx="0" dy="0" stdDeviation="3.5" flood-color="#a855f7" flood-opacity="0.75"/>
+              </filter>
+            </defs>
+            <!-- Menos Grande Black Shroud / Cloak Silhouette -->
           <path d="M 50 3 
                    C 24 3, 7 24, 7 58 
                    C 7 80, 20 95, 50 97 
                    C 80 95, 93 80, 93 58 
                    C 93 24, 76 3, 50 3 Z" 
-                fill="#07040d" 
-                stroke="#4c1d95" 
-                stroke-width="1.6" 
-                filter="url(#menosReiatsu)" />
-
-          <!-- Gillian Bone Mask Shell (Elongated tall porcelain skull) -->
+              fill="#07040d"
+              stroke="#4c1d95"
+              stroke-width="1.6"
+              filter="url(#menosReiatsu)" />
+              <!-- Gillian Bone Mask Shell (Elongated tall porcelain skull) -->
           <path d="M 50 10 
                    C 65 10, 77 22, 76 46 
                    C 75 66, 67 82, 50 86 
                    C 33 82, 25 66, 24 46 
                    C 23 22, 35 10, 50 10 Z" 
-                fill="url(#menosBoneGrad)" 
-                stroke="#475569" 
+                fill="url(#menosBoneGrad)"
+                stroke="#475569"
                 stroke-width="1.3" />
+                <!-- Menacing Hollow Eye Sockets (Dark diagonal slits) -->
+                <!-- Left Eye -->
+                <path d="M 33 36 L 44 41 L 35 44 Z" fill="#09090b" />
+                <circle cx="38" cy="40.5" r="1.3" fill="#ef4444" />
+                <!-- Right Eye -->
+                <path d="M 67 36 L 56 41 L 65 44 Z" fill="#09090b" />
+                <circle cx="62" cy="40.5" r="1.3" fill="#ef4444" />
+                <!-- The Iconic Gillian Long Pointed Needle Nose / Beak -->
+                <polygon points="50,26 43,69 50,78 57,69" fill="#cbd5e1" stroke="#334155" stroke-width="0.8" />
+                <!-- Shadowed facet for 3D depth -->
+                <polygon points="50,26 43,69 50,78" fill="#94a3b8" opacity="0.65" />
+                <!-- Center ridge highlight -->
+                <line x1="50" y1="26" x2="50" y2="78" stroke="#ffffff" stroke-width="0.8" opacity="0.85" />
+                <!-- Skeletal Teeth Grille (Row of grim vertical teeth slats) -->
+                <g>
+                  <path d="M 35 76 Q 50 81 65 76 Q 50 85 35 76 Z" fill="#09090b" />
+                  <line x1="40" y1="77" x2="40" y2="81" stroke="#f8fafc" stroke-width="1" />
+                  <line x1="44" y1="78" x2="44" y2="83" stroke="#f8fafc" stroke-width="1" />
+                  <line x1="50" y1="78.5" x2="50" y2="83.5" stroke="#f8fafc" stroke-width="1" />
+                  <line x1="56" y1="78" x2="56" y2="83" stroke="#f8fafc" stroke-width="1" />
+                  <line x1="60" y1="77" x2="60" y2="81" stroke="#f8fafc" stroke-width="1" />
+                </g>
+                <!-- Glowing Cero Energy Focus at the mouth -->
+                <circle cx="50" cy="80" r="13" fill="url(#ceroChargeGlow)" pointer-events="none" />
+              </svg>
+            }
 
-          <!-- Menacing Hollow Eye Sockets (Dark diagonal slits) -->
-          <!-- Left Eye -->
-          <path d="M 33 36 L 44 41 L 35 44 Z" fill="#09090b" />
-          <circle cx="38" cy="40.5" r="1.3" fill="#ef4444" />
-          
-          <!-- Right Eye -->
-          <path d="M 67 36 L 56 41 L 65 44 Z" fill="#09090b" />
-          <circle cx="62" cy="40.5" r="1.3" fill="#ef4444" />
-
-          <!-- The Iconic Gillian Long Pointed Needle Nose / Beak -->
-          <polygon points="50,26 43,69 50,78 57,69" fill="#cbd5e1" stroke="#334155" stroke-width="0.8" />
-          <!-- Shadowed facet for 3D depth -->
-          <polygon points="50,26 43,69 50,78" fill="#94a3b8" opacity="0.65" />
-          <!-- Center ridge highlight -->
-          <line x1="50" y1="26" x2="50" y2="78" stroke="#ffffff" stroke-width="0.8" opacity="0.85" />
-
-          <!-- Skeletal Teeth Grille (Row of grim vertical teeth slats) -->
-          <g>
-            <path d="M 35 76 Q 50 81 65 76 Q 50 85 35 76 Z" fill="#09090b" />
-            <line x1="40" y1="77" x2="40" y2="81" stroke="#f8fafc" stroke-width="1" />
-            <line x1="44" y1="78" x2="44" y2="83" stroke="#f8fafc" stroke-width="1" />
-            <line x1="50" y1="78.5" x2="50" y2="83.5" stroke="#f8fafc" stroke-width="1" />
-            <line x1="56" y1="78" x2="56" y2="83" stroke="#f8fafc" stroke-width="1" />
-            <line x1="60" y1="77" x2="60" y2="81" stroke="#f8fafc" stroke-width="1" />
-          </g>
-
-          <!-- Glowing Cero Energy Focus at the mouth -->
-          <circle cx="50" cy="80" r="13" fill="url(#ceroChargeGlow)" pointer-events="none" />
-        </svg>
-
-        <!-- ================= 3. ONE PIECE: TILTED STRAW HAT (3D LAYERED) ================= -->
-        <svg *ngIf="activeTheme.motifType === 'straw_hat'" viewBox="0 0 100 100" class="hero-motif-svg straw-hat-svg">
-          <defs>
-            <linearGradient id="opStrawGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stop-color="#fef08a"/>
-              <stop offset="35%" stop-color="#facc15"/>
-              <stop offset="75%" stop-color="#eab308"/>
-              <stop offset="100%" stop-color="#b45309"/>
-            </linearGradient>
-            <linearGradient id="opRedRibbon" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stop-color="#ef4444"/>
-              <stop offset="45%" stop-color="#dc2626"/>
-              <stop offset="100%" stop-color="#991b1b"/>
-            </linearGradient>
-            <filter id="hatGlow" x="-20%" y="-20%" width="140%" height="140%">
-              <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#f59e0b" flood-opacity="0.55"/>
-            </filter>
-          </defs>
-
-          <g filter="url(#hatGlow)" transform="translate(50, 48) rotate(-13) translate(-50, -48)">
-            <!-- 1. Luffy's Braided Neck Cord hanging down with wooden bead -->
-            <!-- 2. Back Half of the Brim (Tilted behind the crown) -->
-            <path d="M 6 50 C 6 34, 94 34, 94 50 C 82 42, 18 42, 6 50 Z" fill="#b45309" stroke="#78350f" stroke-width="1" />
-
-            <!-- 3. Crown Dome (The rounded bowl cylinder) -->
+            <!-- ================= 3. ONE PIECE: TILTED STRAW HAT (3D LAYERED) ================= -->
+            @if (activeTheme.motifType === 'straw_hat') {
+              <svg viewBox="0 0 100 100" class="hero-motif-svg straw-hat-svg">
+                <defs>
+                  <linearGradient id="opStrawGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#fef08a"/>
+                    <stop offset="35%" stop-color="#facc15"/>
+                    <stop offset="75%" stop-color="#eab308"/>
+                    <stop offset="100%" stop-color="#b45309"/>
+                  </linearGradient>
+                  <linearGradient id="opRedRibbon" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#ef4444"/>
+                    <stop offset="45%" stop-color="#dc2626"/>
+                    <stop offset="100%" stop-color="#991b1b"/>
+                  </linearGradient>
+                  <filter id="hatGlow" x="-20%" y="-20%" width="140%" height="140%">
+                    <feDropShadow dx="0" dy="3" stdDeviation="3" flood-color="#f59e0b" flood-opacity="0.55"/>
+                  </filter>
+                </defs>
+                <g filter="url(#hatGlow)" transform="translate(50, 48) rotate(-13) translate(-50, -48)">
+                  <!-- 1. Luffy's Braided Neck Cord hanging down with wooden bead -->
+                  <!-- 2. Back Half of the Brim (Tilted behind the crown) -->
+                  <path d="M 6 50 C 6 34, 94 34, 94 50 C 82 42, 18 42, 6 50 Z" fill="#b45309" stroke="#78350f" stroke-width="1" />
+                  <!-- 3. Crown Dome (The rounded bowl cylinder) -->
             <path d="M 28 48 
                      C 27 24, 40 13, 52 13 
                      C 64 13, 75 24, 74 48 
                      Z" 
-                  fill="url(#opStrawGrad)" stroke="#854d0e" stroke-width="1.5" />
-            
-            <!-- Straw weave contour lines on the crown -->
-            <path d="M 33 31 Q 52 23 69 31" fill="none" stroke="#ca8a04" stroke-width="1" opacity="0.65" />
-            <path d="M 29 39 Q 52 31 72 39" fill="none" stroke="#ca8a04" stroke-width="1" opacity="0.65" />
-
-            <!-- 4. The Iconic Red Ribbon Band (Wrapping securely around crown base) -->
+                    fill="url(#opStrawGrad)" stroke="#854d0e" stroke-width="1.5" />
+                    <!-- Straw weave contour lines on the crown -->
+                    <path d="M 33 31 Q 52 23 69 31" fill="none" stroke="#ca8a04" stroke-width="1" opacity="0.65" />
+                    <path d="M 29 39 Q 52 31 72 39" fill="none" stroke="#ca8a04" stroke-width="1" opacity="0.65" />
+                    <!-- 4. The Iconic Red Ribbon Band (Wrapping securely around crown base) -->
             <path d="M 28 41 
                      C 36 36, 65 36, 74 41 
                      L 74 49 
                      C 65 44, 36 44, 28 49 
                      Z" 
-                  fill="url(#opRedRibbon)" stroke="#7f1d1d" stroke-width="1" />
-
-            <!-- 5. Front Half of the Wide Brim (Curving out in front) -->
+                      fill="url(#opRedRibbon)" stroke="#7f1d1d" stroke-width="1" />
+                      <!-- 5. Front Half of the Wide Brim (Curving out in front) -->
             <path d="M 5 50 
                      C 5 37, 95 37, 95 50 
                      C 95 65, 5 65, 5 50 Z" 
-                  fill="url(#opStrawGrad)" stroke="#854d0e" stroke-width="1.8" />
-            
-            <!-- Brim inner woven ring line -->
-            <ellipse cx="50" cy="51" rx="38" ry="8" fill="none" stroke="#ca8a04" stroke-width="1" opacity="0.6" />
+                        fill="url(#opStrawGrad)" stroke="#854d0e" stroke-width="1.8" />
+                        <!-- Brim inner woven ring line -->
+                        <ellipse cx="50" cy="51" rx="38" ry="8" fill="none" stroke="#ca8a04" stroke-width="1" opacity="0.6" />
+                        <!-- Brim front edge thickness & curl highlight -->
+                        <path d="M 6 51 C 22 63, 78 63, 94 51 C 82 64, 18 64, 6 51 Z" fill="#854d0e" opacity="0.45" />
+                        <path d="M 7 49 C 24 60, 76 60, 93 49" fill="none" stroke="#fef08a" stroke-width="1.1" opacity="0.8" />
+                      </g>
+                    </svg>
+                  }
 
-            <!-- Brim front edge thickness & curl highlight -->
-            <path d="M 6 51 C 22 63, 78 63, 94 51 C 82 64, 18 64, 6 51 Z" fill="#854d0e" opacity="0.45" />
-            <path d="M 7 49 C 24 60, 76 60, 93 49" fill="none" stroke="#fef08a" stroke-width="1.1" opacity="0.8" />
-          </g>
-        </svg>
+                  <!-- ================= 4. ZELDA: GOLDEN TRIFORCE ================= -->
+                  @if (activeTheme.motifType === 'triforce') {
+                    <svg viewBox="0 0 100 100" class="hero-motif-svg triforce-svg">
+                      <circle cx="50" cy="50" r="46" fill="none" stroke="#eab308" stroke-width="1.5" opacity="0.3" stroke-dasharray="6 3" />
+                      <g fill="#eab308" opacity="0.85">
+                        <polygon points="50,15 32,46 68,46" />
+                        <polygon points="32,48 14,79 50,79" />
+                        <polygon points="68,48 50,79 86,79" />
+                      </g>
+                    </svg>
+                  }
 
-        <!-- ================= 4. ZELDA: GOLDEN TRIFORCE ================= -->
-        <svg *ngIf="activeTheme.motifType === 'triforce'" viewBox="0 0 100 100" class="hero-motif-svg triforce-svg">
-          <circle cx="50" cy="50" r="46" fill="none" stroke="#eab308" stroke-width="1.5" opacity="0.3" stroke-dasharray="6 3" />
-          <g fill="#eab308" opacity="0.85">
-            <polygon points="50,15 32,46 68,46" />
-            <polygon points="32,48 14,79 50,79" />
-            <polygon points="68,48 50,79 86,79" />
-          </g>
-        </svg>
+                  <!-- ================= 5. DEFAULT: CELESTIAL SEAL ================= -->
+                  @if (activeTheme.motifType === 'default') {
+                    <svg viewBox="0 0 100 100" class="hero-motif-svg default-svg">
+                      <circle cx="50" cy="50" r="44" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.4" />
+                      <circle cx="50" cy="50" r="34" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="4 4" opacity="0.3" />
+                      <g stroke="currentColor" stroke-width="1.5" fill="none">
+                        <polygon points="50,10 62,38 90,50 62,62 50,90 38,62 10,50 38,38" />
+                        <polygon points="50,22 58,42 78,50 58,58 50,78 42,58 22,50 42,42" transform="rotate(45 50 50)" />
+                      </g>
+                      <circle cx="50" cy="50" r="5" fill="currentColor" />
+                    </svg>
+                  }
 
-        <!-- ================= 5. DEFAULT: CELESTIAL SEAL ================= -->
-        <svg *ngIf="activeTheme.motifType === 'default'" viewBox="0 0 100 100" class="hero-motif-svg default-svg">
-          <circle cx="50" cy="50" r="44" fill="none" stroke="currentColor" stroke-width="1.5" opacity="0.4" />
-          <circle cx="50" cy="50" r="34" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="4 4" opacity="0.3" />
-          <g stroke="currentColor" stroke-width="1.5" fill="none">
-            <polygon points="50,10 62,38 90,50 62,62 50,90 38,62 10,50 38,38" />
-            <polygon points="50,22 58,42 78,50 58,58 50,78 42,58 22,50 42,42" transform="rotate(45 50 50)" />
-          </g>
-          <circle cx="50" cy="50" r="5" fill="currentColor" />
-        </svg>
+                </div>
+              </div>
 
-      </div>
-    </div>
+              <!-- 4.A: Trophée Maître de Collection 100% -->
+              @if (isCollectionCompleted) {
+                <div class="master-trophy-badge animate-fadein">
+                  <i class="pi pi-trophy text-amber-400"></i>
+                  <span>Maître du Registre (100% Complété)</span>
+                </div>
+              }
 
-    <!-- 4.A: Trophée Maître de Collection 100% -->
-    <div *ngIf="isCollectionCompleted" class="master-trophy-badge animate-fadein">
-      <i class="pi pi-trophy text-amber-400"></i>
-      <span>Maître du Registre (100% Complété)</span>
-    </div>
+              <!-- Contrôles audio & forge -->
+              <div class="hero-top-actions">
+                <!-- Toggle Son -->
+                <button type="button" class="hero-icon-btn" (click)="soundService.toggleMute()" [pTooltip]="soundService.isMuted ? 'Activer le son' : 'Couper le son'">
+                  <i class="pi" [ngClass]="soundService.isMuted ? 'pi-volume-off' : 'pi-volume-up'"></i>
+                </button>
 
-    <!-- Contrôles audio & forge -->
-    <div class="hero-top-actions">
-      <!-- Toggle Son -->
-      <button type="button" class="hero-icon-btn" (click)="soundService.toggleMute()" [pTooltip]="soundService.isMuted ? 'Activer le son' : 'Couper le son'">
-        <i class="pi" [ngClass]="soundService.isMuted ? 'pi-volume-off' : 'pi-volume-up'"></i>
-      </button>
+                <!-- 1.D: Bouton Forge de doublons -->
+                @if (viewingUserId === currentUserId && totalDuplicatesCount >= 3) {
+                  <button
+                    type="button"
+                    class="hero-forge-btn"
+                    (click)="openForge()">
+                    <i class="fa-solid fa-fire-burner"></i>
+                    <span>Forge ({{ totalDuplicatesCount }} doubles)</span>
+                  </button>
+                }
+              </div>
 
-      <!-- 1.D: Bouton Forge de doublons -->
-      <button *ngIf="viewingUserId === currentUserId && totalDuplicatesCount >= 3" 
-              type="button" 
-              class="hero-forge-btn"
-              (click)="openForge()">
-        <i class="fa-solid fa-fire-burner"></i>
-        <span>Forge ({{ totalDuplicatesCount }} doubles)</span>
-      </button>
-    </div>
+              <div class="hero-text">
+                <p class="hero-eyebrow">Registre des Collections</p>
+                <h1>{{ currentCollection?.name || 'Registre des Ombres' }}</h1>
+                <p class="hero-lede">{{ currentCollection?.description || 'Accomplissez vos tâches pour débloquer de nouveaux sceaux.' }}</p>
+              </div>
 
-    <div class="hero-text">
-      <p class="hero-eyebrow">Registre des Collections</p>
-      <h1>{{ currentCollection?.name || 'Registre des Ombres' }}</h1>
-      <p class="hero-lede">{{ currentCollection?.description || 'Accomplissez vos tâches pour débloquer de nouveaux sceaux.' }}</p>
-    </div>
+              <!-- Keyring -->
+              @if (userKeys.length > 0) {
+                <div class="keyring">
+                  @for (inv of userKeys; track inv) {
+                    <button type="button" class="key-orb" (click)="openUnboxingModal(inv.key)">
+                      <span class="key-orb-ring" [style.boxShadow]="'0 0 22px ' + (inv.key.color || '#ff4b3e') + '99'" [style.backgroundColor]="inv.key.color || '#ff4b3e'">
+                        <i [class]="inv.key.icon"></i>
+                      </span>
+                      <span class="key-count">x{{ inv.quantity }}</span>
+                      <span class="key-name">{{ inv.key.name }}</span>
+                    </button>
+                  }
+                </div>
+              }
+              @if (userKeys.length === 0) {
+                <div class="keyring-empty">
+                  Aucune clé en poche – terminez une corvée pour en gagner une.
+                </div>
+              }
+            </header>
 
-    <!-- Keyring -->
-    <div class="keyring" *ngIf="userKeys.length > 0">
-      <button type="button" class="key-orb" *ngFor="let inv of userKeys" (click)="openUnboxingModal(inv.key)">
-        <span class="key-orb-ring" [style.boxShadow]="'0 0 22px ' + (inv.key.color || '#ff4b3e') + '99'" [style.backgroundColor]="inv.key.color || '#ff4b3e'">
-          <i [class]="inv.key.icon"></i>
-        </span>
-        <span class="key-count">x{{ inv.quantity }}</span>
-        <span class="key-name">{{ inv.key.name }}</span>
-      </button>
-    </div>
-    <div class="keyring-empty" *ngIf="userKeys.length === 0">
-      Aucune clé en poche – terminez une corvée pour en gagner une.
-    </div>
-  </header>
+            <!-- ================= CONTROLS ================= -->
+            <div class="controls-row">
+              <nav class="tab-row">
+                @for (col of collections; track col) {
+                  <button
+                    (click)="selectCollection(col.id)"
+                    type="button"
+                    class="tab-chip"
+                    [class.active]="selectedCollectionId === col.id"
+                    [class.tab-completed]="col.ownedItemsCount >= col.totalItemsCount && col.totalItemsCount > 0">
+                    @if (col.ownedItemsCount >= col.totalItemsCount && col.totalItemsCount > 0) {
+                      <i class="pi pi-crown text-amber-400 mr-1"></i>
+                    }
+                    <span>{{ col.name }}</span>
+                    <em>{{ col.ownedItemsCount }}/{{ col.totalItemsCount }}</em>
+                  </button>
+                }
+              </nav>
 
-  <!-- ================= CONTROLS ================= -->
-  <div class="controls-row">
-    <nav class="tab-row">
-      <button *ngFor="let col of collections"
-              (click)="selectCollection(col.id)"
-              type="button"
-              class="tab-chip"
-              [class.active]="selectedCollectionId === col.id"
-              [class.tab-completed]="col.ownedItemsCount >= col.totalItemsCount && col.totalItemsCount > 0">
-        <i *ngIf="col.ownedItemsCount >= col.totalItemsCount && col.totalItemsCount > 0" class="pi pi-crown text-amber-400 mr-1"></i>
-        <span>{{ col.name }}</span>
-        <em>{{ col.ownedItemsCount }}/{{ col.totalItemsCount }}</em>
-      </button>
-    </nav>
+              <!-- Inspection Partner Capsule -->
+              @if (canInspectPartner && householdMembers.length > 1) {
+                <div class="member-capsule">
+                  @for (member of householdMembers; track member) {
+                    <button
+                      type="button"
+                      class="member-pill"
+                      [class.active]="viewingUserId === member.id"
+                      (click)="switchMemberView(member.id)">
+                      <img [src]="member.imageUrl || 'assets/placeholder.jpg'" [alt]="member.name" class="member-avatar">
+                      <span class="member-name">{{ isCurrentMember(member.id) ? 'Mon Registre' : member.name }}</span>
+                      @if (!isCurrentMember(member.id)) {
+                        <i class="pi pi-eye member-icon"></i>
+                      }
+                    </button>
+                  }
+                </div>
+              }
+            </div>
 
-    <!-- Inspection Partner Capsule -->
-    <div class="member-capsule" *ngIf="canInspectPartner && householdMembers.length > 1">
-      <button *ngFor="let member of householdMembers"
-              type="button"
-              class="member-pill"
-              [class.active]="viewingUserId === member.id"
-              (click)="switchMemberView(member.id)">
-        <img [src]="member.imageUrl || 'assets/placeholder.jpg'" [alt]="member.name" class="member-avatar">
-        <span class="member-name">{{ isCurrentMember(member.id) ? 'Mon Registre' : member.name }}</span>
-        <i *ngIf="!isCurrentMember(member.id)" class="pi pi-eye member-icon"></i>
-      </button>
-    </div>
-  </div>
+            <!-- ================= SEARCH & STATUS FILTERS ================= -->
+            <section class="filter-bar">
+              <div class="filter-top-row">
+                <!-- Search Input -->
+                <div class="search-field-wrap">
+                  <i class="pi pi-search search-icon"></i>
+                  <input type="text"
+                    pInputText
+                    [(ngModel)]="searchQuery"
+                    (ngModelChange)="applyFilters()"
+                    placeholder="Rechercher par nom de personnage, N°..."
+                    class="pokedex-search-input" />
+                    @if (searchQuery) {
+                      <button type="button" class="clear-search-icon-btn" (click)="clearSearch()">
+                        <i class="pi pi-times"></i>
+                      </button>
+                    }
+                  </div>
 
-  <!-- ================= SEARCH & STATUS FILTERS ================= -->
-  <section class="filter-bar">
-    <div class="filter-top-row">
-      <!-- Search Input -->
-      <div class="search-field-wrap">
-        <i class="pi pi-search search-icon"></i>
-        <input type="text"
-               pInputText
-               [(ngModel)]="searchQuery"
-               (ngModelChange)="applyFilters()"
-               placeholder="Rechercher par nom de personnage, N°..."
-               class="pokedex-search-input" />
-        <button *ngIf="searchQuery" type="button" class="clear-search-icon-btn" (click)="clearSearch()">
-          <i class="pi pi-times"></i>
-        </button>
-      </div>
+                  <!-- 1.C: Filtre d'état 3 crans (Toutes / Débloquées / Manquantes) -->
+                  <div class="status-segmented-control">
+                    <button type="button" class="status-seg-btn" [class.active]="statusFilter === 'ALL'" (click)="setStatusFilter('ALL')">
+                      <span>Toutes</span>
+                      <span class="seg-count">{{ cards.length }}</span>
+                    </button>
+                    <button type="button" class="status-seg-btn" [class.active]="statusFilter === 'UNLOCKED'" (click)="setStatusFilter('UNLOCKED')">
+                      <span>Débloquées</span>
+                      <span class="seg-count">{{ unlockedCardsCount }}</span>
+                    </button>
+                    <button type="button" class="status-seg-btn" [class.active]="statusFilter === 'LOCKED'" (click)="setStatusFilter('LOCKED')">
+                      <span>Manquantes</span>
+                      <span class="seg-count">{{ missingCardsCount }}</span>
+                    </button>
+                  </div>
+                </div>
 
-      <!-- 1.C: Filtre d'état 3 crans (Toutes / Débloquées / Manquantes) -->
-      <div class="status-segmented-control">
-        <button type="button" class="status-seg-btn" [class.active]="statusFilter === 'ALL'" (click)="setStatusFilter('ALL')">
-          <span>Toutes</span>
-          <span class="seg-count">{{ cards.length }}</span>
-        </button>
-        <button type="button" class="status-seg-btn" [class.active]="statusFilter === 'UNLOCKED'" (click)="setStatusFilter('UNLOCKED')">
-          <span>Débloquées</span>
-          <span class="seg-count">{{ unlockedCardsCount }}</span>
-        </button>
-        <button type="button" class="status-seg-btn" [class.active]="statusFilter === 'LOCKED'" (click)="setStatusFilter('LOCKED')">
-          <span>Manquantes</span>
-          <span class="seg-count">{{ missingCardsCount }}</span>
-        </button>
-      </div>
-    </div>
+                <!-- Raretés -->
+                @if (availableRarities.length > 0) {
+                  <div class="rarity-filter-row">
+                    <button type="button" class="rarity-chip" [class.active]="selectedRarityId === null" (click)="selectRarity(null)">
+                      <span>Toutes</span>
+                      <span class="rarity-badge-count">{{ cards.length }}</span>
+                    </button>
+                    @for (r of availableRarities; track r) {
+                      <button
+                        type="button"
+                        class="rarity-chip"
+                        [class.active]="selectedRarityId === r.id"
+                        [style.--chip-border-color]="r.borderColor"
+                        [style.--chip-glow]="r.borderColor + '60'"
+                        [style.--chip-active-bg]="r.badgeColor + '30'"
+                        (click)="selectRarity(r.id)">
+                        <span class="rarity-dot" [style.backgroundColor]="r.badgeColor" [style.boxShadow]="'0 0 8px ' + r.borderColor"></span>
+                        <span>{{ r.name }}</span>
+                        <span class="rarity-badge-count">{{ r.count }}</span>
+                      </button>
+                    }
+                  </div>
+                }
 
-    <!-- Raretés -->
-    <div class="rarity-filter-row" *ngIf="availableRarities.length > 0">
-      <button type="button" class="rarity-chip" [class.active]="selectedRarityId === null" (click)="selectRarity(null)">
-        <span>Toutes</span>
-        <span class="rarity-badge-count">{{ cards.length }}</span>
-      </button>
-      <button *ngFor="let r of availableRarities"
-              type="button"
-              class="rarity-chip"
-              [class.active]="selectedRarityId === r.id"
-              [style.--chip-border-color]="r.borderColor"
-              [style.--chip-glow]="r.borderColor + '60'"
-              [style.--chip-active-bg]="r.badgeColor + '30'"
-              (click)="selectRarity(r.id)">
-        <span class="rarity-dot" [style.backgroundColor]="r.badgeColor" [style.boxShadow]="'0 0 8px ' + r.borderColor"></span>
-        <span>{{ r.name }}</span>
-        <span class="rarity-badge-count">{{ r.count }}</span>
-      </button>
-    </div>
+                @if (searchQuery || selectedRarityId !== null || statusFilter !== 'ALL') {
+                  <div class="filter-info-row">
+                    <span>Affichage : <strong>{{ filteredCards.length }}</strong> / {{ cards.length }} cartes</span>
+                    <button type="button" class="filter-reset-link" (click)="clearFilters()">
+                      <i class="pi pi-undo text-[10px] mr-1"></i>Réinitialiser les filtres
+                    </button>
+                  </div>
+                }
+              </section>
 
-    <div class="filter-info-row" *ngIf="searchQuery || selectedRarityId !== null || statusFilter !== 'ALL'">
-      <span>Affichage : <strong>{{ filteredCards.length }}</strong> / {{ cards.length }} cartes</span>
-      <button type="button" class="filter-reset-link" (click)="clearFilters()">
-        <i class="pi pi-undo text-[10px] mr-1"></i>Réinitialiser les filtres
-      </button>
-    </div>
-  </section>
+              <!-- ================= 3.B: SKELETON LOADERS ================= -->
+              @if (isLoadingCards) {
+                <div class="card-grid">
+                  @for (i of [1,2,3,4,5,6,7,8,9,10]; track i) {
+                    <div class="skeleton-card">
+                      <div class="skeleton-shimmer skeleton-thumb"></div>
+                      <div class="skeleton-shimmer skeleton-title"></div>
+                      <div class="skeleton-shimmer skeleton-sub"></div>
+                    </div>
+                  }
+                </div>
+              }
 
-  <!-- ================= 3.B: SKELETON LOADERS ================= -->
-  <div *ngIf="isLoadingCards" class="card-grid">
-    <div *ngFor="let i of [1,2,3,4,5,6,7,8,9,10]" class="skeleton-card">
-      <div class="skeleton-shimmer skeleton-thumb"></div>
-      <div class="skeleton-shimmer skeleton-title"></div>
-      <div class="skeleton-shimmer skeleton-sub"></div>
-    </div>
-  </div>
+              <!-- ================= CARD GRID ================= -->
+              @if (!isLoadingCards) {
+                <div class="card-grid">
+                  @for (card of filteredCards; track card) {
+                    <div
+                      class="s-card"
+                      [class.locked]="!card.unlocked"
+                      [ngClass]="card.unlocked ? getCardEffectClasses(card) : ''"
+                      [style.borderColor]="card.unlocked ? card.rarity.borderColor : 'transparent'"
+                      (click)="inspectCard(card)">
+                      <span class="s-card-number">N&deg;{{ card.itemNumber.toString().padStart(3, '0') }}</span>
+                      @if (card.unlocked && card.count > 1) {
+                        <span class="s-card-tally">x{{ card.count }}</span>
+                      }
+                      <div class="s-card-art">
+                        @if (card.unlocked && card.imageUrl) {
+                          <img [src]="card.imageUrl" [alt]="card.name">
+                        }
+                        @if (!card.unlocked) {
+                          <div class="s-card-locked">
+                            <span class="locked-pulse"></span>
+                            <span class="locked-mark">?</span>
+                          </div>
+                        }
+                        @if (card.unlocked) {
+                          <span class="s-card-badge" [style.backgroundColor]="card.rarity.badgeColor">{{ card.rarity.name }}</span>
+                        }
+                        @if (card.unlocked) {
+                          <div class="s-card-fade"></div>
+                        }
+                      </div>
+                      <div class="s-card-name">
+                        <h3>{{ card.unlocked ? card.name : '???' }}</h3>
+                        <p>{{ card.unlocked ? (card.subtitle || 'Shinobi') : 'Identité inconnue' }}</p>
+                      </div>
+                    </div>
+                  }
+                  <!-- Empty Search State -->
+                  @if (filteredCards.length === 0) {
+                    <div class="empty-search-state">
+                      <div class="empty-search-icon"><i class="pi pi-search"></i></div>
+                      <h3>Aucun personnage trouvé</h3>
+                      <p>Aucune carte ne correspond à vos critères de recherche.</p>
+                      <button type="button" class="reset-filter-btn" (click)="clearFilters()">
+                        <i class="pi pi-undo"></i> Réinitialiser les filtres
+                      </button>
+                    </div>
+                  }
+                </div>
+              }
+            </div>
 
-  <!-- ================= CARD GRID ================= -->
-  <div *ngIf="!isLoadingCards" class="card-grid">
-  <div *ngFor="let card of filteredCards"
-          class="s-card"
-          [class.locked]="!card.unlocked"
-          [ngClass]="card.unlocked ? getCardEffectClasses(card) : ''"
-          [style.borderColor]="card.unlocked ? card.rarity.borderColor : 'transparent'"
-          (click)="inspectCard(card)">
-      <span class="s-card-number">N&deg;{{ card.itemNumber.toString().padStart(3, '0') }}</span>
-      <span *ngIf="card.unlocked && card.count > 1" class="s-card-tally">x{{ card.count }}</span>
-      <div class="s-card-art">
-        <img *ngIf="card.unlocked && card.imageUrl" [src]="card.imageUrl" [alt]="card.name">
-        <div *ngIf="!card.unlocked" class="s-card-locked">
-          <span class="locked-pulse"></span>
-          <span class="locked-mark">?</span>
-        </div>
-        <span *ngIf="card.unlocked" class="s-card-badge" [style.backgroundColor]="card.rarity.badgeColor">{{ card.rarity.name }}</span>
-        <div *ngIf="card.unlocked" class="s-card-fade"></div>
-      </div>
-      <div class="s-card-name">
-        <h3>{{ card.unlocked ? card.name : '???' }}</h3>
-        <p>{{ card.unlocked ? (card.subtitle || 'Shinobi') : 'Identité inconnue' }}</p>
-      </div>
-    </div>
+            <!-- ================= VRAIE DÉCHIRURE DE BOOSTER TCG ================ -->
+            <p-dialog [(visible)]="showUnboxingDialog"
+              [modal]="true"
+              [dismissableMask]="packStage === 'IDLE' || packStage === 'REVEALED'"
+              [closable]="packStage === 'IDLE' || packStage === 'REVEALED'"
+              styleClass="dark-modal unbox-modal"
+              [style]="{width: '95vw', maxWidth: '440px'}"
+              [showHeader]="false">
 
-    <!-- Empty Search State -->
-    <div *ngIf="filteredCards.length === 0" class="empty-search-state">
-      <div class="empty-search-icon"><i class="pi pi-search"></i></div>
-      <h3>Aucun personnage trouvé</h3>
-      <p>Aucune carte ne correspond à vos critères de recherche.</p>
-      <button type="button" class="reset-filter-btn" (click)="clearFilters()">
-        <i class="pi pi-undo"></i> Réinitialiser les filtres
-      </button>
-    </div>
-  </div>
-</div>
+              <!-- Bouton de fermeture -->
+              @if (packStage === 'IDLE' || packStage === 'REVEALED') {
+                <button type="button"
+                  class="modal-close-btn"
+                  (click)="closeUnboxing()"
+                  aria-label="Fermer">
+                  <i class="pi pi-times"></i>
+                </button>
+              }
 
-<!-- ================= VRAIE DÉCHIRURE DE BOOSTER TCG ================ -->
-<p-dialog [(visible)]="showUnboxingDialog" 
-          [modal]="true" 
-          [dismissableMask]="packStage === 'IDLE' || packStage === 'REVEALED'"
-          [closable]="packStage === 'IDLE' || packStage === 'REVEALED'" 
-          styleClass="dark-modal unbox-modal" 
-          [style]="{width: '95vw', maxWidth: '440px'}" 
-          [showHeader]="false">
+              <div class="tcg-rip-arena">
+                <!-- Nébuleuse Cosmique arrière-plan -->
+                <div class="arena-nebula"></div>
 
-  <!-- Bouton de fermeture -->
-  <button type="button" 
-          class="modal-close-btn" 
-          *ngIf="packStage === 'IDLE' || packStage === 'REVEALED'"
-          (click)="closeUnboxing()"
-          aria-label="Fermer">
-    <i class="pi pi-times"></i>
-  </button>
-
-  <div class="tcg-rip-arena">
-    <!-- Nébuleuse Cosmique arrière-plan -->
-    <div class="arena-nebula"></div>
-
-    <!-- ================= SCÈNE 1 : LE PACK EN COURS DE DÉCHIRURE ================= -->
-    <div *ngIf="packStage === 'IDLE' || packStage === 'TEARING' || packStage === 'EXTRACTING'" 
-         class="rip-stage">
-      
-      <div #packElement 
-           class="foil-booster-pack" 
-           [class.extracting]="packStage === 'EXTRACTING'">
-
-        <div class="inner-peek-card" 
-             [style.transform]="packStage === 'EXTRACTING' ? 'translateY(-160px) scale(1.05)' : 'translateY(0)'">
-          <div class="card-back-pattern-mini">
-            <i class="pi pi-sparkles text-amber-300 animate-pulse text-2xl"></i>
-          </div>
-        </div>
-
-        <div class="foil-top-cap" 
-             [class.torn-off]="packStage === 'EXTRACTING'"
+                <!-- ================= SCÈNE 1 : LE PACK EN COURS DE DÉCHIRURE ================= -->
+                @if (packStage === 'IDLE' || packStage === 'TEARING' || packStage === 'EXTRACTING') {
+                  <div
+                    class="rip-stage">
+                    <div #packElement
+                      class="foil-booster-pack"
+                      [class.extracting]="packStage === 'EXTRACTING'">
+                      <div class="inner-peek-card"
+                        [style.transform]="packStage === 'EXTRACTING' ? 'translateY(-160px) scale(1.05)' : 'translateY(0)'">
+                        <div class="card-back-pattern-mini">
+                          <i class="pi pi-sparkles text-amber-300 animate-pulse text-2xl"></i>
+                        </div>
+                      </div>
+                      <div class="foil-top-cap"
+                        [class.torn-off]="packStage === 'EXTRACTING'"
              [style.transform]="packStage !== 'EXTRACTING' && tearProgress > 0 
                ? ('rotateZ(-' + (tearProgress * 0.22) + 'deg) translateY(-' + (tearProgress * 0.25) + 'px) rotateX(' + (tearProgress * 0.3) + 'deg)') 
                : ''">
-          <div class="metallic-crimp top"></div>
-          <div class="jagged-foil-edge top-edge" *ngIf="tearProgress > 0"></div>
-        </div>
+                        <div class="metallic-crimp top"></div>
+                        @if (tearProgress > 0) {
+                          <div class="jagged-foil-edge top-edge"></div>
+                        }
+                      </div>
+                      <div class="pack-tear-zone"
+                        (mousedown)="startTear($event, packElement)"
+                        (mousemove)="moveTear($event, packElement)"
+                        (mouseup)="endTear()"
+                        (touchstart)="startTear($event, packElement)"
+                        (touchmove)="moveTear($event, packElement)"
+                        (touchend)="endTear()"
+                        (dblclick)="quickRip()">
+                        @if (tearProgress === 0) {
+                          <div class="tear-guideline">
+                            <i class="fa-solid fa-scissors guideline-icon animate-pulse"></i>
+                            <span>Glissez pour déchirer</span>
+                          </div>
+                        }
+                        @if (tearProgress > 0) {
+                          <div class="active-tear-slit" [style.width.%]="tearProgress">
+                            <span class="tear-spark-emitter"></span>
+                          </div>
+                        }
+                      </div>
+                      <div class="foil-bottom-body" [style.borderColor]="activeKeyToOpen?.color || '#ffd166'">
+                        @if (tearProgress > 0) {
+                          <div class="jagged-foil-edge bottom-edge"></div>
+                        }
+                        <div class="booster-artwork">
+                          <div class="booster-emblem"
+                            [style.borderColor]="activeKeyToOpen?.color || '#ff4b3e'"
+                            [style.boxShadow]="'0 0 25px ' + (activeKeyToOpen?.color || '#ff4b3e') + '90'">
+                            <i [class]="activeKeyToOpen?.icon || 'fa-solid fa-scroll'" [style.color]="activeKeyToOpen?.color || '#ffd166'"></i>
+                          </div>
+                          <h3 class="booster-name">{{ activeKeyToOpen?.blindBox?.name || 'Sceau Mystérieux' }}</h3>
+                          <span class="booster-collection">{{ activeKeyToOpen?.blindBox?.collection?.name || 'Registre des Ombres' }}</span>
+                        </div>
+                        <div class="metallic-crimp bottom"></div>
+                      </div>
+                    </div>
+                    <div class="rip-hint">
+                      @if (packStage === 'IDLE') {
+                        <p><i class="fa-solid fa-arrow-right-long mr-1"></i> Balayez le haut du paquet pour le fendre</p>
+                      }
+                      @if (packStage === 'TEARING') {
+                        <p class="tearing-text">Déchirure en cours : <strong>{{ tearProgress | number:'1.0-0' }}%</strong></p>
+                      }
+                      @if (packStage === 'EXTRACTING') {
+                        <p class="burst-text"><i class="pi pi-spin pi-spinner mr-1"></i> Révélation...</p>
+                      }
+                    </div>
+                  </div>
+                }
 
-        <div class="pack-tear-zone"
-             (mousedown)="startTear($event, packElement)"
-             (mousemove)="moveTear($event, packElement)"
-             (mouseup)="endTear()"
-             (touchstart)="startTear($event, packElement)"
-             (touchmove)="moveTear($event, packElement)"
-             (touchend)="endTear()"
-             (dblclick)="quickRip()">
-          
-          <div class="tear-guideline" *ngIf="tearProgress === 0">
-            <i class="fa-solid fa-scissors guideline-icon animate-pulse"></i>
-            <span>Glissez pour déchirer</span>
-          </div>
-
-          <div class="active-tear-slit" [style.width.%]="tearProgress" *ngIf="tearProgress > 0">
-            <span class="tear-spark-emitter"></span>
-          </div>
-        </div>
-
-        <div class="foil-bottom-body" [style.borderColor]="activeKeyToOpen?.color || '#ffd166'">
-          <div class="jagged-foil-edge bottom-edge" *ngIf="tearProgress > 0"></div>
-
-          <div class="booster-artwork">
-            <div class="booster-emblem" 
-                 [style.borderColor]="activeKeyToOpen?.color || '#ff4b3e'"
-                 [style.boxShadow]="'0 0 25px ' + (activeKeyToOpen?.color || '#ff4b3e') + '90'">
-              <i [class]="activeKeyToOpen?.icon || 'fa-solid fa-scroll'" [style.color]="activeKeyToOpen?.color || '#ffd166'"></i>
-            </div>
-            <h3 class="booster-name">{{ activeKeyToOpen?.blindBox?.name || 'Sceau Mystérieux' }}</h3>
-            <span class="booster-collection">{{ activeKeyToOpen?.blindBox?.collection?.name || 'Registre des Ombres' }}</span>
-          </div>
-          <div class="metallic-crimp bottom"></div>
-        </div>
-
-      </div>
-
-      <div class="rip-hint">
-        <p *ngIf="packStage === 'IDLE'"><i class="fa-solid fa-arrow-right-long mr-1"></i> Balayez le haut du paquet pour le fendre</p>
-        <p *ngIf="packStage === 'TEARING'" class="tearing-text">Déchirure en cours : <strong>{{ tearProgress | number:'1.0-0' }}%</strong></p>
-        <p *ngIf="packStage === 'EXTRACTING'" class="burst-text"><i class="pi pi-spin pi-spinner mr-1"></i> Révélation...</p>
-      </div>
-    </div>
-
-    <!-- ================= SCÈNE 2 : SUSPENSE 3D ================= -->
-    <div *ngIf="packStage === 'SUSPENSE' || packStage === 'REVEALED'" class="reveal-stage animate-fadein">
-      
-      <div class="reveal-banner" *ngIf="revealResult">
-        <span *ngIf="revealResult.isNew || $any(revealResult).new" class="reveal-flag new">
-          <i class="pi pi-sparkles mr-1"></i> Nouveau au registre !
-        </span>
-        <span *ngIf="!(revealResult.isNew || $any(revealResult).new)" class="reveal-flag dup">
-          Déjà répertorié &bull; x{{ revealResult.count }}
-        </span>
-      </div>
-
-      <div #cardContainer
-           class="floating-card-scene"
-           [class.flipped]="isCardFlipped"
-           (mousemove)="onCardMouseMove($event, cardContainer)"
-           (mouseleave)="onCardMouseLeave()"
-           (click)="flipRevealedCard()">
-
-        <div class="card-inner-3d" 
+                <!-- ================= SCÈNE 2 : SUSPENSE 3D ================= -->
+                @if (packStage === 'SUSPENSE' || packStage === 'REVEALED') {
+                  <div class="reveal-stage animate-fadein">
+                    @if (revealResult) {
+                      <div class="reveal-banner">
+                        @if (revealResult.isNew || $any(revealResult).new) {
+                          <span class="reveal-flag new">
+                            <i class="pi pi-sparkles mr-1"></i> Nouveau au registre !
+                          </span>
+                        }
+                        @if (!(revealResult.isNew || $any(revealResult).new)) {
+                          <span class="reveal-flag dup">
+                            Déjà répertorié &bull; x{{ revealResult.count }}
+                          </span>
+                        }
+                      </div>
+                    }
+                    <div #cardContainer
+                      class="floating-card-scene"
+                      [class.flipped]="isCardFlipped"
+                      (mousemove)="onCardMouseMove($event, cardContainer)"
+                      (mouseleave)="onCardMouseLeave()"
+                      (click)="flipRevealedCard()">
+                      <div class="card-inner-3d"
              [style.transform]="isCardFlipped 
                ? 'rotateY(180deg)' 
                : 'perspective(900px) rotateX(' + cardTiltX + 'deg) rotateY(' + cardTiltY + 'deg)'">
-          
-          <div class="card-face card-back"
-               [style.--rarity-glow]="revealResult?.item?.rarity?.borderColor || '#ffd166'">
-            <div class="card-back-frame">
-              <div class="mystery-seal-core">
-                <i class="pi pi-sparkles seal-glyph"></i>
+                        <div class="card-face card-back"
+                          [style.--rarity-glow]="revealResult?.item?.rarity?.borderColor || '#ffd166'">
+                          <div class="card-back-frame">
+                            <div class="mystery-seal-core">
+                              <i class="pi pi-sparkles seal-glyph"></i>
+                            </div>
+                            <span class="tap-reveal-prompt">Touchez pour retourner</span>
+                          </div>
+                        </div>
+                        @if (revealResult) {
+                          <div
+                            class="card-face card-front s-card reveal-card"
+                            [style.borderColor]="revealResult?.item?.rarity?.borderColor"
+                            [ngClass]="getCardEffectClasses(revealResult.item)">
+                            <span class="s-card-number">N&deg;{{ (revealResult.item.itemNumber || 1).toString().padStart(3, '0') }}</span>
+                            <div class="s-card-art">
+                              <img [src]="revealResult.item.imageUrl || 'assets/placeholder.jpg'" [alt]="revealResult.item.name">
+                              <span class="s-card-badge" [style.backgroundColor]="revealResult?.item?.rarity?.badgeColor">
+                                {{ revealResult?.item?.rarity?.name }}
+                              </span>
+                              <div class="s-card-fade"></div>
+                            </div>
+                            <div class="s-card-name">
+                              <h3>{{ revealResult.item.name }}</h3>
+                              <p>{{ revealResult.item.subtitle || 'Shinobi' }}</p>
+                            </div>
+                          </div>
+                        }
+                      </div>
+                    </div>
+                    @if (isCardFlipped) {
+                      <div class="reveal-actions">
+                        @if (revealResult && revealResult.remainingKeys > 0) {
+                          <p-button
+                            pRipple
+                            label="Ouvrir un autre ({{ revealResult.remainingKeys }} restantes)"
+                            icon="pi pi-sparkles"
+                            class="p-button-primary p-button-rounded font-bold w-full"
+                            (click)="openAnother()">
+                          </p-button>
+                        }
+                        <p-button pRipple
+                          label="Consigner au registre"
+                          icon="pi pi-check"
+                          class="p-button-secondary p-button-rounded font-bold w-full"
+                          (click)="closeUnboxing()">
+                        </p-button>
+                      </div>
+                    }
+                  </div>
+                }
               </div>
-              <span class="tap-reveal-prompt">Touchez pour retourner</span>
-            </div>
-          </div>
+            </p-dialog>
 
-          <div *ngIf="revealResult" 
-               class="card-face card-front s-card reveal-card"
-              [style.borderColor]="revealResult?.item?.rarity?.borderColor"
-              [ngClass]="getCardEffectClasses(revealResult.item)">
-            
-            <span class="s-card-number">N&deg;{{ (revealResult.item.itemNumber || 1).toString().padStart(3, '0') }}</span>
-            
-            <div class="s-card-art">
-              <img [src]="revealResult.item.imageUrl || 'assets/placeholder.jpg'" [alt]="revealResult.item.name">
-              <span class="s-card-badge" [style.backgroundColor]="revealResult?.item?.rarity?.badgeColor">
-                {{ revealResult?.item?.rarity?.name }}
-              </span>
-              <div class="s-card-fade"></div>
-            </div>
+            <!-- ================= 1.D: MODALE FORGE ================= -->
+            <p-dialog [(visible)]="showForgeDialog"
+              [modal]="true"
+              [dismissableMask]="!isForging"
+              header="Forge des Ombres (Recyclage)"
+              styleClass="dark-modal"
+              [style]="{width: '94vw', maxWidth: '520px'}">
+              <div class="forge-body">
+                <p class="forge-intro">
+                  Sacrifiez <strong>3 cartes en double</strong> pour forger immédiatement <strong>1 clé de coffre</strong>.
+                </p>
 
-            <div class="s-card-name">
-              <h3>{{ revealResult.item.name }}</h3>
-              <p>{{ revealResult.item.subtitle || 'Shinobi' }}</p>
-            </div>
-          </div>
+                <div class="forge-key-select">
+                  <label class="text-xs font-bold text-surface-400 uppercase">Clé à forger :</label>
+                  <p-select [options]="forgeKeyOptions"
+                    [(ngModel)]="forgeTargetKeyId"
+                    optionLabel="label"
+                    optionValue="value"
+                    placeholder="Sélectionnez une clé à forger..."
+                    styleClass="w-full !rounded-2xl"
+                    appendTo="body">
+                  </p-select>
+                </div>
 
-        </div>
-      </div>
+                <div class="forge-duplicates-grid">
+                  @for (d of duplicateCards; track d) {
+                    <div
+                      class="forge-dup-item"
+                      [class.selected]="selectedDuplicateIds.includes(d.id)"
+                      (click)="toggleSelectDuplicate(d)">
+                      <img [src]="d.imageUrl || 'assets/placeholder.jpg'" [alt]="d.name">
+                      <span class="dup-badge">x{{ d.count }}</span>
+                      <span class="dup-name">{{ d.name }}</span>
+                      @if (selectedDuplicateIds.includes(d.id)) {
+                        <div class="select-check">
+                          <i class="pi pi-check"></i>
+                        </div>
+                      }
+                    </div>
+                  }
+                </div>
 
-      <div class="reveal-actions" *ngIf="isCardFlipped">
-        <button *ngIf="revealResult && revealResult.remainingKeys > 0"
-                pButton pRipple
-                label="Ouvrir un autre ({{ revealResult.remainingKeys }} restantes)"
-                icon="pi pi-sparkles"
-                class="p-button-primary p-button-rounded font-bold w-full"
-                (click)="openAnother()">
-        </button>
-        <button pButton pRipple
-                label="Consigner au registre"
-                icon="pi pi-check"
-                class="p-button-secondary p-button-rounded font-bold w-full"
-                (click)="closeUnboxing()">
-        </button>
-      </div>
+                <div class="forge-footer">
+                  <span class="text-xs font-bold text-surface-400">
+                    Sélectionnés : <strong>{{ selectedDuplicateIds.length }} / 3</strong>
+                  </span>
+                  <p-button pRipple
+                    label="Forger la Clé"
+                    icon="fa-solid fa-fire"
+                    class="p-button-warning p-button-rounded font-bold"
+                    [loading]="isForging"
+                    [disabled]="selectedDuplicateIds.length !== 3 || isForging"
+                    (click)="confirmRecycle()">
+                  </p-button>
+                </div>
+              </div>
+            </p-dialog>
 
-    </div>
-  </div>
-</p-dialog>
-
-<!-- ================= 1.D: MODALE FORGE ================= -->
-<p-dialog [(visible)]="showForgeDialog" 
-          [modal]="true" 
-          [dismissableMask]="!isForging"
-          header="Forge des Ombres (Recyclage)" 
-          styleClass="dark-modal" 
-          [style]="{width: '94vw', maxWidth: '520px'}">
-  <div class="forge-body">
-    <p class="forge-intro">
-      Sacrifiez <strong>3 cartes en double</strong> pour forger immédiatement <strong>1 clé de coffre</strong>.
-    </p>
-
-    <div class="forge-key-select">
-      <label class="text-xs font-bold text-surface-400 uppercase">Clé à forger :</label>
-      <p-dropdown [options]="forgeKeyOptions" 
-                  [(ngModel)]="forgeTargetKeyId" 
-                  optionLabel="label" 
-                  optionValue="value" 
-                  placeholder="Sélectionnez une clé à forger..."
-                  styleClass="w-full !rounded-2xl" 
-                  appendTo="body">
-      </p-dropdown>
-    </div>
-
-    <div class="forge-duplicates-grid">
-      <div *ngFor="let d of duplicateCards" 
-           class="forge-dup-item"
-           [class.selected]="selectedDuplicateIds.includes(d.id)"
-           (click)="toggleSelectDuplicate(d)">
-        <img [src]="d.imageUrl || 'assets/placeholder.jpg'" [alt]="d.name">
-        <span class="dup-badge">x{{ d.count }}</span>
-        <span class="dup-name">{{ d.name }}</span>
-        <div class="select-check" *ngIf="selectedDuplicateIds.includes(d.id)">
-          <i class="pi pi-check"></i>
-        </div>
-      </div>
-    </div>
-
-    <div class="forge-footer">
-      <span class="text-xs font-bold text-surface-400">
-        Sélectionnés : <strong>{{ selectedDuplicateIds.length }} / 3</strong>
-      </span>
-      <button pButton pRipple 
-              label="Forger la Clé" 
-              icon="fa-solid fa-fire" 
-              class="p-button-warning p-button-rounded font-bold" 
-              [loading]="isForging"
-              [disabled]="selectedDuplicateIds.length !== 3 || isForging"
-              (click)="confirmRecycle()">
-      </button>
-    </div>
-  </div>
-</p-dialog>
-
-<!-- ================= DETAIL MODAL ================= -->
-<p-dialog [(visible)]="showDetailDialog" 
-          [modal]="true" 
-          [dismissableMask]="true"
-          styleClass="dark-modal" 
-          [style]="{width: '90vw', maxWidth: '420px'}" 
-          header="Fiche du dossier">
-  <div *ngIf="inspectedCard" class="detail-body">
-<div class="s-card detail-card"
-         [ngClass]="getCardEffectClasses(inspectedCard)"
-         [style.borderColor]="inspectedCard.rarity.borderColor">
-      <span class="s-card-number">N&deg;{{ inspectedCard.itemNumber.toString().padStart(3, '0') }}</span>
-      <div class="s-card-art detail-art">
-        <img [src]="inspectedCard.imageUrl" [alt]="inspectedCard.name">
-        <span class="s-card-badge" [style.backgroundColor]="inspectedCard.rarity.badgeColor">
-          {{ inspectedCard.rarity.name }}
-        </span>
-        <div class="s-card-fade"></div>
-      </div>
-      <div class="s-card-name">
-        <h3>{{ inspectedCard.name }}</h3>
-        <p>{{ inspectedCard.subtitle || 'Shinobi' }}</p>
-      </div>
-    </div>
-    <p class="detail-notes">{{ inspectedCard.description || 'Aucune note au dossier.' }}</p>
-    <div class="detail-footer">
-      <span>Recruté le {{ inspectedCard.firstObtainedDate | date:'mediumDate' }}</span>
-      <span>Possédé : x{{ inspectedCard.count }}</span>
-    </div>
-  </div>
-</p-dialog>
+            <!-- ================= DETAIL MODAL ================= -->
+            <p-dialog [(visible)]="showDetailDialog"
+              [modal]="true"
+              [dismissableMask]="true"
+              styleClass="dark-modal"
+              [style]="{width: '90vw', maxWidth: '420px'}"
+              header="Fiche du dossier">
+              @if (inspectedCard) {
+                <div class="detail-body">
+                  <div class="s-card detail-card"
+                    [ngClass]="getCardEffectClasses(inspectedCard)"
+                    [style.borderColor]="inspectedCard.rarity.borderColor">
+                    <span class="s-card-number">N&deg;{{ inspectedCard.itemNumber.toString().padStart(3, '0') }}</span>
+                    <div class="s-card-art detail-art">
+                      <img [src]="inspectedCard.imageUrl" [alt]="inspectedCard.name">
+                      <span class="s-card-badge" [style.backgroundColor]="inspectedCard.rarity.badgeColor">
+                        {{ inspectedCard.rarity.name }}
+                      </span>
+                      <div class="s-card-fade"></div>
+                    </div>
+                    <div class="s-card-name">
+                      <h3>{{ inspectedCard.name }}</h3>
+                      <p>{{ inspectedCard.subtitle || 'Shinobi' }}</p>
+                    </div>
+                  </div>
+                  <p class="detail-notes">{{ inspectedCard.description || 'Aucune note au dossier.' }}</p>
+                  <div class="detail-footer">
+                    <span>Recruté le {{ inspectedCard.firstObtainedDate | date:'mediumDate' }}</span>
+                    <span>Possédé : x{{ inspectedCard.count }}</span>
+                  </div>
+                </div>
+              }
+            </p-dialog>

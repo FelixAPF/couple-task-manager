@@ -1,26 +1,43 @@
-import { Component, inject, computed, OnInit, effect, signal } from '@angular/core';
+import {
+  Component,
+  inject,
+  computed,
+  OnInit,
+  effect,
+  signal,
+  ChangeDetectionStrategy,
+} from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule, ReactiveFormsModule, FormBuilder, Validators } from '@angular/forms';
+import {
+  FormsModule,
+  ReactiveFormsModule,
+  FormBuilder,
+  Validators,
+} from '@angular/forms';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { InputNumberModule } from 'primeng/inputnumber';
-import { CalendarModule } from 'primeng/calendar';
+import { DatePickerModule } from 'primeng/datepicker';
 import { SelectButtonModule } from 'primeng/selectbutton';
 import { AvatarModule } from 'primeng/avatar';
 import { TableModule } from 'primeng/table';
-import { TabViewModule } from 'primeng/tabview';
+import { TabsModule } from 'primeng/tabs';
 import { ChartModule } from 'primeng/chart';
 import { TooltipModule } from 'primeng/tooltip';
 import { TagModule } from 'primeng/tag';
 import { FinanceService } from '../../service/finance.service';
-import { ElectricityTransaction, HydroBill, ElectricityFund } from '../../model/finance.model';
+import {
+  ElectricityTransaction,
+  HydroBill,
+  ElectricityFund,
+} from '../../model/finance.model';
 import { RouterModule } from '@angular/router';
 
 export interface MonthlySummaryRow {
-  month: string;       // display label, e.g. "Sep 25"
-  monthIndex: number;  // 0-11
-  year: number;         // calendar year this slot falls in
+  month: string; // display label, e.g. "Sep 25"
+  monthIndex: number; // 0-11
+  year: number; // calendar year this slot falls in
   actualCost: number | null;
   kwh: number | null;
   paid: number;
@@ -42,7 +59,20 @@ interface BillMonthSegment {
   amount: number;
 }
 
-const MONTH_LABELS = ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Jul', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc'];
+const MONTH_LABELS = [
+  'Jan',
+  'Fév',
+  'Mar',
+  'Avr',
+  'Mai',
+  'Juin',
+  'Jul',
+  'Aoû',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Déc',
+];
 
 /** Assumed annual inflation applied to historical monthly-attributed amounts when projecting forward to the target cycle's year. */
 const PROJECTION_INFLATION_RATE = 0.02;
@@ -56,23 +86,44 @@ const PROJECTION_INFLATION_RATE = 0.02;
  * otherwise attribute their entire cost to a single month, leaving every other month in the
  * cycle with zero historical data to project from.
  */
-function distributeBillAcrossMonths(periodStart: Date, periodEnd: Date, amount: number): BillMonthSegment[] {
-  const totalDays = Math.max(1, (periodEnd.getTime() - periodStart.getTime()) / 86400000);
+function distributeBillAcrossMonths(
+  periodStart: Date,
+  periodEnd: Date,
+  amount: number
+): BillMonthSegment[] {
+  const totalDays = Math.max(
+    1,
+    (periodEnd.getTime() - periodStart.getTime()) / 86400000
+  );
   const ratePerDay = amount / totalDays;
   const segments: BillMonthSegment[] = [];
 
-  let cursor = new Date(periodStart.getFullYear(), periodStart.getMonth(), periodStart.getDate());
+  let cursor = new Date(
+    periodStart.getFullYear(),
+    periodStart.getMonth(),
+    periodStart.getDate()
+  );
 
   while (cursor.getTime() < periodEnd.getTime()) {
-    const nextMonthStart = new Date(cursor.getFullYear(), cursor.getMonth() + 1, 1);
-    const segmentEnd = nextMonthStart.getTime() < periodEnd.getTime() ? nextMonthStart : periodEnd;
-    const overlapDays = Math.max(0, (segmentEnd.getTime() - cursor.getTime()) / 86400000);
+    const nextMonthStart = new Date(
+      cursor.getFullYear(),
+      cursor.getMonth() + 1,
+      1
+    );
+    const segmentEnd =
+      nextMonthStart.getTime() < periodEnd.getTime()
+        ? nextMonthStart
+        : periodEnd;
+    const overlapDays = Math.max(
+      0,
+      (segmentEnd.getTime() - cursor.getTime()) / 86400000
+    );
 
     if (overlapDays > 0) {
       segments.push({
         year: cursor.getFullYear(),
         monthIndex: cursor.getMonth(),
-        amount: ratePerDay * overlapDays
+        amount: ratePerDay * overlapDays,
       });
     }
 
@@ -86,13 +137,26 @@ function distributeBillAcrossMonths(periodStart: Date, periodEnd: Date, amount: 
   selector: 'app-electricity-fund',
   standalone: true,
   imports: [
-    CommonModule, ReactiveFormsModule, FormsModule,
-    ButtonModule, DialogModule, InputTextModule,
-    InputNumberModule, CalendarModule, SelectButtonModule,
-    AvatarModule, TableModule, TabViewModule, ChartModule, RouterModule, TooltipModule, TagModule
+    CommonModule,
+    ReactiveFormsModule,
+    FormsModule,
+    ButtonModule,
+    DialogModule,
+    InputTextModule,
+    InputNumberModule,
+    DatePickerModule,
+    SelectButtonModule,
+    AvatarModule,
+    TableModule,
+    TabsModule,
+    ChartModule,
+    RouterModule,
+    TooltipModule,
+    TagModule,
   ],
   templateUrl: './electricity-fund.component.html',
-  styleUrl: './electricity-fund.component.css'
+  changeDetection: ChangeDetectionStrategy.Eager,
+  styleUrl: './electricity-fund.component.css',
 })
 export class ElectricityFundComponent implements OnInit {
   public financeService = inject(FinanceService);
@@ -167,7 +231,8 @@ export class ElectricityFundComponent implements OnInit {
     // For a cycle from Sept 2025 to Sept 2026, this gives exactly 12 months.
     const count = Math.max(
       1,
-      (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth())
+      (end.getFullYear() - start.getFullYear()) * 12 +
+        (end.getMonth() - start.getMonth())
     );
 
     const slots: CycleMonthSlot[] = [];
@@ -177,7 +242,9 @@ export class ElectricityFundComponent implements OnInit {
       slots.push({
         year: d.getFullYear(),
         monthIndex: d.getMonth(),
-        label: `${MONTH_LABELS[d.getMonth()]} ${String(d.getFullYear()).slice(-2)}`
+        label: `${MONTH_LABELS[d.getMonth()]} ${String(d.getFullYear()).slice(
+          -2
+        )}`,
       });
     }
     return slots;
@@ -185,42 +252,57 @@ export class ElectricityFundComponent implements OnInit {
 
   transactionTypes = [
     { label: 'Paiement (Sortie)', value: 'SPEND' },
-    { label: 'Dépôt (Entrée)', value: 'ADD' }
+    { label: 'Dépôt (Entrée)', value: 'ADD' },
   ];
 
   transactionForm = this.fb.group({
     transactionType: ['SPEND', Validators.required],
     description: [''],
-    amount: [null as number | null, [Validators.required, Validators.min(0.01)]],
-    date: [new Date(), Validators.required]
+    amount: [
+      null as number | null,
+      [Validators.required, Validators.min(0.01)],
+    ],
+    date: [new Date(), Validators.required],
   });
 
   billForm = this.fb.group({
     periodStart: [null as Date | null, Validators.required],
     periodEnd: [null as Date | null, Validators.required],
     amount: [null as number | null, [Validators.required, Validators.min(0)]],
-    kwhConsumed: [null as number | null]
+    kwhConsumed: [null as number | null],
   });
 
   enrichedTransactions = computed(() => {
     const txs = this.financeService.electricityTransactions();
     const members = this.financeService.householdMembers();
-    return txs.map(tx => {
-      const user = members.find(m => String(m.userId) === String(tx.userId));
-      return { ...tx, userIconUrl: user?.iconUrl, userName: user?.name || 'Système' };
-    }).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    return txs
+      .map((tx) => {
+        const user = members.find(
+          (m) => String(m.userId) === String(tx.userId)
+        );
+        return {
+          ...tx,
+          userIconUrl: user?.iconUrl,
+          userName: user?.name || 'Système',
+        };
+      })
+      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   });
 
   /** Bills whose periodEnd falls inside the currently browsed cycle window. */
   billsForSelectedCycle = computed(() => {
     const start = this.selectedCycleStart().getTime();
     const end = this.selectedCycleEnd().getTime();
-    return this.financeService.hydroBills()
-      .filter(b => {
+    return this.financeService
+      .hydroBills()
+      .filter((b) => {
         const t = new Date(b.periodEnd).getTime();
         return t >= start && t <= end;
       })
-      .sort((a, b) => new Date(b.periodEnd).getTime() - new Date(a.periodEnd).getTime());
+      .sort(
+        (a, b) =>
+          new Date(b.periodEnd).getTime() - new Date(a.periodEnd).getTime()
+      );
   });
 
   /** Month-by-month breakdown for the currently browsed cycle: real bill cost (or projected estimate), kWh, amount paid, and the diff. */
@@ -229,31 +311,37 @@ export class ElectricityFundComponent implements OnInit {
     const start = this.selectedCycleStart().getTime();
     const end = this.selectedCycleEnd().getTime();
 
-    const bills = this.financeService.hydroBills().filter(b => {
+    const bills = this.financeService.hydroBills().filter((b) => {
       const t = new Date(b.periodEnd).getTime();
       return t >= start && t <= end;
     });
-    const paidTxs = this.financeService.electricityTransactions().filter(tx => {
-      if (tx.transactionType !== 'SPEND') return false;
-      const t = new Date(tx.date).getTime();
-      return t >= start && t <= end;
-    });
+    const paidTxs = this.financeService
+      .electricityTransactions()
+      .filter((tx) => {
+        if (tx.transactionType !== 'SPEND') return false;
+        const t = new Date(tx.date).getTime();
+        return t >= start && t <= end;
+      });
     const projected = this.projectedByMonth();
 
     return slots.map((slot, i) => {
-      const bill = bills.find(b => {
+      const bill = bills.find((b) => {
         const d = new Date(b.periodEnd);
-        return d.getFullYear() === slot.year && d.getMonth() === slot.monthIndex;
+        return (
+          d.getFullYear() === slot.year && d.getMonth() === slot.monthIndex
+        );
       });
       const paid = paidTxs
-        .filter(tx => {
+        .filter((tx) => {
           const d = new Date(tx.date);
-          return d.getFullYear() === slot.year && d.getMonth() === slot.monthIndex;
+          return (
+            d.getFullYear() === slot.year && d.getMonth() === slot.monthIndex
+          );
         })
         .reduce((sum, tx) => sum + tx.amount, 0);
 
       const actualCost = bill ? bill.amount : null;
-      const projectedCost = actualCost === null ? (projected[i] ?? null) : null;
+      const projectedCost = actualCost === null ? projected[i] ?? null : null;
       const displayCost = actualCost ?? projectedCost;
 
       return {
@@ -265,7 +353,7 @@ export class ElectricityFundComponent implements OnInit {
         paid,
         displayCost,
         isProjected: actualCost === null && projectedCost !== null,
-        diff: (displayCost ?? 0) - paid
+        diff: (displayCost ?? 0) - paid,
       };
     });
   });
@@ -276,7 +364,7 @@ export class ElectricityFundComponent implements OnInit {
       totalCost: rows.reduce((s, r) => s + (r.displayCost || 0), 0),
       totalPaid: rows.reduce((s, r) => s + r.paid, 0),
       totalDiff: rows.reduce((s, r) => s + r.diff, 0),
-      hasProjection: rows.some(r => r.isProjected)
+      hasProjection: rows.some((r) => r.isProjected),
     };
   });
 
@@ -285,10 +373,13 @@ export class ElectricityFundComponent implements OnInit {
     const start = this.cycleStartDate().getTime();
     const end = this.cycleEndDate().getTime();
 
-    return this.financeService.electricityTransactions()
-      .filter(tx => {
+    return this.financeService
+      .electricityTransactions()
+      .filter((tx) => {
         const txDate = new Date(tx.date).getTime();
-        return tx.transactionType === 'SPEND' && txDate >= start && txDate <= end;
+        return (
+          tx.transactionType === 'SPEND' && txDate >= start && txDate <= end
+        );
       })
       .reduce((sum, tx) => sum + tx.amount, 0);
   });
@@ -297,8 +388,9 @@ export class ElectricityFundComponent implements OnInit {
     const start = this.cycleStartDate().getTime();
     const end = this.cycleEndDate().getTime();
 
-    return this.financeService.hydroBills()
-      .filter(bill => {
+    return this.financeService
+      .hydroBills()
+      .filter((bill) => {
         const billDate = new Date(bill.periodEnd).getTime();
         return billDate >= start && billDate <= end;
       })
@@ -310,7 +402,9 @@ export class ElectricityFundComponent implements OnInit {
   });
 
   fixedMonthlyPayment = computed(() => {
-    const exp = this.financeService.commonExpenses().find(e => e.targetFund === 'ELECTRICITY');
+    const exp = this.financeService
+      .commonExpenses()
+      .find((e) => e.targetFund === 'ELECTRICITY');
     return exp ? exp.amount : 0;
   });
 
@@ -350,12 +444,14 @@ export class ElectricityFundComponent implements OnInit {
 
   /** Move the "Sommaire Annuel" browsing cursor by whole cycles (e.g. -1 = previous year's cycle). */
   changeCycle(offset: number) {
-    this.selectedCycleOffset.update(v => v + offset);
+    this.selectedCycleOffset.update((v) => v + offset);
     this.resetProjection();
   }
 
   private resetProjection() {
-    this.projectedByMonth.set(new Array(this.cycleMonthSlots().length).fill(null));
+    this.projectedByMonth.set(
+      new Array(this.cycleMonthSlots().length).fill(null)
+    );
   }
 
   // --- Cycle (billing period) configuration ---
@@ -368,9 +464,8 @@ export class ElectricityFundComponent implements OnInit {
   saveCycle() {
     const currentFund = this.financeService.electricityFund();
     if (this.tempCycleDate && this.tempCycleEndDate && currentFund) {
-
       if (this.tempCycleDate.getTime() >= this.tempCycleEndDate.getTime()) {
-        alert("La date de fin doit être ultérieure à la date de début.");
+        alert('La date de fin doit être ultérieure à la date de début.');
         return;
       }
 
@@ -379,7 +474,7 @@ export class ElectricityFundComponent implements OnInit {
       const updatedFund: ElectricityFund = {
         ...currentFund,
         cycleStartDate: this.tempCycleDate.toISOString(),
-        cycleEndDate: this.tempCycleEndDate.toISOString()
+        cycleEndDate: this.tempCycleEndDate.toISOString(),
       };
 
       this.financeService.updateElectricityFund(updatedFund).subscribe({
@@ -393,7 +488,7 @@ export class ElectricityFundComponent implements OnInit {
         error: (err: any) => {
           console.error('Erreur lors de la sauvegarde du cycle', err);
           this.isSaving = false;
-        }
+        },
       });
     }
   }
@@ -404,7 +499,7 @@ export class ElectricityFundComponent implements OnInit {
       transactionType: 'ADD',
       description: '',
       amount: null,
-      date: new Date()
+      date: new Date(),
     });
     this.showTransactionDialog = true;
   }
@@ -412,7 +507,9 @@ export class ElectricityFundComponent implements OnInit {
   processAutoPayment() {
     const amount = this.fixedMonthlyPayment();
     if (amount <= 0) {
-      alert("Aucun montant fixe configuré dans les Dépenses Communes pour l'Électricité.");
+      alert(
+        "Aucun montant fixe configuré dans les Dépenses Communes pour l'Électricité."
+      );
       return;
     }
 
@@ -420,7 +517,7 @@ export class ElectricityFundComponent implements OnInit {
       transactionType: 'SPEND',
       description: `Paiement mensuel automatisé`,
       amount: amount,
-      date: new Date()
+      date: new Date(),
     });
     this.showTransactionDialog = true;
   }
@@ -430,14 +527,16 @@ export class ElectricityFundComponent implements OnInit {
     this.isSaving = true;
 
     const formValue = this.transactionForm.value;
-    const currentUser = this.financeService.householdMembers().find(m => m.isCurrentUser);
+    const currentUser = this.financeService
+      .householdMembers()
+      .find((m) => m.isCurrentUser);
 
     const newTx: ElectricityTransaction = {
       userId: currentUser?.userId || 'SYSTEM',
       description: formValue.description || 'Transaction',
       amount: formValue.amount!,
       transactionType: formValue.transactionType as 'ADD' | 'SPEND',
-      date: formValue.date!.toISOString()
+      date: formValue.date!.toISOString(),
     };
 
     this.financeService.addElectricityTransaction(newTx).subscribe({
@@ -445,7 +544,7 @@ export class ElectricityFundComponent implements OnInit {
         this.showTransactionDialog = false;
         this.isSaving = false;
       },
-      error: () => this.isSaving = false
+      error: () => (this.isSaving = false),
     });
   }
 
@@ -470,7 +569,7 @@ export class ElectricityFundComponent implements OnInit {
       periodStart: formValue.periodStart!.toISOString(),
       periodEnd: formValue.periodEnd!.toISOString(),
       amount: formValue.amount!,
-      kwhConsumed: formValue.kwhConsumed || undefined
+      kwhConsumed: formValue.kwhConsumed || undefined,
     };
 
     this.financeService.addHydroBill(newBill).subscribe({
@@ -479,7 +578,7 @@ export class ElectricityFundComponent implements OnInit {
         this.isSaving = false;
         this.resetProjection(); // stale projections after new real data
       },
-      error: () => this.isSaving = false
+      error: () => (this.isSaving = false),
     });
   }
 
@@ -492,7 +591,11 @@ export class ElectricityFundComponent implements OnInit {
   // --- Projection: estimate the remainder of the browsed cycle from inflation-adjusted, month-prorated historical bills ---
   canProject(): boolean {
     const now = new Date();
-    const currentSlotStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+    const currentSlotStart = new Date(
+      now.getFullYear(),
+      now.getMonth(),
+      1
+    ).getTime();
     return this.selectedCycleEnd().getTime() >= currentSlotStart;
   }
 
@@ -514,16 +617,21 @@ export class ElectricityFundComponent implements OnInit {
     // monthIndex -> year -> summed prorated amount attributed to that (year, month)
     const historyByMonth = new Map<number, Map<number, number>>();
 
-    this.financeService.hydroBills().forEach(bill => {
+    this.financeService.hydroBills().forEach((bill) => {
       const periodEndDate = new Date(bill.periodEnd);
       const t = periodEndDate.getTime();
       if (t >= cycleStart && t <= cycleEnd) return; // exclude the cycle being projected
 
       const periodStartDate = new Date(bill.periodStart);
-      const segments = distributeBillAcrossMonths(periodStartDate, periodEndDate, bill.amount);
+      const segments = distributeBillAcrossMonths(
+        periodStartDate,
+        periodEndDate,
+        bill.amount
+      );
 
-      segments.forEach(seg => {
-        if (!historyByMonth.has(seg.monthIndex)) historyByMonth.set(seg.monthIndex, new Map());
+      segments.forEach((seg) => {
+        if (!historyByMonth.has(seg.monthIndex))
+          historyByMonth.set(seg.monthIndex, new Map());
         const yearMap = historyByMonth.get(seg.monthIndex)!;
         yearMap.set(seg.year, (yearMap.get(seg.year) || 0) + seg.amount);
       });
@@ -546,9 +654,12 @@ export class ElectricityFundComponent implements OnInit {
         // slot's year at 2%/yr, compounded over the number of years of difference.
         const inflatedAmounts: number[] = [];
         yearMap.forEach((amount, year) => {
-          inflatedAmounts.push(amount * Math.pow(1 + PROJECTION_INFLATION_RATE, slot.year - year));
+          inflatedAmounts.push(
+            amount * Math.pow(1 + PROJECTION_INFLATION_RATE, slot.year - year)
+          );
         });
-        const avgAdjustedAmount = inflatedAmounts.reduce((a, b) => a + b, 0) / inflatedAmounts.length;
+        const avgAdjustedAmount =
+          inflatedAmounts.reduce((a, b) => a + b, 0) / inflatedAmounts.length;
         result[i] = Math.round(avgAdjustedAmount * 100) / 100;
       }
     });
@@ -563,21 +674,21 @@ export class ElectricityFundComponent implements OnInit {
 
   private buildProjectionChart(rows: MonthlySummaryRow[]) {
     this.projectionChartData = {
-      labels: rows.map(r => r.month),
+      labels: rows.map((r) => r.month),
       datasets: [
         {
           label: 'Consommation Réelle',
-          data: rows.map(r => r.actualCost),
+          data: rows.map((r) => r.actualCost),
           backgroundColor: '#3b82f6',
-          borderRadius: 4
+          borderRadius: 4,
         },
         {
           label: 'Projection Estimée',
-          data: rows.map(r => r.isProjected ? r.displayCost : null),
+          data: rows.map((r) => (r.isProjected ? r.displayCost : null)),
           backgroundColor: '#9ca3af',
-          borderRadius: 4
-        }
-      ]
+          borderRadius: 4,
+        },
+      ],
     };
   }
 }

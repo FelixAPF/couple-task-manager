@@ -36,6 +36,9 @@ public class RecipeAIParserService {
     @Value("${app.base-url}")
     private String baseUrl;
 
+    @Value("${flaresolverr.api.url:http://192.168.2.100:8191/v1}")
+    private String flaresolverrUrl;
+
     @Autowired
     private IFileService fileService;
 
@@ -103,12 +106,7 @@ public class RecipeAIParserService {
 
     public RecipeDto parseRecipeFromUrl(String urlString) {
         try {
-            Document doc = Jsoup.connect(urlString)
-                    .userAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
-                    .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
-                    .header("Accept-Language", "fr-CA,fr;q=0.9,en-US;q=0.8,en;q=0.7")
-                    .timeout(10_000)
-                    .get();
+            Document doc = fetchDocument(urlString);
 
             // 1. Fast, 100% exact path: parse JSON-LD directly in Java
             RecipeDto jsonLdRecipe = parseRecipeFromJsonLd(doc);
@@ -148,6 +146,53 @@ public class RecipeAIParserService {
         } catch (Exception e) {
             e.printStackTrace();
             throw new RuntimeException("Smart Import Failed: " + e.getMessage(), e);
+        }
+    }
+
+    private Document fetchDocument(String urlString) throws IOException {
+        try {
+            // Fast path (~200ms): standard Jsoup with clean headers
+            return Jsoup.connect(urlString)
+                    .userAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+                    .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+                    .header("Accept-Language", "fr-CA,fr;q=0.9,en-US;q=0.8,en;q=0.7")
+                    .timeout(10_000)
+                    .get();
+        } catch (org.jsoup.HttpStatusException e) {
+            if (e.getStatusCode() == 403 || e.getStatusCode() == 503) {
+                System.out.println("Jsoup blocked (" + e.getStatusCode() + ") on " + urlString + " — falling back to FlareSolverr...");
+                return fetchDocumentViaFlareSolverr(urlString);
+            }
+            throw e;
+        }
+    }
+
+    private Document fetchDocumentViaFlareSolverr(String urlString) {
+        try {
+            Map<String, Object> payload = new HashMap<>();
+            payload.put("cmd", "request.get");
+            payload.put("url", urlString);
+            payload.put("maxTimeout", 60000);
+
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            var entity = new HttpEntity<>(payload, headers);
+
+            ResponseEntity<String> response = restTemplate.postForEntity(flaresolverrUrl, entity, String.class);
+            JsonNode root = objectMapper.readTree(response.getBody());
+
+            if (!"ok".equalsIgnoreCase(root.path("status").asText())) {
+                throw new RuntimeException("FlareSolverr failed: " + root.path("message").asText());
+            }
+
+            String html = root.path("solution").path("response").asText("");
+            if (html.isBlank()) {
+                throw new RuntimeException("FlareSolverr returned empty HTML.");
+            }
+
+            return Jsoup.parse(html, urlString);
+        } catch (Exception e) {
+            throw new RuntimeException("FlareSolverr fallback error: " + e.getMessage(), e);
         }
     }
 

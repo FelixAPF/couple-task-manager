@@ -20,7 +20,7 @@
       <div class="flex flex-col gap-5">
         @for (member of members; track member) {
           <div class="flex items-center gap-4 p-3 bg-surface-50 dark:bg-surface-900/50 rounded-2xl border border-surface-100 dark:border-surface-700/60">
-            <p-avatar [image]="member.iconUrl || 'assets/placeholder-user.png'" size="large" shape="circle" class="shadow-sm"></p-avatar>
+            <p-avatar [image]="member.iconUrl || 'assets/placeholder.jpg'" size="large" shape="circle" class="shadow-sm"></p-avatar>
             <div class="flex flex-col flex-grow gap-1">
               <span class="font-bold text-sm text-surface-800 dark:text-surface-100">{{ member.name }}</span>
               <p-inputnumber [(ngModel)]="member.proratedPercentage" (onBlur)="updateMemberRatio(member)" [min]="0" [max]="100" suffix="%" inputStyleClass="!rounded-xl font-bold text-sm w-full" styleClass="w-full"></p-inputnumber>

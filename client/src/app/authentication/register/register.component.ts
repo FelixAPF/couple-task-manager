@@ -19,6 +19,7 @@ import { AuthService } from '../../service/auth.service';
 import { Router } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { RegisterRequest } from '../../model/auth';
+import { TranslateService } from '@ngx-translate/core';
 
 export const passwordMatchValidator: ValidatorFn = (
   control: AbstractControl
@@ -89,6 +90,14 @@ export class RegisterComponent implements OnInit {
   private authService = inject(AuthService);
   private router = inject(Router);
   private messageService = inject(MessageService);
+  private translate = inject(TranslateService);
+
+  isSubmitting = signal(false);
+  registerError = signal<string | null>(null);
+
+  get currentLang() {
+    return this.translate.currentLang || 'fr';
+  }
 
   // --- Form Definition ---
   registerForm = this.fb.group(
@@ -154,6 +163,12 @@ export class RegisterComponent implements OnInit {
 
     // Set initial validator states based on default value
     this.updateInitialValidators();
+
+    this.registerForm.valueChanges.subscribe(() => {
+      if (this.registerError()) {
+        this.registerError.set(null);
+      }
+    });
   }
   updateInitialValidators() {
     if (!this.createNewHousehold?.value) {
@@ -169,6 +184,7 @@ export class RegisterComponent implements OnInit {
 
   // --- Methods ---
   onSubmit(): void {
+    this.registerError.set(null);
     this.registerForm.markAllAsTouched();
 
     if (!this.createNewHousehold?.value && !this.householdToken?.value) {
@@ -177,13 +193,11 @@ export class RegisterComponent implements OnInit {
         ...this.householdToken?.errors,
         required: true,
       });
-      this.messageService.add({
-        severity: 'warn',
-        summary: 'Validation Error',
-        detail:
-          'Household Token is required if you are not creating a new household.',
-        life: 3000,
-      });
+      this.registerError.set(
+        this.currentLang === 'en'
+          ? 'Household Token is required if you are not creating a new household.'
+          : "La clé d'invitation est requise si vous ne créez pas un nouveau domicile."
+      );
       return; // Stop submission
     } else if (!this.createNewHousehold?.value && this.householdToken?.value) {
       // If token has value and not creating new, ensure 'required' error is removed if it was manually set
@@ -196,13 +210,11 @@ export class RegisterComponent implements OnInit {
 
     // Check overall form validity *after* conditional check
     if (this.registerForm.invalid) {
-      this.messageService.add({
-        severity: 'warn',
-        summary: 'Validation Error',
-        detail:
-          'Please fill in all required fields correctly and ensure passwords match.',
-        life: 3000,
-      });
+      this.registerError.set(
+        this.currentLang === 'en'
+          ? 'Please fill in all required fields correctly and ensure passwords match.'
+          : 'Veuillez remplir correctement tous les champs requis et vérifier vos mots de passe.'
+      );
       return;
     }
 
@@ -230,28 +242,44 @@ export class RegisterComponent implements OnInit {
         : registrationData.householdToken, // Only include if not creating a new household
     };
 
-    this.authService.register(registerRequest).subscribe({
-      next: (user) => {
-        this.messageService.add({
-          severity: 'success',
-          summary: 'Registration Successful',
-          detail: 'Account created! Please login.',
-          life: 4000,
-        });
-        // Navigate to the login page after successful registration
-        this.router.navigate(['/login']);
-      },
-      error: (err) => {
-        console.error('Registration failed:', err);
-        this.messageService.add({
-          severity: 'error',
-          summary: 'Registration Failed',
-          detail:
+    this.isSubmitting.set(true);
+    this.authService
+      .register(registerRequest)
+      .pipe(finalize(() => this.isSubmitting.set(false)))
+      .subscribe({
+        next: () => {
+          this.messageService.add({
+            severity: 'success',
+            summary:
+              this.currentLang === 'en'
+                ? 'Registration Successful'
+                : 'Inscription réussie',
+            detail:
+              this.currentLang === 'en'
+                ? 'Account created! Please login.'
+                : 'Compte créé ! Vous pouvez maintenant vous connecter.',
+            life: 4000,
+          });
+          this.router.navigate(['/login']);
+        },
+        error: (err) => {
+          console.error('Registration failed:', err);
+          const msg =
             err?.error?.message ||
-            'Could not create account. Please try again.', // Use backend message
-          life: 5000,
-        });
-      },
-    });
+            (this.currentLang === 'en'
+              ? 'Could not create account. Please try again.'
+              : 'Impossible de créer le compte. Veuillez réessayer.');
+          this.registerError.set(msg);
+          this.messageService.add({
+            severity: 'error',
+            summary:
+              this.currentLang === 'en'
+                ? 'Registration Failed'
+                : "Échec de l'inscription",
+            detail: msg,
+            life: 5000,
+          });
+        },
+      });
   }
 }

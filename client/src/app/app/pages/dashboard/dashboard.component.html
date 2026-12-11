@@ -29,7 +29,7 @@
             <div class="flex -space-x-1.5 overflow-hidden">
               @for (p of nextUpcomingTrip.participants; track p) {
                 <img
-                  [src]="p.imageUrl || 'assets/placeholder-user.png'"
+                  [src]="p.imageUrl || 'assets/placeholder.jpg'"
                   [pTooltip]="p.name"
                   tooltipPosition="top"
                   class="inline-block h-7 w-7 rounded-full ring-2 ring-white dark:ring-surface-800 object-cover shadow-sm" />

@@ -9,10 +9,10 @@
       <p class="text-surface-500 dark:text-surface-400 font-medium mt-2 m-0 text-sm sm:text-base">Gérez toutes les tâches récurrentes de votre foyer.</p>
     </div>
     <div class="w-full md:w-auto flex flex-col sm:flex-row gap-3">
-      <div class="p-input-icon-left w-full sm:w-64">
-        <i class="pi pi-search text-surface-400"></i>
-        <input type="text" pInputText [(ngModel)]="taskSearchTerm" (ngModelChange)="filterTasks()" placeholder="Rechercher..." class="w-full rounded-2xl border-surface-200 dark:border-surface-700" />
-      </div>
+      <p-iconfield class="w-full sm:w-64">
+        <p-inputicon styleClass="pi pi-search text-surface-400" />
+        <input type="text" pInputText [(ngModel)]="taskSearchTerm" (ngModelChange)="filterTasks()" placeholder="Rechercher..." class="w-full !rounded-2xl border-surface-200 dark:border-surface-700" />
+      </p-iconfield>
       <p-button label="Nouvelle tâche" icon="pi pi-plus" class="w-full sm:w-auto" (click)="openCreateTaskDialog()" [rounded]="true" [fluid]="true" styleClass="font-bold shadow-md shadow-primary-500/20"></p-button>
     </div>
   </div>

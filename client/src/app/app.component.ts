@@ -6,7 +6,7 @@ import {
   OnInit,
   ChangeDetectionStrategy,
 } from '@angular/core';
-import { Router, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { LoadingService } from './service/loading/loading.service';
 import { SharedModule } from '../app/shared.module';
 import { NavbarComponent } from './header/navbar/navbar.component';
@@ -55,6 +55,9 @@ export class AppComponent implements OnInit, OnDestroy {
   outdatedVersion: boolean = false;
   acknowledgeUpdate: boolean = false;
   showUpdateDialog: boolean = false;
+  isAuthRoute: boolean = false;
+
+  private readonly AUTH_ROUTES = ['/login', '/register', '/privacy-policy', '/server-error'];
 
   constructor(
     private translate: TranslateService,
@@ -87,6 +90,13 @@ export class AppComponent implements OnInit, OnDestroy {
     this.showUpdateDialog = false; // Close dialog on action
   }
   ngOnInit() {
+    this.updateAuthRouteFlag(this.router.url);
+    this.subscription.add(
+      this.router.events
+        .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
+        .subscribe((e) => this.updateAuthRouteFlag(e.urlAfterRedirects))
+    );
+
     this.checkScreenWidth();
     this.setupBackButtonListener();
 
@@ -191,6 +201,11 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   ionViewWillEnter() {}
+
+  private updateAuthRouteFlag(url: string): void {
+    const cleanUrl = (url || '').split('?')[0];
+    this.isAuthRoute = this.AUTH_ROUTES.some((r) => cleanUrl.startsWith(r));
+  }
 
   checkScreenWidth() {
     this.isMobile = window.innerWidth < 640; // Tailwind 'sm' breakpoint (640px)

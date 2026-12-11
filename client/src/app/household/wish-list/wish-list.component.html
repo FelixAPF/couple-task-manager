@@ -1,94 +1,110 @@
-<!-- c:\Users\Felix\Documents\Projects\couple-task-manager\client\src\app\household\ways-to-care\ways-to-care.component.html -->
 <p-toast></p-toast>
 <p-confirmdialog></p-confirmdialog>
 
-<div class="container p-4 md:p-6 mx-auto pb-20 lg:pb-6">
-  <h2 class="text-2xl font-semibold mb-6 text-center text-surface-800 dark:text-surface-100">
-    {{'wish-list.title' | translate}}<i class="pi pi-shopping-bag ml-2" style="font-size: 1.25rem"></i>
-  </h2>
-  <!-- Content Area -->
+<div class="container p-4 md:p-6 mx-auto pb-24 lg:pb-8 max-w-6xl">
+  <!-- Hero Header -->
+  <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-8 bg-white dark:bg-surface-800 p-6 sm:p-8 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-surface-100 dark:border-surface-700">
+    <div class="flex items-center gap-4">
+      <div class="bg-gradient-to-br from-teal-500 to-emerald-500 w-14 h-14 rounded-2xl flex items-center justify-center shadow-md shadow-teal-500/20 text-white shrink-0">
+        <i class="pi pi-shopping-bag text-2xl"></i>
+      </div>
+      <div>
+        <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-surface-900 dark:text-white m-0">
+          {{ 'wish-list.title' | translate }}
+        </h1>
+        <p class="text-surface-500 dark:text-surface-400 font-medium mt-1 text-sm m-0">
+          Partagez vos envies et idées cadeaux avec votre foyer
+        </p>
+      </div>
+    </div>
+  </div>
+
   @if (household()) {
-    <div>
-      <!-- Grid for Member Cards -->
-      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <!-- Loop through grouped data -->
-        @for (group of groupedWishes(); track trackByMemberId($index, group)) {
-          <div>
-            <p-card>
-              <ng-template #title>
-                <!-- ... (Card title content - no changes) ... -->
-                <div class="flex items-center gap-3">
-                  <p-avatar
-                    [image]="group.member.imageUrl || 'assets/placeholder-user.png'"
-                    size="large"
-                    shape="circle">
-                  </p-avatar>
-                  <span class="text-xl font-medium text-surface-700 dark:text-surface-200">
-                    {{ group.member.name }}
-                    @if (isCurrentUser(group.member.id)) {
-                      <span class="text-sm font-normal text-primary-500 dark:text-primary-400"> (Moi)</span>
-                    }
-                  </span>
-                </div>
-              </ng-template>
-              <ng-template #subtitle>
-                <!-- Add Button (no changes) -->
-                @if (isCurrentUser(group.member.id)) {
-                  <p-button pRipple icon="pi pi-plus"
-                    label="Ajouter un souhait" class=" p-button-success"
-                    (click)="openAddEditDialog()">
-                  </p-button>
-                }
-              </ng-template>
-              <!-- List of Items for this member (no changes) -->
-              @if (group.items.length > 0) {
-                <div class="flex flex-col gap-4 mt-4">
-                  <!-- ... (Item loop and display - no changes) ... -->
-                  @for (item of group.items; track trackByItemId($index, item)) {
-                    <div
-                      class="p-4 border rounded-lg bg-surface-50 dark:bg-surface-700 border-surface-200 dark:border-surface-600 shadow-sm">
-                      <div class="flex justify-between items-start gap-2">
-                        <div class="flex-grow">
-                          <h4 class="text-lg font-semibold text-surface-800 dark:text-surface-100 mb-1">{{ item.title }}</h4>
-                          @if (item.description) {
-                            <p class="text-sm text-surface-600 dark:text-surface-300 mb-2">{{ item.description }}</p>
-                          }
-                          <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-surface-500 dark:text-surface-400">
-                            @if (item.link) {
-                              <a href="{{ item.link }}" target="_blank"><i class="pi pi-link mr-1"></i>{{ item.link }}</a>
-                            }
-                            <span><i class="pi pi-dollar mr-1"></i>{{ (item.cost === 0 || item.cost === null) ? ('to-do-list.free' | translate ) : (item.cost | number:'1.2':'fr-CA') }}</span>
-                          </div>
-                        </div>
-                        @if (isCurrentUser(group.member.id)) {
-                          <div class="flex flex-col sm:flex-row gap-1 flex-shrink-0">
-                            <p-button icon="pi pi-pencil" (click)="openAddEditDialog(item)" pTooltip="Modifier" tooltipPosition="top" severity="secondary" [text]="true" size="small"></p-button>
-                            <p-button icon="pi pi-trash" (click)="confirmDelete($event, item)" pTooltip="Supprimer" tooltipPosition="top" severity="danger" [text]="true" size="small"></p-button>
-                          </div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      @for (group of groupedWishes(); track trackByMemberId($index, group)) {
+        <div class="bg-white dark:bg-surface-800 rounded-3xl p-6 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] border border-surface-100 dark:border-surface-700 flex flex-col">
+          <!-- Member Card Header -->
+          <div class="flex items-center justify-between gap-3 pb-4 mb-5 border-b border-surface-100 dark:border-surface-700/70">
+            <div class="flex items-center gap-3 min-w-0">
+              <p-avatar
+                [image]="group.member.imageUrl || 'assets/placeholder.jpg'"
+                size="large"
+                shape="circle"
+                styleClass="ring-2 ring-teal-500/20 shrink-0">
+              </p-avatar>
+              <div class="min-w-0">
+                <h2 class="text-lg font-black text-surface-900 dark:text-white m-0 truncate">
+                  {{ group.member.name }}
+                  @if (isCurrentUser(group.member.id)) {
+                    <span class="text-xs font-bold text-primary-500 dark:text-primary-400 ml-1">(Moi)</span>
+                  }
+                </h2>
+                <span class="text-xs font-semibold text-surface-400">{{ group.items.length }} souhait(s)</span>
+              </div>
+            </div>
+
+            @if (isCurrentUser(group.member.id)) {
+              <p-button
+                pRipple
+                icon="pi pi-plus"
+                label="Ajouter"
+                size="small"
+                severity="success"
+                [rounded]="true"
+                styleClass="font-bold shrink-0"
+                (click)="openAddEditDialog()">
+              </p-button>
+            }
+          </div>
+
+          @if (group.items.length > 0) {
+            <div class="flex flex-col gap-3">
+              @for (item of group.items; track trackByItemId($index, item)) {
+                <div class="p-4 rounded-2xl bg-surface-50 dark:bg-surface-900/50 border border-surface-100 dark:border-surface-700/60 hover:border-teal-200 dark:hover:border-teal-800/60 transition-colors">
+                  <div class="flex justify-between items-start gap-2">
+                    <div class="flex-grow min-w-0">
+                      <h4 class="text-base font-bold text-surface-900 dark:text-surface-100 m-0 mb-1">{{ item.title }}</h4>
+                      @if (item.description) {
+                        <p class="text-xs sm:text-sm text-surface-600 dark:text-surface-300 m-0 mb-2 leading-relaxed">{{ item.description }}</p>
+                      }
+                      <div class="flex flex-wrap gap-2 text-xs text-surface-500 dark:text-surface-400 mt-1">
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 font-semibold">
+                          <i class="pi pi-dollar text-[10px]"></i>
+                          {{ (item.cost === 0 || item.cost === null) ? ('to-do-list.free' | translate) : (item.cost | number:'1.2':'fr-CA') }}
+                        </span>
+                        @if (item.link) {
+                          <a [href]="item.link" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400 font-semibold hover:underline max-w-[200px] truncate">
+                            <i class="pi pi-external-link text-[10px]"></i>
+                            <span class="truncate">Voir le lien</span>
+                          </a>
                         }
                       </div>
                     </div>
-                  }
+                    @if (isCurrentUser(group.member.id)) {
+                      <div class="flex gap-1 shrink-0">
+                        <p-button icon="pi pi-pencil" (click)="openAddEditDialog(item)" pTooltip="Modifier" tooltipPosition="top" severity="secondary" [text]="true" [rounded]="true" size="small"></p-button>
+                        <p-button icon="pi pi-trash" (click)="confirmDelete($event, item)" pTooltip="Supprimer" tooltipPosition="top" severity="danger" [text]="true" [rounded]="true" size="small"></p-button>
+                      </div>
+                    }
+                  </div>
                 </div>
-              } @else {
-                <p class="text-center text-surface-500 dark:text-surface-400 py-4 italic">
-                  Aucun souhait ajouté pour le moment
-                </p>
               }
-              <!-- Empty state (no changes) -->
-            </p-card>
-          </div>
-        }
-      </div><!-- End Grid -->
+            </div>
+          } @else {
+            <div class="flex flex-col items-center justify-center py-8 text-center text-surface-400 dark:text-surface-500">
+              <i class="pi pi-gift text-3xl mb-2 opacity-50"></i>
+              <p class="text-sm font-medium m-0">Aucun souhait ajouté pour le moment</p>
+            </div>
+          }
+        </div>
+      }
     </div>
-    }<!-- End Content Area -->
+  }
 
-    <!-- No Household Data State (no changes) -->
-    @if (!household()) {
-      <div class="text-center text-surface-500 dark:text-surface-400 mt-8 p-6 border rounded-lg bg-surface-100 dark:bg-surface-800">
-        <i class="pi pi-info-circle mr-2"></i>
-        Les informations du foyer ne sont pas disponibles.
-      </div>
-    }
-
-  </div>
+  @if (!household()) {
+    <div class="text-center text-surface-500 dark:text-surface-400 mt-8 p-8 rounded-3xl border border-dashed border-surface-300 dark:border-surface-700 bg-white dark:bg-surface-800">
+      <i class="pi pi-info-circle mr-2"></i>
+      Les informations du foyer ne sont pas disponibles.
+    </div>
+  }
+</div>

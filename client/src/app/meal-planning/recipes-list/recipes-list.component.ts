@@ -49,7 +49,6 @@ export interface CategoryFilterItem {
     ToastModule,
     AccordionModule,
     RecipeCardComponent,
-    RecipeRandomDialogComponent,
     TooltipModule,
     ButtonModule,
     InputTextModule,

@@ -17,7 +17,6 @@ import confetti from 'canvas-confetti';
 import { TaskHistoryDto } from '../../model/task-history';
 import { ProcedureExecutionComponent } from '../procedure-execution/procedure-execution.component';
 import { DialogService } from 'primeng/dynamicdialog';
-import { HoldClickDirective } from './hold-click.directive';
 
 @Component({
   selector: 'app-my-tasks',
@@ -26,7 +25,6 @@ import { HoldClickDirective } from './hold-click.directive';
     SharedModule,
     CommonModule,
     ReactiveFormsModule,
-    HoldClickDirective,
   ],
   templateUrl: './my-tasks.component.html',
   styleUrl: './my-tasks.component.css',

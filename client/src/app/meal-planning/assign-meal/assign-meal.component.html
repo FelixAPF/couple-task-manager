@@ -95,15 +95,15 @@
             <div class="flex flex-col gap-3">
               <!-- Search Input Bar -->
               <div class="relative w-full">
-                <div class="p-input-icon-left w-full">
-                  <i class="pi pi-search text-surface-400"></i>
+                <p-iconfield class="w-full">
+                  <p-inputicon styleClass="pi pi-search text-surface-400" />
                   <input type="text"
                     pInputText
                     [(ngModel)]="searchTerm"
                     (ngModelChange)="filterRecipes()"
                     placeholder="Rechercher une recette..."
-                    class="w-full !rounded-2xl !py-2.5 !pl-10 !pr-9 border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-900 text-sm font-medium" />
-                  </div>
+                    class="w-full !rounded-2xl !py-2.5 !pr-9 border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-900 text-sm font-medium" />
+                </p-iconfield>
                   @if (searchTerm) {
                     <button
                       (click)="searchTerm = ''; filterRecipes()"
@@ -194,7 +194,7 @@
                [ngClass]="assignee?.id === member.id
                  ? 'border-primary-500 bg-primary-50/60 dark:bg-primary-900/30 shadow-sm scale-102'
                  : 'border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800/50 hover:border-surface-300'">
-                    <img [src]="member.imageUrl || 'assets/placeholder-user.png'"
+                    <img [src]="member.imageUrl || 'assets/placeholder.jpg'"
                       class="w-10 h-10 rounded-full object-cover shadow-sm border border-white dark:border-surface-700">
                       <span class="text-xs font-bold text-surface-800 dark:text-surface-100 text-center truncate max-w-full">
                         {{ member.name }}
@@ -225,15 +225,15 @@
                       </button>
                     }
                   </div>
-                  <div class="p-input-icon-left w-full mt-1">
-                    <i class="pi pi-map-marker text-surface-400 text-xs"></i>
+                  <p-iconfield class="w-full mt-1">
+                    <p-inputicon styleClass="pi pi-map-marker text-surface-400 text-xs" />
                     <input #locationInput
                       type="text"
                       pInputText
                       [(ngModel)]="selectedLocation"
                       placeholder="Ex: Maison, Chez les parents..."
-                      class="w-full !rounded-xl !py-2 !pl-9 text-xs font-medium" />
-                    </div>
+                      class="w-full !rounded-xl !py-2 text-xs font-medium" />
+                  </p-iconfield>
                   </div>
                   <!-- Thawing Toggle Card -->
                   <div class="flex flex-col gap-2">

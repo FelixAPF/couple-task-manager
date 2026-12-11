@@ -19,7 +19,7 @@
     </a>
 
     <!-- Desktop Navigation Links -->
-    <div class="hidden md:flex items-center gap-1 p-1 rounded-2xl bg-surface-100/70 dark:bg-surface-800/50 border border-surface-200/60 dark:border-surface-700/50">
+    <div class="hidden lg:flex items-center gap-1 p-1 rounded-2xl bg-surface-100/70 dark:bg-surface-800/50 border border-surface-200/60 dark:border-surface-700/50">
       @if ((isLoggedIn$ | async) && (household$ | async); as household) {
         <a routerLink="/dashboard"
           routerLinkActive="!bg-white dark:!bg-surface-900 !text-primary-600 dark:!text-primary-400 shadow-sm font-bold"

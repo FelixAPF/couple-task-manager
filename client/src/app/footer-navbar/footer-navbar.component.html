@@ -19,7 +19,7 @@
             <ng-container *ngTemplateOutlet="navItem; context: { icon: 'pi-list', label: 'Tâches', active: rlaTasks.isActive }"></ng-container>
           </a>
         }
-        @if (household && household.enableTasks) {
+        @if (household) {
           <a routerLink="/finance/dashboard"
             routerLinkActive #rlaFinance="routerLinkActive"
             class="nav-item shrink-0 snap-center min-w-[62px] flex items-center justify-center p-1 rounded-2xl active:scale-90 transition-transform duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-400">

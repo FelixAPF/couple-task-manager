@@ -8,15 +8,15 @@
 
     <!-- Search Input -->
     <div class="relative w-full md:w-96">
-      <div class="p-input-icon-left w-full">
-        <i class="pi pi-search text-surface-400"></i>
+      <p-iconfield class="w-full">
+        <p-inputicon styleClass="pi pi-search text-surface-400" />
         <input type="text"
           pInputText
           [(ngModel)]="searchTerm"
           (ngModelChange)="applyFilters()"
           placeholder="Rechercher par titre ou ingrédient..."
-          class="w-full !rounded-2xl !py-3 !pl-11 !pr-9 border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-900 font-medium" />
-      </div>
+          class="w-full !rounded-2xl !py-3 !pr-9 border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-900 font-medium" />
+      </p-iconfield>
       @if (searchTerm) {
         <button
           (click)="clearSearch()"

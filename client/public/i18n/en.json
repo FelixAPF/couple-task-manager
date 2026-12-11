@@ -85,7 +85,7 @@
   },
 "finance": {
   "personal-expenses": "Personal Expenses",
-  "expenses": "dépenses",
+  "expenses": "expenses",
   "household-expenses": "Household Expenses",
   "manage-individual-budgets": "Manage your individual recurring expenses",
   "manage-common-bills": "Manage shared household bills and ratios",
@@ -222,15 +222,15 @@
     "thanks": "We thank you for your patience.",
     "title": "Service Temporarily Unavailable"
   },
-  "rewards.title": "Système de Récompenses",
-  "rewards.claimReward": "Réclamer Récompense",
-  "rewards.addPoint": "Ajouter un point",
-  "rewards.selectReward": "Sélectionner une Récompense",
-  "rewards.availableRewards": "Récompenses disponibles à réclamer :",
-  "rewards.claim": "Réclamer",
-  "rewards.coffee.name": "Café",
-  "rewards.coffee.description": "Un délicieux café.",
-  "common.cancel": "Annuler",
+  "rewards.title": "Rewards System",
+  "rewards.claimReward": "Claim Reward",
+  "rewards.addPoint": "Add a Point",
+  "rewards.selectReward": "Select a Reward",
+  "rewards.availableRewards": "Available Rewards to Claim:",
+  "rewards.claim": "Claim",
+  "rewards.coffee.name": "Coffee",
+  "rewards.coffee.description": "A delicious coffee.",
+  "common.cancel": "Cancel",
   "recipes": {
     "assign-chef-prompt": "Who will be the chef for this meal?",
     "unassigned": "Unassigned"

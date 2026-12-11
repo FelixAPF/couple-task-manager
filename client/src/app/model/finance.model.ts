@@ -51,10 +51,58 @@ export interface PaycheckConfig {
 }
 
 export interface TransferCompilation {
+  bankId?: string;
   bankName: string;
   subAccountName: string;
   amount: number;
   expenses: string[];
+}
+
+export interface BankTransferSummary {
+  bankId: string;
+  bankName: string;
+  totalAmount: number;
+  transferCount: number;
+}
+
+export interface PersonalExpensePresetItem {
+  id?: string;
+  name: string;
+  amount: number;
+  frequency: string;
+  targetBankAccountId: string;
+  targetSubAccountId: string;
+  isGrocery?: boolean;
+  color?: string;
+  orderIndex?: number;
+}
+
+export interface PersonalExpensePreset {
+  id: string;
+  name: string;
+  emoji: string;
+  color: string;
+  description?: string;
+  isActive: boolean;
+  itemCount: number;
+  totalMonthly: number;
+  items: PersonalExpensePresetItem[];
+  createdAt?: Date | string;
+  updatedAt?: Date | string;
+}
+
+export interface PersonalExpensePresetRequest {
+  name?: string;
+  emoji?: string;
+  color?: string;
+  description?: string;
+  overwriteWithCurrent?: boolean;
+  items?: PersonalExpensePresetItem[];
+}
+
+export interface ApplyPersonalExpensePresetResponse {
+  appliedPresetId: string;
+  expenses: PersonalExpense[];
 }
 
 export interface GroceryFund {

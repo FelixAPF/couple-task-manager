@@ -13,7 +13,10 @@ import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { TooltipModule } from 'primeng/tooltip';
 import { FinanceService } from '../../service/finance.service';
-import { TransferCompilation } from '../../model/finance.model';
+import {
+  BankTransferSummary,
+  TransferCompilation,
+} from '../../model/finance.model';
 import { forkJoin } from 'rxjs';
 import { TranslateModule } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -54,8 +57,17 @@ export class FinanceDashboardComponent implements OnInit {
   electricityTransferAmount: number = 0;
   householdTransferAmount: number = 0;
   personalTransfers: TransferCompilation[] = [];
+  bankTransferSummaries: BankTransferSummary[] = [];
+  totalPersonalTransfersAmount: number = 0;
+  transferSortMode: 'amount' | 'bank' = 'amount';
+  checkedBanks: Set<string> = new Set();
+  checkedSubTransfers: Set<string> = new Set();
   remainingAmount: number = 0;
   isGroceryIncluded: boolean = true;
+
+  activePersonalPreset = computed(() =>
+    this.financeService.personalExpensePresets().find((p) => p.isActive) || null
+  );
 
   showSetupDialog: boolean = false;
   setupDialogMessage: string = '';
@@ -636,7 +648,41 @@ export class FinanceDashboardComponent implements OnInit {
   initiatePaycheck() {
     this.showPaycheckWizard = true;
     this.wizardStep = 1;
+    this.transferSortMode = 'amount';
+    this.checkedBanks.clear();
+    this.checkedSubTransfers.clear();
     this.compileTransfers();
+  }
+
+  get sortedPersonalTransfers(): TransferCompilation[] {
+    const copy = [...this.personalTransfers];
+    if (this.transferSortMode === 'bank') {
+      return copy.sort(
+        (a, b) => a.bankName.localeCompare(b.bankName) || b.amount - a.amount
+      );
+    }
+    return copy.sort((a, b) => b.amount - a.amount);
+  }
+
+  toggleBankChecked(bankId: string) {
+    if (this.checkedBanks.has(bankId)) {
+      this.checkedBanks.delete(bankId);
+    } else {
+      this.checkedBanks.add(bankId);
+    }
+  }
+
+  getTransferKey(t: TransferCompilation): string {
+    return `${t.bankId || t.bankName}::${t.subAccountName}`;
+  }
+
+  toggleTransferChecked(t: TransferCompilation) {
+    const key = this.getTransferKey(t);
+    if (this.checkedSubTransfers.has(key)) {
+      this.checkedSubTransfers.delete(key);
+    } else {
+      this.checkedSubTransfers.add(key);
+    }
   }
 
   compileTransfers() {
@@ -700,13 +746,15 @@ export class FinanceDashboardComponent implements OnInit {
       const sub = bank?.subAccounts.find(
         (s) => s.id === exp.targetSubAccountId
       );
-      const key = `${exp.targetBankAccountId}-${exp.targetSubAccountId}`;
+      const bankId = bank ? bank.id : exp.targetBankAccountId || 'UNKNOWN';
+      const key = `${bankId}-${exp.targetSubAccountId}`;
       if (transferMap.has(key)) {
         const existing = transferMap.get(key)!;
         existing.amount += paycheckAmount;
         existing.expenses.push(exp.name);
       } else {
         transferMap.set(key, {
+          bankId,
           bankName: bank ? bank.name : 'Banque inconnue',
           subAccountName: sub ? sub.name : 'Compte inconnu',
           amount: paycheckAmount,
@@ -715,11 +763,39 @@ export class FinanceDashboardComponent implements OnInit {
       }
     });
 
-    this.personalTransfers = Array.from(transferMap.values());
-    const totalPersonal = this.personalTransfers.reduce(
-      (acc, curr) => acc + curr.amount,
-      0
+    this.personalTransfers = Array.from(transferMap.values())
+      .map((t) => ({
+        ...t,
+        amount: Math.round(t.amount * 100) / 100,
+      }))
+      .filter((t) => t.amount > 0)
+      .sort((a, b) => b.amount - a.amount);
+
+    const bankSummaryMap = new Map<string, BankTransferSummary>();
+    this.personalTransfers.forEach((t) => {
+      const bankKey = t.bankId || t.bankName;
+      const existing = bankSummaryMap.get(bankKey);
+      if (existing) {
+        existing.totalAmount =
+          Math.round((existing.totalAmount + t.amount) * 100) / 100;
+        existing.transferCount += 1;
+      } else {
+        bankSummaryMap.set(bankKey, {
+          bankId: bankKey,
+          bankName: t.bankName,
+          totalAmount: t.amount,
+          transferCount: 1,
+        });
+      }
+    });
+
+    this.bankTransferSummaries = Array.from(bankSummaryMap.values()).sort(
+      (a, b) => b.totalAmount - a.totalAmount
     );
+    this.totalPersonalTransfersAmount =
+      Math.round(
+        this.personalTransfers.reduce((acc, curr) => acc + curr.amount, 0) * 100
+      ) / 100;
     this.remainingAmount = this.remainingPaycheckAmount();
   }
 

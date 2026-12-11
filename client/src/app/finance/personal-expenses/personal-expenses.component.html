@@ -1,159 +1,530 @@
-<div class="container p-4 md:p-6 mx-auto pb-28 max-w-5xl">
-  <!-- Top Navigation & Title -->
-  <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
+<p-toast position="bottom-center"></p-toast>
+
+<div class="w-full max-w-5xl mx-auto px-3 sm:px-6 pt-3 pb-28 space-y-5">
+
+  <!-- Top Navigation & Action -->
+  <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
     <div class="flex items-center gap-3">
       <p-button icon="pi pi-arrow-left" [text]="true" [rounded]="true" routerLink="/finance/dashboard"></p-button>
       <div>
-        <h2 class="text-2xl sm:text-3xl font-black text-surface-900 dark:text-surface-100 m-0">
+        <h1 class="text-2xl sm:text-3xl font-black text-surface-900 dark:text-surface-50 tracking-tight m-0">
           {{ 'finance.personal-expenses' | translate }}
-        </h2>
-        <p class="text-sm text-surface-500 m-0 mt-0.5">{{ 'finance.manage-individual-budgets' | translate }}</p>
+        </h1>
+        <p class="text-xs sm:text-sm text-surface-500 dark:text-surface-400 m-0 mt-0.5">
+          {{ 'finance.manage-individual-budgets' | translate }}
+        </p>
       </div>
     </div>
-    <p-button icon="pi pi-plus" label="{{ 'common.add' | translate }}" class="w-full sm:w-auto" (click)="addExpense()" [rounded]="true" [fluid]="true" styleClass="font-bold shadow-md"></p-button>
+
+    <div class="flex items-center gap-2 w-full sm:w-auto">
+      <p-button
+        icon="pi pi-bookmark"
+        label="Sauver preset"
+        severity="secondary"
+        [outlined]="true"
+        [rounded]="true"
+        size="small"
+        styleClass="font-bold whitespace-nowrap"
+        (click)="openCreatePresetDialog()">
+      </p-button>
+      <p-button
+        icon="pi pi-plus"
+        label="{{ 'common.add' | translate }}"
+        class="flex-1 sm:flex-initial"
+        (click)="addExpense()"
+        [rounded]="true"
+        size="small"
+        [fluid]="true"
+        styleClass="font-bold shadow-md shadow-indigo-500/20">
+      </p-button>
+    </div>
   </div>
 
-  <!-- Dual-Metric Top Summary Bar -->
-  <div class="bg-surface-0 dark:bg-surface-800 p-5 rounded-3xl shadow-sm border border-surface-200 dark:border-surface-700 mb-6 flex items-center justify-between flex-wrap gap-4">
-    <div class="flex items-center gap-8">
+  <!-- Fun Budget Presets Carousel / Strip -->
+  <section class="rounded-3xl bg-white/95 dark:bg-surface-900/90 border border-surface-200/70 dark:border-surface-800 p-4 sm:p-5 shadow-sm">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+      <div class="flex items-center gap-2">
+        <span class="w-7 h-7 rounded-xl bg-gradient-to-br from-indigo-500 to-fuchsia-500 text-white flex items-center justify-center text-xs shadow-sm">
+          <i class="pi pi-sparkles text-[11px]"></i>
+        </span>
+        <div>
+          <h2 class="text-sm font-extrabold text-surface-900 dark:text-surface-50 m-0">
+            Presets de budget
+          </h2>
+          <p class="text-[11px] text-surface-500 dark:text-surface-400 m-0">
+            Basculez entre vos configurations (ex : Budget normal, Fin QPP Nov+…)
+          </p>
+        </div>
+      </div>
+
+      @if (activePreset() && hasUnsavedPresetChanges()) {
+        <button
+          type="button"
+          (click)="syncActivePresetWithCurrent()"
+          [disabled]="isSavingPreset()"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300 text-xs font-bold hover:bg-amber-100 transition-colors cursor-pointer">
+          <i class="pi pi-sync text-[11px]"></i>
+          <span>Mettre à jour « {{ activePreset()!.name }} »</span>
+        </button>
+      }
+    </div>
+
+    <!-- Applied Celebration Feedback -->
+    @if (appliedBanner(); as banner) {
+      <div class="mb-3 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 text-white flex items-center justify-between gap-3 shadow-md animate-fadein">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="text-xl leading-none">{{ banner.emoji }}</span>
+          <div class="text-xs sm:text-sm font-bold truncate">
+            Mode « {{ banner.name }} » appliqué · {{ banner.count }} dépense{{ banner.count > 1 ? 's' : '' }}
+          </div>
+        </div>
+        @if (banner.deltaMonthly !== 0) {
+          <span class="shrink-0 px-2.5 py-0.5 rounded-full bg-white/20 text-[11px] font-extrabold tabular-nums">
+            {{ banner.deltaMonthly > 0 ? '+' : '' }}{{ banner.deltaMonthly | number:'1.2-2':'fr-CA' }} $ / mois
+          </span>
+        }
+      </div>
+    }
+
+    <!-- Preset Mood Cards Row -->
+    <div class="flex items-stretch gap-2.5 overflow-x-auto pb-1 no-scrollbar">
+      @for (preset of financeService.personalExpensePresets(); track preset.id) {
+        <div
+          (click)="applyPreset(preset)"
+          class="group relative shrink-0 min-w-[190px] max-w-[240px] rounded-2xl p-3 border transition-all duration-200 cursor-pointer flex flex-col justify-between select-none"
+          [ngClass]="preset.isActive
+            ? 'bg-gradient-to-br from-indigo-50/90 via-white to-violet-50/70 dark:from-indigo-950/60 dark:via-surface-900 dark:to-violet-950/40 border-indigo-400 dark:border-indigo-500 shadow-sm ring-1 ring-indigo-400/40'
+            : 'bg-surface-50/80 dark:bg-surface-800/60 border-surface-200/70 dark:border-surface-700/70 hover:border-indigo-300 dark:hover:border-indigo-700 hover:bg-white dark:hover:bg-surface-800'">
+
+          <div class="flex items-start justify-between gap-2 mb-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div
+                class="w-9 h-9 rounded-xl flex items-center justify-center text-lg shrink-0 shadow-sm border border-white/60 dark:border-surface-700"
+                [style.backgroundColor]="(preset.color || '#6366f1') + '22'">
+                @if (applyingPresetId() === preset.id) {
+                  <i class="pi pi-spin pi-spinner text-sm text-indigo-500"></i>
+                } @else {
+                  <span>{{ preset.emoji || '✨' }}</span>
+                }
+              </div>
+              <div class="min-w-0">
+                <div class="font-extrabold text-xs sm:text-sm text-surface-900 dark:text-surface-50 truncate">
+                  {{ preset.name }}
+                </div>
+                <div class="text-[11px] text-surface-500 dark:text-surface-400 truncate">
+                  {{ preset.description || (preset.itemCount + ' dépense' + (preset.itemCount > 1 ? 's' : '')) }}
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              (click)="openEditPresetDialog(preset, $event)"
+              pTooltip="Modifier le preset"
+              tooltipPosition="top"
+              class="w-6 h-6 rounded-lg flex items-center justify-center text-surface-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 transition-colors border-0 bg-transparent cursor-pointer shrink-0">
+              <i class="pi pi-ellipsis-h text-xs"></i>
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-surface-200/60 dark:border-surface-700/50">
+            <span class="text-xs font-black text-surface-800 dark:text-surface-100 tabular-nums">
+              {{ preset.totalMonthly | currency:'CAD':'symbol-narrow':'1.0-0' }}/m
+            </span>
+
+            @if (preset.isActive) {
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-600 text-white">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse"></span>
+                Actif
+              </span>
+            } @else if (getPresetDeltaFromCurrent(preset) !== 0) {
+              <span
+                class="text-[10px] font-bold px-1.5 py-0.5 rounded-full tabular-nums"
+                [ngClass]="getPresetDeltaFromCurrent(preset) < 0
+                  ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                  : 'bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300'">
+                {{ getPresetDeltaFromCurrent(preset) > 0 ? '+' : '' }}{{ getPresetDeltaFromCurrent(preset) | number:'1.0-0':'fr-CA' }}$
+              </span>
+            } @else {
+              <span class="text-[10px] font-bold text-indigo-600 dark:text-indigo-300 group-hover:translate-x-0.5 transition-transform">
+                Appliquer →
+              </span>
+            }
+          </div>
+        </div>
+      }
+
+      <!-- Add New Preset Card -->
+      <button
+        type="button"
+        (click)="openCreatePresetDialog()"
+        class="shrink-0 min-w-[155px] rounded-2xl p-3 border border-dashed border-surface-300 dark:border-surface-700 hover:border-indigo-400 dark:hover:border-indigo-500 bg-surface-50/40 dark:bg-surface-900/40 hover:bg-indigo-50/40 dark:hover:bg-indigo-950/30 transition-all flex flex-col items-center justify-center gap-1.5 text-center cursor-pointer group">
+        <span class="w-8 h-8 rounded-xl bg-indigo-100 dark:bg-indigo-950/70 text-indigo-600 dark:text-indigo-300 flex items-center justify-center group-hover:scale-105 transition-transform">
+          <i class="pi pi-plus text-xs font-bold"></i>
+        </span>
+        <span class="text-xs font-bold text-surface-700 dark:text-surface-200">Nouveau preset</span>
+        <span class="text-[10px] text-surface-400">Capture le budget actuel</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- Bento KPI Summary & Per-Bank Allocation Preview -->
+  <section class="bg-white/95 dark:bg-surface-900/90 p-5 rounded-3xl shadow-sm border border-surface-200/70 dark:border-surface-800 space-y-4">
+    <div class="grid grid-cols-2 sm:grid-cols-3 gap-4 items-center">
       <div>
-        <span class="text-xs font-bold uppercase tracking-wider text-surface-400 block mb-1">{{ 'finance.total-monthly' | translate }}</span>
-        <span class="text-2xl sm:text-3xl font-black text-surface-900 dark:text-white">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-surface-400 block mb-0.5">
+          {{ 'finance.total-monthly' | translate }}
+        </span>
+        <span class="text-2xl sm:text-3xl font-black text-surface-900 dark:text-white tabular-nums">
           {{ totalMonthly() | currency:'CAD':'symbol-narrow':'1.2-2' }}
         </span>
       </div>
-      <div class="border-l border-surface-200 dark:border-surface-700 pl-8">
-        <span class="text-xs font-bold uppercase tracking-wider text-surface-400 block mb-1">{{ 'finance.per-paycheck' | translate }}</span>
-        <span class="text-xl sm:text-2xl font-bold text-blue-600 dark:text-blue-400">
+
+      <div class="sm:border-l sm:border-surface-200 dark:sm:border-surface-800 sm:pl-5">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-surface-400 block mb-0.5">
+          {{ 'finance.per-paycheck' | translate }}
+        </span>
+        <span class="text-xl sm:text-2xl font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums">
           ~{{ totalPerPaycheck() | currency:'CAD':'symbol-narrow':'1.2-2' }}
         </span>
       </div>
-    </div>
-    <span class="text-xs font-bold px-3 py-1.5 bg-surface-100 dark:bg-surface-700 rounded-full text-surface-600 dark:text-surface-300">
-      {{ filteredExpenses().length }} {{ 'finance.active-items' | translate }}
-    </span>
-  </div>
 
-  <!-- Search & Filter Controls -->
-  <div class="flex flex-col sm:flex-row gap-3 mb-6 items-center justify-between">
-    <div class="relative w-full sm:w-80">
-      <i class="pi pi-search absolute left-3 top-1/2 -translate-y-1/2 text-surface-400 text-sm"></i>
-      <input type="text" pInputText [ngModel]="searchTerm()" (ngModelChange)="searchTerm.set($event)" placeholder="{{ 'common.search' | translate }}..." class="w-full !pl-9 !rounded-2xl !py-2.5 text-sm" />
+      @if (remainingPaycheck() !== null) {
+        <div class="col-span-2 sm:col-span-1 sm:border-l sm:border-surface-200 dark:sm:border-surface-800 sm:pl-5 pt-2 sm:pt-0 border-t sm:border-t-0 border-surface-100 dark:border-surface-800">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-surface-400 block mb-0.5">
+            Reste estimé / paie
+          </span>
+          <span
+            class="text-xl sm:text-2xl font-extrabold tabular-nums"
+            [ngClass]="remainingPaycheck()! >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'">
+            {{ remainingPaycheck() | currency:'CAD':'symbol-narrow':'1.2-2' }}
+          </span>
+        </div>
+      }
     </div>
-    <div class="flex gap-1.5 overflow-x-auto w-full sm:w-auto pb-1">
-      @for (f of ['ALL', 'Mensuel', 'Aux 2 semaines', 'Hebdomadaire', 'Annuel']; track f) {
+
+    @if (bankBreakdownPills().length > 0) {
+      <div class="pt-3 border-t border-surface-100 dark:border-surface-800 flex items-center gap-2 flex-wrap">
+        <span class="text-[11px] font-bold uppercase tracking-wider text-surface-400 mr-1">
+          Par banque / paie :
+        </span>
+        @for (bank of bankBreakdownPills(); track bank.name) {
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-surface-100/80 dark:bg-surface-800 text-xs font-bold text-surface-700 dark:text-surface-200 border border-surface-200/60 dark:border-surface-700/60 tabular-nums">
+            <i class="pi pi-building text-[10px] text-indigo-500"></i>
+            {{ bank.name }} : {{ bank.perPaycheck | currency:'CAD':'symbol-narrow':'1.2-2' }}
+          </span>
+        }
+      </div>
+    }
+  </section>
+
+  <!-- Search & Frequency Filters -->
+  <div class="flex flex-col sm:flex-row gap-3 items-center justify-between">
+    <div class="relative w-full sm:w-80">
+      <i class="pi pi-search absolute left-3.5 top-1/2 -translate-y-1/2 text-surface-400 text-sm"></i>
+      <input
+        type="text"
+        pInputText
+        [ngModel]="searchTerm()"
+        (ngModelChange)="searchTerm.set($event)"
+        placeholder="{{ 'common.search' | translate }}..."
+        class="w-full !pl-9 !rounded-2xl !py-2.5 text-sm" />
+    </div>
+    <div class="flex items-center gap-1.5 overflow-x-auto w-full sm:w-auto pb-1 no-scrollbar">
+      @for (f of ['ALL', 'Mensuel', 'Aux 2 semaines', 'Deux fois par mois', 'Hebdomadaire', 'Annuel']; track f) {
         <button
           type="button"
           (click)="selectedFrequency.set(f)"
           class="px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer whitespace-nowrap"
-              [ngClass]="selectedFrequency() === f
-                ? 'bg-surface-900 text-white dark:bg-white dark:text-surface-900 border-transparent shadow-sm'
-                : 'bg-surface-0 dark:bg-surface-800 text-surface-600 dark:text-surface-300 border-surface-200 dark:border-surface-700 hover:bg-surface-100'">
+          [ngClass]="selectedFrequency() === f
+            ? 'bg-indigo-600 text-white border-transparent shadow-sm'
+            : 'bg-white dark:bg-surface-900 text-surface-600 dark:text-surface-300 border-surface-200 dark:border-surface-800 hover:bg-surface-100'">
           {{ f === 'ALL' ? ('common.all' | translate) : f }}
         </button>
       }
     </div>
   </div>
 
-  <!-- Cards List with Drag & Drop and Move Buttons -->
-  <div class="flex flex-col gap-4" cdkDropList (cdkDropListDropped)="onDrop($event)">
+  <!-- Clean Expandable Expense Rows -->
+  <div class="flex flex-col gap-3" cdkDropList (cdkDropListDropped)="onDrop($event)" [cdkDropListDisabled]="isFilterActive()">
     @for (exp of filteredExpenses(); track trackById(i, exp); let i = $index) {
       <div
         cdkDrag
-        class="bg-surface-0 dark:bg-surface-800 p-4 sm:p-5 rounded-3xl shadow-sm border border-surface-200 dark:border-surface-700 flex flex-col gap-4 transition-all hover:shadow-md relative overflow-hidden"
-        [style.borderLeftColor]="exp.color || '#3b82f6'"
-        style="border-left-width: 6px;">
-        <!-- Card Top: Reorder Buttons, Name, Weight Badge, Delete -->
-        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
-          <div class="flex items-center gap-3 w-full sm:w-auto flex-grow">
-            <!-- Reorder Stepper Buttons (Up / Down) -->
-            <div class="flex items-center bg-surface-100 dark:bg-surface-700/60 rounded-xl p-0.5 shrink-0 border border-surface-200 dark:border-surface-600">
-              <button type="button"
-                (click)="moveUp(i, $event)"
-                [disabled]="i === 0"
-                class="w-7 h-7 flex items-center justify-center rounded-lg text-surface-500 hover:text-surface-900 dark:hover:text-white disabled:opacity-20 cursor-pointer">
-                <i class="pi pi-chevron-up text-xs font-bold"></i>
-              </button>
-              <button type="button"
-                (click)="moveDown(i, $event)"
-                [disabled]="i === filteredExpenses().length - 1"
-                class="w-7 h-7 flex items-center justify-center rounded-lg text-surface-500 hover:text-surface-900 dark:hover:text-white disabled:opacity-20 cursor-pointer">
-                <i class="pi pi-chevron-down text-xs font-bold"></i>
-              </button>
-              <div cdkDragHandle class="w-7 h-7 flex items-center justify-center text-surface-400 cursor-grab active:cursor-grabbing border-l border-surface-200 dark:border-surface-600">
-                <i class="pi pi-bars text-xs"></i>
+        class="bg-white/95 dark:bg-surface-900/90 rounded-3xl shadow-sm border border-surface-200/70 dark:border-surface-800 transition-all hover:shadow-md overflow-hidden"
+        [ngClass]="expandedExpenseId() === exp.id ? 'ring-2 ring-indigo-500/25 border-indigo-300 dark:border-indigo-700' : ''">
+
+        <!-- Compact Scannable Summary Header -->
+        <div
+          (click)="toggleExpand(exp.id)"
+          class="flex items-center justify-between gap-3 p-3.5 sm:px-5 sm:py-4 cursor-pointer hover:bg-surface-50/70 dark:hover:bg-surface-800/50 transition-colors">
+
+          <div class="flex items-center gap-3 min-w-0 flex-1">
+            <!-- Drag & Reorder Controls (stop click propagation) -->
+            <div (click)="$event.stopPropagation()" class="flex items-center gap-1 shrink-0">
+              @if (!isFilterActive()) {
+                <div class="hidden sm:flex items-center bg-surface-100 dark:bg-surface-800 rounded-xl p-0.5 border border-surface-200/70 dark:border-surface-700">
+                  <button type="button" (click)="moveUp(exp.id, $event)" [disabled]="i === 0"
+                    class="w-6 h-6 flex items-center justify-center rounded-lg text-surface-500 hover:text-surface-900 dark:hover:text-white disabled:opacity-20 cursor-pointer border-0 bg-transparent">
+                    <i class="pi pi-chevron-up text-[10px]"></i>
+                  </button>
+                  <button type="button" (click)="moveDown(exp.id, $event)" [disabled]="i === filteredExpenses().length - 1"
+                    class="w-6 h-6 flex items-center justify-center rounded-lg text-surface-500 hover:text-surface-900 dark:hover:text-white disabled:opacity-20 cursor-pointer border-0 bg-transparent">
+                    <i class="pi pi-chevron-down text-[10px]"></i>
+                  </button>
+                  <div cdkDragHandle class="w-6 h-6 flex items-center justify-center text-surface-400 cursor-grab active:cursor-grabbing border-l border-surface-200 dark:border-surface-700">
+                    <i class="pi pi-bars text-[10px]"></i>
+                  </div>
+                </div>
+              }
+              <span
+                class="w-3.5 h-9 rounded-full shrink-0"
+                [style.backgroundColor]="exp.color || '#6366f1'">
+              </span>
+            </div>
+
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-extrabold text-sm sm:text-base text-surface-900 dark:text-surface-50 truncate">
+                  {{ exp.name || 'Sans nom' }}
+                </span>
+                @if (exp.isGrocery) {
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                    <i class="pi pi-shopping-cart text-[9px]"></i> Épicerie
+                  </span>
+                }
+              </div>
+
+              <div class="flex items-center gap-2 text-xs text-surface-500 dark:text-surface-400 mt-0.5 flex-wrap">
+                <span class="inline-flex items-center gap-1 font-semibold text-surface-600 dark:text-surface-300">
+                  <i class="pi pi-building text-[10px] text-indigo-500"></i>
+                  {{ getBankLabel(exp.targetBankAccountId) }}
+                  @if (exp.targetBankAccountId !== 'JOINT_ACCOUNT') {
+                    <span>· {{ getSubAccountLabel(exp.targetBankAccountId, exp.targetSubAccountId) }}</span>
+                  }
+                </span>
+                <span class="opacity-40">•</span>
+                <span>{{ exp.frequency }}</span>
               </div>
             </div>
-            <div class="flex-grow">
-              <label class="block text-xs font-semibold text-surface-400 mb-1">{{ 'finance.expense-name' | translate }}</label>
-              <input pInputText [(ngModel)]="exp.name" (blur)="saveExpense(exp)" class="w-full font-bold text-base !rounded-xl" />
-            </div>
           </div>
-          <div class="flex items-center gap-2 self-end sm:self-center">
-            <span class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-surface-100 dark:bg-surface-700 text-surface-700 dark:text-surface-200 border border-surface-200 dark:border-surface-600"
-              pTooltip="{{ 'finance.weight-tooltip' | translate }}" tooltipPosition="top">
-              {{ getWeight(exp) }}% {{ 'finance.of-total' | translate }}
-            </span>
-            <p-button icon="pi pi-trash" (click)="removeExpense(exp.id)" pTooltip="{{ 'common.delete' | translate }}" severity="danger" [text]="true" [rounded]="true" styleClass="!w-9 !h-9"></p-button>
+
+          <!-- Amount + Weight + Expand/Delete -->
+          <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+            <div class="text-right">
+              <div class="font-black text-base sm:text-lg text-surface-900 dark:text-white tabular-nums">
+                {{ exp.amount | currency:'CAD':'symbol-narrow':'1.2-2' }}
+              </div>
+              <div class="text-[11px] font-bold text-surface-400 tabular-nums">
+                {{ getWeight(exp) }}% {{ 'finance.of-total' | translate }}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              class="w-8 h-8 rounded-xl bg-surface-100 dark:bg-surface-800 text-surface-500 hover:text-indigo-600 flex items-center justify-center transition-colors border-0 cursor-pointer"
+              [pTooltip]="expandedExpenseId() === exp.id ? 'Réduire' : 'Modifier'">
+              <i class="pi text-xs font-bold" [ngClass]="expandedExpenseId() === exp.id ? 'pi-chevron-up' : 'pi-pencil'"></i>
+            </button>
+
+            <p-button
+              icon="pi pi-trash"
+              (click)="removeExpense(exp.id, $event)"
+              pTooltip="{{ 'common.delete' | translate }}"
+              severity="danger"
+              [text]="true"
+              [rounded]="true"
+              size="small"
+              styleClass="!w-8 !h-8">
+            </p-button>
           </div>
         </div>
-        <!-- Card Middle: Amounts & Configuration -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div>
-            <label class="block text-xs font-semibold text-surface-400 mb-1">{{ 'finance.amount' | translate }}</label>
-            <p-inputnumber [(ngModel)]="exp.amount" (onBlur)="saveExpense(exp)" mode="currency" currency="CAD" locale="fr-CA" class="w-full" styleClass="w-full" inputStyleClass="w-full !rounded-xl font-bold"></p-inputnumber>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-surface-400 mb-1">{{ 'finance.frequency' | translate }}</label>
-            <p-select [options]="frequencies" [(ngModel)]="exp.frequency" (onChange)="saveExpense(exp)" optionLabel="label" optionValue="value" styleClass="w-full !rounded-xl" appendTo="body"></p-select>
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-surface-400 mb-1">{{ 'finance.target-bank' | translate }}</label>
-            <p-select [options]="bankOptions" [(ngModel)]="exp.targetBankAccountId" (onChange)="onBankChange(exp)" optionLabel="label" optionValue="value" styleClass="w-full !rounded-xl" appendTo="body"></p-select>
-          </div>
-          @if (exp.targetBankAccountId !== 'JOINT_ACCOUNT') {
-            <div>
-              <label class="block text-xs font-semibold text-surface-400 mb-1">{{ 'finance.sub-account' | translate }}</label>
-              <p-select [options]="getSubAccountOptions(exp.targetBankAccountId)" [(ngModel)]="exp.targetSubAccountId" (onChange)="saveExpense(exp)" optionLabel="label" optionValue="value" styleClass="w-full !rounded-xl" appendTo="body"></p-select>
-            </div>
-          }
-        </div>
-        <!-- Settings Bottom: Grocery Toggle & Color Swatch -->
-        <div class="pt-3 border-t border-surface-100 dark:border-surface-700/60 flex flex-col sm:flex-row items-start sm:items-center justify-between flex-wrap gap-4">
-          <div class="flex items-center gap-2">
-            <p-checkbox [(ngModel)]="exp.isGrocery" (onChange)="saveExpense(exp)" [binary]="true" inputId="grocery-{{exp.id}}"></p-checkbox>
-            <label for="grocery-{{exp.id}}" class="text-xs font-semibold text-surface-600 dark:text-surface-300 cursor-pointer">
-              {{ 'finance.is-grocery' | translate }}
-            </label>
-          </div>
-          <div class="flex items-center gap-2">
-            <span class="text-xs font-semibold text-surface-400">{{ 'finance.badge-color' | translate }} :</span>
-            <div class="flex items-center gap-1.5 flex-wrap">
-              @for (color of quickPalette; track color) {
-                <button
-                  type="button"
-                  (click)="setColor(exp, color)"
-                  [style.backgroundColor]="color"
-                  class="w-6 h-6 rounded-full border transition-transform duration-150 cursor-pointer hover:scale-110 active:scale-95"
-                  [ngClass]="exp.color === color ? 'ring-2 ring-offset-2 ring-primary-500 border-white scale-110' : 'border-transparent opacity-80 hover:opacity-100'">
-                </button>
+
+        <!-- Inline Expandable Editor -->
+        @if (expandedExpenseId() === exp.id) {
+          <div class="px-4 sm:px-5 pb-5 pt-3 border-t border-surface-100 dark:border-surface-800 bg-surface-50/60 dark:bg-surface-950/30 space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+              <div class="lg:col-span-2">
+                <label class="block text-xs font-semibold text-surface-400 mb-1">{{ 'finance.expense-name' | translate }}</label>
+                <input pInputText [(ngModel)]="exp.name" (blur)="saveExpense(exp)" class="w-full font-bold text-sm !rounded-xl" />
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-surface-400 mb-1">{{ 'finance.amount' | translate }}</label>
+                <p-inputnumber [(ngModel)]="exp.amount" (onBlur)="saveExpense(exp)" mode="currency" currency="CAD" locale="fr-CA" class="w-full" styleClass="w-full" inputStyleClass="w-full !rounded-xl font-bold"></p-inputnumber>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-surface-400 mb-1">{{ 'finance.frequency' | translate }}</label>
+                <p-select [options]="frequencies" [(ngModel)]="exp.frequency" (onChange)="saveExpense(exp)" optionLabel="label" optionValue="value" styleClass="w-full !rounded-xl" appendTo="body"></p-select>
+              </div>
+
+              <div>
+                <label class="block text-xs font-semibold text-surface-400 mb-1">{{ 'finance.target-bank' | translate }}</label>
+                <p-select [options]="bankOptions" [(ngModel)]="exp.targetBankAccountId" (onChange)="onBankChange(exp)" optionLabel="label" optionValue="value" styleClass="w-full !rounded-xl" appendTo="body"></p-select>
+              </div>
+
+              @if (exp.targetBankAccountId !== 'JOINT_ACCOUNT') {
+                <div>
+                  <label class="block text-xs font-semibold text-surface-400 mb-1">{{ 'finance.sub-account' | translate }}</label>
+                  <p-select [options]="getSubAccountOptions(exp.targetBankAccountId)" [(ngModel)]="exp.targetSubAccountId" (onChange)="saveExpense(exp)" optionLabel="label" optionValue="value" styleClass="w-full !rounded-xl" appendTo="body"></p-select>
+                </div>
               }
-              <label class="w-6 h-6 rounded-full border border-surface-300 dark:border-surface-600 flex items-center justify-center cursor-pointer ml-1 text-[10px] text-surface-500 hover:bg-surface-100" pTooltip="{{ 'finance.custom-color' | translate }}">
-                <i class="pi pi-palette text-[10px]"></i>
-                <input type="color" [ngModel]="exp.color || '#3b82f6'" (ngModelChange)="setColor(exp, $event)" class="sr-only" />
-              </label>
+            </div>
+
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-2 border-t border-surface-200/60 dark:border-surface-800">
+              <div class="flex items-center gap-3 flex-wrap">
+                <div class="flex items-center gap-2">
+                  <p-checkbox [(ngModel)]="exp.isGrocery" (onChange)="saveExpense(exp)" [binary]="true" inputId="grocery-{{exp.id}}"></p-checkbox>
+                  <label for="grocery-{{exp.id}}" class="text-xs font-semibold text-surface-600 dark:text-surface-300 cursor-pointer">
+                    {{ 'finance.is-grocery' | translate }}
+                  </label>
+                </div>
+
+                @if (!isFilterActive()) {
+                  <div class="flex sm:hidden items-center gap-1 ml-auto">
+                    <button type="button" (click)="moveUp(exp.id, $event)" [disabled]="i === 0" class="px-2 py-1 rounded-lg bg-surface-100 dark:bg-surface-800 text-xs border-0 cursor-pointer disabled:opacity-30">
+                      <i class="pi pi-arrow-up text-[10px]"></i>
+                    </button>
+                    <button type="button" (click)="moveDown(exp.id, $event)" [disabled]="i === filteredExpenses().length - 1" class="px-2 py-1 rounded-lg bg-surface-100 dark:bg-surface-800 text-xs border-0 cursor-pointer disabled:opacity-30">
+                      <i class="pi pi-arrow-down text-[10px]"></i>
+                    </button>
+                  </div>
+                }
+              </div>
+
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-xs font-semibold text-surface-400">{{ 'finance.badge-color' | translate }} :</span>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  @for (color of quickPalette; track color) {
+                    <button
+                      type="button"
+                      (click)="setColor(exp, color)"
+                      [style.backgroundColor]="color"
+                      class="w-6 h-6 rounded-full border transition-transform duration-150 cursor-pointer hover:scale-110 active:scale-95"
+                      [ngClass]="exp.color === color ? 'ring-2 ring-offset-2 ring-indigo-500 border-white scale-110' : 'border-transparent opacity-80 hover:opacity-100'">
+                    </button>
+                  }
+                  <label class="w-6 h-6 rounded-full border border-surface-300 dark:border-surface-600 flex items-center justify-center cursor-pointer ml-1 text-[10px] text-surface-500 hover:bg-surface-100" pTooltip="{{ 'finance.custom-color' | translate }}">
+                    <i class="pi pi-palette text-[10px]"></i>
+                    <input type="color" [ngModel]="exp.color || '#6366f1'" (ngModelChange)="setColor(exp, $event)" class="sr-only" />
+                  </label>
+                </div>
+              </div>
             </div>
           </div>
-        </div>
+        }
       </div>
     }
 
     <!-- Empty State -->
     @if (filteredExpenses().length === 0) {
-      <div class="text-center py-16 bg-surface-0 dark:bg-surface-800 rounded-3xl border border-dashed border-surface-300 dark:border-surface-700 text-surface-500">
+      <div class="text-center py-14 bg-white/95 dark:bg-surface-900/90 rounded-3xl border border-dashed border-surface-300 dark:border-surface-700 text-surface-500">
         <i class="pi pi-inbox text-4xl mb-3 text-surface-400"></i>
         <p class="m-0 font-medium">{{ 'finance.no-expenses-found' | translate }}</p>
       </div>
     }
   </div>
 </div>
+
+<!-- Create / Edit Preset Modal -->
+<p-dialog
+  [(visible)]="showPresetDialog"
+  [modal]="true"
+  [header]="editingPresetId ? 'Modifier le preset' : 'Nouveau preset de budget'"
+  [style]="{ width: '92vw', maxWidth: '460px' }"
+  [draggable]="false"
+  [resizable]="false">
+  <div class="space-y-4 pt-2">
+    @if (!editingPresetId) {
+      <div class="p-3 rounded-2xl bg-indigo-50/80 dark:bg-indigo-950/40 border border-indigo-200/60 dark:border-indigo-800/50 text-xs text-indigo-800 dark:text-indigo-200">
+        Ce preset capturera automatiquement vos <strong>{{ financeService.personalExpenses().length }} dépenses actuelles</strong> ({{ totalMonthly() | currency:'CAD':'symbol-narrow':'1.2-2' }} / mois).
+      </div>
+    }
+
+    <div>
+      <label class="block text-xs font-bold uppercase tracking-wider text-surface-500 mb-1.5">Icône fun</label>
+      <div class="flex flex-wrap gap-1.5">
+        @for (em of funEmojis; track em) {
+          <button
+            type="button"
+            (click)="presetFormEmoji = em"
+            class="w-9 h-9 rounded-xl text-lg flex items-center justify-center border transition-all cursor-pointer"
+            [ngClass]="presetFormEmoji === em
+              ? 'bg-indigo-100 dark:bg-indigo-950 border-indigo-500 scale-110 shadow-sm'
+              : 'bg-surface-50 dark:bg-surface-800 border-surface-200 dark:border-surface-700 hover:bg-surface-100'">
+            {{ em }}
+          </button>
+        }
+      </div>
+    </div>
+
+    <div>
+      <label class="block text-xs font-bold uppercase tracking-wider text-surface-500 mb-1">Nom du preset *</label>
+      <input
+        pInputText
+        [(ngModel)]="presetFormName"
+        placeholder="Ex : Fin QPP (Nov+), Budget régulier, Été..."
+        class="w-full !rounded-xl font-semibold" />
+    </div>
+
+    <div>
+      <label class="block text-xs font-bold uppercase tracking-wider text-surface-500 mb-1">Note courte (optionnel)</label>
+      <input
+        pInputText
+        [(ngModel)]="presetFormDescription"
+        placeholder="Ex : Plus de retenues RRQ — extra épargne"
+        class="w-full !rounded-xl text-sm" />
+    </div>
+
+    <div>
+      <label class="block text-xs font-bold uppercase tracking-wider text-surface-500 mb-1.5">Couleur d'ambiance</label>
+      <div class="flex items-center gap-2 flex-wrap">
+        @for (c of quickPalette; track c) {
+          <button
+            type="button"
+            (click)="presetFormColor = c"
+            [style.backgroundColor]="c"
+            class="w-7 h-7 rounded-full border transition-transform cursor-pointer"
+            [ngClass]="presetFormColor === c ? 'ring-2 ring-offset-2 ring-indigo-500 scale-110 border-white' : 'border-transparent opacity-80'">
+          </button>
+        }
+      </div>
+    </div>
+
+    <div class="flex items-center justify-between gap-2 pt-3 border-t border-surface-100 dark:border-surface-800">
+      @if (editingPresetId) {
+        <p-button
+          label="Supprimer"
+          icon="pi pi-trash"
+          severity="danger"
+          [text]="true"
+          [rounded]="true"
+          size="small"
+          (click)="deletePresetFromDialog()">
+        </p-button>
+      } @else {
+        <span></span>
+      }
+
+      <div class="flex items-center gap-2">
+        <p-button
+          label="Annuler"
+          severity="secondary"
+          [text]="true"
+          [rounded]="true"
+          size="small"
+          (click)="showPresetDialog = false">
+        </p-button>
+        <p-button
+          [label]="editingPresetId ? 'Enregistrer' : 'Créer le preset'"
+          icon="pi pi-check"
+          [rounded]="true"
+          size="small"
+          [disabled]="!presetFormName.trim() || isSavingPreset()"
+          [loading]="isSavingPreset()"
+          (click)="savePresetDialog()">
+        </p-button>
+      </div>
+    </div>
+  </div>
+</p-dialog>

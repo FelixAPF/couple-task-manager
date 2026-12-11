@@ -1,9 +1,12 @@
 package com.couple.taskmanager.controller;
 
 import com.couple.taskmanager.model.CTMUser;
+import com.couple.taskmanager.model.dto.finance.ApplyPersonalExpensePresetResponse;
 import com.couple.taskmanager.model.dto.finance.CreatePendingTransferRequest;
 import com.couple.taskmanager.model.dto.finance.FinanceMemberDto;
 import com.couple.taskmanager.model.dto.finance.PendingTransferDto;
+import com.couple.taskmanager.model.dto.finance.PersonalExpensePresetDto;
+import com.couple.taskmanager.model.dto.finance.PersonalExpensePresetRequest;
 import com.couple.taskmanager.model.finance.*;
 import com.couple.taskmanager.service.FinanceService;
 import com.couple.taskmanager.service.PendingTransferService;
@@ -128,6 +131,48 @@ public class FinanceController {
     public ResponseEntity<Void> deletePersonalExpense(@PathVariable String id, @AuthenticationPrincipal UserDetails userDetails) {
         CTMUser user = (CTMUser) userDetails;
         financeService.deletePersonalExpense(id, user);
+        return ResponseEntity.ok().build();
+    }
+
+    // --- Personal Expense Presets ---
+
+    @GetMapping("/personal-expense-presets")
+    public ResponseEntity<List<PersonalExpensePresetDto>> getPersonalExpensePresets(@AuthenticationPrincipal UserDetails userDetails) {
+        CTMUser user = (CTMUser) userDetails;
+        return ResponseEntity.ok(financeService.getPersonalExpensePresets(user));
+    }
+
+    @PostMapping("/personal-expense-presets")
+    public ResponseEntity<PersonalExpensePresetDto> createPersonalExpensePreset(
+            @RequestBody PersonalExpensePresetRequest request,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        CTMUser user = (CTMUser) userDetails;
+        return ResponseEntity.ok(financeService.createPersonalExpensePreset(request, user));
+    }
+
+    @PutMapping("/personal-expense-presets/{id}")
+    public ResponseEntity<PersonalExpensePresetDto> updatePersonalExpensePreset(
+            @PathVariable String id,
+            @RequestBody PersonalExpensePresetRequest request,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        CTMUser user = (CTMUser) userDetails;
+        return ResponseEntity.ok(financeService.updatePersonalExpensePreset(id, request, user));
+    }
+
+    @PostMapping("/personal-expense-presets/{id}/apply")
+    public ResponseEntity<ApplyPersonalExpensePresetResponse> applyPersonalExpensePreset(
+            @PathVariable String id,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        CTMUser user = (CTMUser) userDetails;
+        return ResponseEntity.ok(financeService.applyPersonalExpensePreset(id, user));
+    }
+
+    @DeleteMapping("/personal-expense-presets/{id}")
+    public ResponseEntity<Void> deletePersonalExpensePreset(
+            @PathVariable String id,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        CTMUser user = (CTMUser) userDetails;
+        financeService.deletePersonalExpensePreset(id, user);
         return ResponseEntity.ok().build();
     }
 

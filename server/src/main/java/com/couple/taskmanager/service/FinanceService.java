@@ -2,7 +2,7 @@ package com.couple.taskmanager.service;
 
 import com.couple.taskmanager.model.CTMUser;
 import com.couple.taskmanager.model.Household;
-import com.couple.taskmanager.model.dto.finance.FinanceMemberDto;
+import com.couple.taskmanager.model.dto.finance.*;
 import com.couple.taskmanager.model.finance.*;
 import com.couple.taskmanager.repository.CTMUserRepository;
 import com.couple.taskmanager.repository.HouseholdRepository;
@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
@@ -31,6 +32,7 @@ public class FinanceService {
     private final BankAccountRepository bankAccountRepository;
     private final SubAccountRepository subAccountRepository;
     private final PersonalExpenseRepository personalExpenseRepository;
+    private final PersonalExpensePresetRepository personalExpensePresetRepository;
     private final PaycheckConfigRepository paycheckConfigRepository;
     private final GroceryFundRepository groceryFundRepository;
     private final ElectricityFundRepository electricityFundRepository;
@@ -232,6 +234,218 @@ public class FinanceService {
             throw new AccessDeniedException("Unauthorized access to personal expense");
         }
         personalExpenseRepository.deleteById(id);
+    }
+
+    // --- Personal Expense Presets ---
+
+    @Transactional(readOnly = true)
+    public List<PersonalExpensePresetDto> getPersonalExpensePresets(CTMUser user) {
+        return personalExpensePresetRepository.findByUserIdOrderByCreatedAtAsc(user.getId())
+                .stream()
+                .map(this::toPresetDto)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public PersonalExpensePresetDto createPersonalExpensePreset(PersonalExpensePresetRequest req, CTMUser user) {
+        if (req == null || req.getName() == null || req.getName().trim().isEmpty()) {
+            throw new IllegalArgumentException("Le nom du preset est requis");
+        }
+
+        deactivateAllPresets(user.getId());
+
+        PersonalExpensePreset preset = new PersonalExpensePreset();
+        preset.setUser(user);
+        preset.setName(req.getName().trim());
+        preset.setEmoji(normalizeEmoji(req.getEmoji()));
+        preset.setColor(normalizeColor(req.getColor()));
+        preset.setDescription(req.getDescription() != null ? req.getDescription().trim() : null);
+        preset.setIsActive(true);
+
+        if (req.getItems() != null && !req.getItems().isEmpty()) {
+            populatePresetFromDtoItems(preset, req.getItems());
+        } else {
+            List<PersonalExpense> currentExpenses = personalExpenseRepository.findByUserIdOrderByOrderIndexAsc(user.getId());
+            snapshotCurrentExpensesToPreset(preset, currentExpenses);
+        }
+
+        return toPresetDto(personalExpensePresetRepository.save(preset));
+    }
+
+    @Transactional
+    public PersonalExpensePresetDto updatePersonalExpensePreset(String id, PersonalExpensePresetRequest req, CTMUser user) {
+        PersonalExpensePreset preset = personalExpensePresetRepository.findById(id)
+                .orElseThrow(NoSuchElementException::new);
+        if (!preset.getUser().getId().equals(user.getId())) {
+            throw new AccessDeniedException("Unauthorized access to personal expense preset");
+        }
+        if (req.getName() != null) {
+            String trimmed = req.getName().trim();
+            if (trimmed.isEmpty()) {
+                throw new IllegalArgumentException("Le nom du preset est requis");
+            }
+            preset.setName(trimmed);
+        }
+        if (req.getEmoji() != null) {
+            preset.setEmoji(normalizeEmoji(req.getEmoji()));
+        }
+        if (req.getColor() != null) {
+            preset.setColor(normalizeColor(req.getColor()));
+        }
+        if (req.getDescription() != null) {
+            preset.setDescription(req.getDescription().trim());
+        }
+        if (Boolean.TRUE.equals(req.getOverwriteWithCurrent())) {
+            preset.getItems().clear();
+            List<PersonalExpense> currentExpenses = personalExpenseRepository.findByUserIdOrderByOrderIndexAsc(user.getId());
+            snapshotCurrentExpensesToPreset(preset, currentExpenses);
+        } else if (req.getItems() != null) {
+            preset.getItems().clear();
+            populatePresetFromDtoItems(preset, req.getItems());
+        }
+
+        return toPresetDto(personalExpensePresetRepository.save(preset));
+    }
+
+    @Transactional
+    public ApplyPersonalExpensePresetResponse applyPersonalExpensePreset(String id, CTMUser user) {
+        PersonalExpensePreset preset = personalExpensePresetRepository.findById(id)
+                .orElseThrow(NoSuchElementException::new);
+        if (!preset.getUser().getId().equals(user.getId())) {
+            throw new AccessDeniedException("Unauthorized access to personal expense preset");
+        }
+
+        deactivateAllPresets(user.getId());
+        preset.setIsActive(true);
+        personalExpensePresetRepository.save(preset);
+
+        List<PersonalExpense> existing = personalExpenseRepository.findByUserId(user.getId());
+        if (!existing.isEmpty()) {
+            personalExpenseRepository.deleteAll(existing);
+            personalExpenseRepository.flush();
+        }
+
+        List<PersonalExpense> clonedExpenses = new ArrayList<>();
+        List<PersonalExpensePresetItem> items = preset.getItems() != null ? preset.getItems() : List.of();
+        for (int i = 0; i < items.size(); i++) {
+            PersonalExpensePresetItem item = items.get(i);
+            PersonalExpense exp = new PersonalExpense();
+            exp.setUser(user);
+            exp.setName(item.getName());
+            exp.setAmount(item.getAmount());
+            exp.setFrequency(item.getFrequency());
+            exp.setTargetBankAccountId(item.getTargetBankAccountId());
+            exp.setTargetSubAccountId(item.getTargetSubAccountId());
+            exp.setIsGrocery(Boolean.TRUE.equals(item.getIsGrocery()));
+            exp.setColor(item.getColor() != null ? item.getColor() : "#3b82f6");
+            exp.setOrderIndex(item.getOrderIndex() != null ? item.getOrderIndex() : i);
+            clonedExpenses.add(exp);
+        }
+
+        List<PersonalExpense> saved = personalExpenseRepository.saveAll(clonedExpenses);
+        return new ApplyPersonalExpensePresetResponse(preset.getId(), saved);
+    }
+
+    @Transactional
+    public void deletePersonalExpensePreset(String id, CTMUser user) {
+        PersonalExpensePreset preset = personalExpensePresetRepository.findById(id)
+                .orElseThrow(NoSuchElementException::new);
+        if (!preset.getUser().getId().equals(user.getId())) {
+            throw new AccessDeniedException("Unauthorized access to personal expense preset");
+        }
+        personalExpensePresetRepository.delete(preset);
+    }
+
+    private void deactivateAllPresets(Long userId) {
+        List<PersonalExpensePreset> all = personalExpensePresetRepository.findByUserIdOrderByCreatedAtAsc(userId);
+        for (PersonalExpensePreset p : all) {
+            if (Boolean.TRUE.equals(p.getIsActive())) {
+                p.setIsActive(false);
+                personalExpensePresetRepository.save(p);
+            }
+        }
+    }
+
+    private void snapshotCurrentExpensesToPreset(PersonalExpensePreset preset, List<PersonalExpense> expenses) {
+        for (int i = 0; i < expenses.size(); i++) {
+            PersonalExpense src = expenses.get(i);
+            PersonalExpensePresetItem item = new PersonalExpensePresetItem();
+            item.setPreset(preset);
+            item.setName(src.getName());
+            item.setAmount(src.getAmount() != null ? src.getAmount() : 0.0);
+            item.setFrequency(src.getFrequency() != null ? src.getFrequency() : "Mensuel");
+            item.setTargetBankAccountId(src.getTargetBankAccountId());
+            item.setTargetSubAccountId(src.getTargetSubAccountId());
+            item.setIsGrocery(Boolean.TRUE.equals(src.getIsGrocery()));
+            item.setColor(src.getColor() != null ? src.getColor() : "#3b82f6");
+            item.setOrderIndex(src.getOrderIndex() != null ? src.getOrderIndex() : i);
+            preset.getItems().add(item);
+        }
+    }
+
+    private void populatePresetFromDtoItems(PersonalExpensePreset preset, List<PersonalExpensePresetItemDto> items) {
+        for (int i = 0; i < items.size(); i++) {
+            PersonalExpensePresetItemDto src = items.get(i);
+            PersonalExpensePresetItem item = new PersonalExpensePresetItem();
+            item.setPreset(preset);
+            item.setName(src.getName() != null ? src.getName() : "Dépense");
+            item.setAmount(src.getAmount() != null ? src.getAmount() : 0.0);
+            item.setFrequency(src.getFrequency() != null ? src.getFrequency() : "Mensuel");
+            item.setTargetBankAccountId(src.getTargetBankAccountId());
+            item.setTargetSubAccountId(src.getTargetSubAccountId());
+            item.setIsGrocery(Boolean.TRUE.equals(src.getIsGrocery()));
+            item.setColor(src.getColor() != null ? src.getColor() : "#3b82f6");
+            item.setOrderIndex(src.getOrderIndex() != null ? src.getOrderIndex() : i);
+            preset.getItems().add(item);
+        }
+    }
+
+    private PersonalExpensePresetDto toPresetDto(PersonalExpensePreset preset) {
+        PersonalExpensePresetDto dto = new PersonalExpensePresetDto();
+        dto.setId(preset.getId());
+        dto.setName(preset.getName());
+        dto.setEmoji(normalizeEmoji(preset.getEmoji()));
+        dto.setColor(normalizeColor(preset.getColor()));
+        dto.setDescription(preset.getDescription());
+        dto.setIsActive(Boolean.TRUE.equals(preset.getIsActive()));
+        List<PersonalExpensePresetItemDto> itemDtos = (preset.getItems() != null ? preset.getItems() : List.<PersonalExpensePresetItem>of())
+                .stream()
+                .map(PersonalExpensePresetItemDto::new)
+                .collect(Collectors.toList());
+        dto.setItems(itemDtos);
+        dto.setItemCount(itemDtos.size());
+        double totalMonthly = itemDtos.stream()
+                .mapToDouble(item -> normalizeToMonthly(item.getAmount(), item.getFrequency()))
+                .sum();
+        dto.setTotalMonthly(Math.round(totalMonthly * 100.0) / 100.0);
+        dto.setCreatedAt(preset.getCreatedAt());
+        dto.setUpdatedAt(preset.getUpdatedAt());
+        return dto;
+    }
+
+    private double normalizeToMonthly(Double amount, String frequency) {
+        double val = amount != null ? amount : 0.0;
+        String f = frequency != null ? frequency.toLowerCase().trim() : "";
+        if (f.contains("hebdo") || (f.contains("week") && !f.contains("2") && !f.contains("bi"))) {
+            return val * 4.0;
+        }
+        if (f.contains("2 semaines") || f.contains("deux fois") || f.contains("twice") || f.contains("bi")) {
+            return val * 2.0;
+        }
+        if (f.contains("annuel") || f.contains("year")) {
+            return val / 12.0;
+        }
+        return val;
+    }
+
+    private String normalizeEmoji(String emoji) {
+        if (emoji == null || emoji.trim().isEmpty()) return "✨";
+        return emoji.trim();
+    }
+
+    private String normalizeColor(String color) {
+        if (color == null || color.trim().isEmpty()) return "#6366f1";
+        return color.trim();
     }
 
     public PaycheckConfig getPaycheckConfig(CTMUser user) {

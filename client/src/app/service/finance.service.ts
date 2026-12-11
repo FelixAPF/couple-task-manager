@@ -5,7 +5,8 @@ import {
   HouseholdMemberFinance, CommonExpense, BankAccount, PaycheckConfig, 
   PersonalExpense, SubAccount, GroceryFund, GroceryTransaction,
   HouseholdFund, ElectricityFund, ElectricityTransaction, HouseholdTransaction, HydroBill,
-  PendingTransfer, CreatePendingTransferRequest
+  PendingTransfer, CreatePendingTransferRequest,
+  PersonalExpensePreset, PersonalExpensePresetRequest, ApplyPersonalExpensePresetResponse
 } from '../model/finance.model';
 import { tap } from 'rxjs/operators';
 import { of, Observable } from 'rxjs';
@@ -21,6 +22,7 @@ export class FinanceService {
   public commonExpenses = signal<CommonExpense[]>([]);
   public bankAccounts = signal<BankAccount[]>([]);
   public personalExpenses = signal<PersonalExpense[]>([]);
+  public personalExpensePresets = signal<PersonalExpensePreset[]>([]);
   public paycheckConfig = signal<PaycheckConfig | null>(null);
   
   public groceryFund = signal<GroceryFund | null>(null);
@@ -52,6 +54,7 @@ export class FinanceService {
     this.http.get<CommonExpense[]>(`${this.apiUrl}/common-expenses`).subscribe(res => this.commonExpenses.set(res));
     this.http.get<BankAccount[]>(`${this.apiUrl}/bank-accounts`).subscribe(res => this.bankAccounts.set(res));
     this.http.get<PersonalExpense[]>(`${this.apiUrl}/personal-expenses`).subscribe(res => this.personalExpenses.set(res));
+    this.http.get<PersonalExpensePreset[]>(`${this.apiUrl}/personal-expense-presets`).subscribe(res => this.personalExpensePresets.set(res));
     this.http.get<PaycheckConfig>(`${this.apiUrl}/paycheck-config`).subscribe(res => this.paycheckConfig.set(res));
     
     this.http.get<GroceryFund>(`${this.apiUrl}/grocery-fund`).subscribe(res => this.groceryFund.set(res));
@@ -146,6 +149,49 @@ export class FinanceService {
   deletePersonalExpense(id: string) {
     return this.http.delete(`${this.apiUrl}/personal-expenses/${id}`).pipe(
       tap(() => this.personalExpenses.update(exps => exps.filter(e => e.id !== id)))
+    );
+  }
+
+  // --- Personal Expense Presets ---
+  loadPersonalExpensePresets() {
+    return this.http.get<PersonalExpensePreset[]>(`${this.apiUrl}/personal-expense-presets`).pipe(
+      tap(res => this.personalExpensePresets.set(res))
+    );
+  }
+
+  createPersonalExpensePreset(request: PersonalExpensePresetRequest) {
+    return this.http.post<PersonalExpensePreset>(`${this.apiUrl}/personal-expense-presets`, request).pipe(
+      tap(created => {
+        this.personalExpensePresets.update(list => [
+          ...list.map(p => ({ ...p, isActive: false })),
+          created
+        ]);
+      })
+    );
+  }
+
+  updatePersonalExpensePreset(id: string, request: PersonalExpensePresetRequest) {
+    return this.http.put<PersonalExpensePreset>(`${this.apiUrl}/personal-expense-presets/${id}`, request).pipe(
+      tap(updated => {
+        this.personalExpensePresets.update(list => list.map(p => p.id === updated.id ? updated : p));
+      })
+    );
+  }
+
+  applyPersonalExpensePreset(id: string) {
+    return this.http.post<ApplyPersonalExpensePresetResponse>(`${this.apiUrl}/personal-expense-presets/${id}/apply`, {}).pipe(
+      tap(res => {
+        this.personalExpenses.set(res.expenses);
+        this.personalExpensePresets.update(list =>
+          list.map(p => ({ ...p, isActive: p.id === res.appliedPresetId }))
+        );
+      })
+    );
+  }
+
+  deletePersonalExpensePreset(id: string) {
+    return this.http.delete<void>(`${this.apiUrl}/personal-expense-presets/${id}`).pipe(
+      tap(() => this.personalExpensePresets.update(list => list.filter(p => p.id !== id)))
     );
   }
 

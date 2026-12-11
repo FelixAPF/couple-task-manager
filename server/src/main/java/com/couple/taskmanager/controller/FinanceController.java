@@ -1,9 +1,12 @@
 package com.couple.taskmanager.controller;
 
 import com.couple.taskmanager.model.CTMUser;
+import com.couple.taskmanager.model.dto.finance.CreatePendingTransferRequest;
 import com.couple.taskmanager.model.dto.finance.FinanceMemberDto;
+import com.couple.taskmanager.model.dto.finance.PendingTransferDto;
 import com.couple.taskmanager.model.finance.*;
 import com.couple.taskmanager.service.FinanceService;
+import com.couple.taskmanager.service.PendingTransferService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -20,6 +23,7 @@ public class FinanceController {
 
     private final FinanceService financeService;
     private final HydroBillRepository hydroBillRepository;
+    private final PendingTransferService pendingTransferService;
 
     @GetMapping("/members")
     public ResponseEntity<List<FinanceMemberDto>> getMembers(@AuthenticationPrincipal UserDetails userDetails) {
@@ -259,5 +263,48 @@ public class FinanceController {
                                                                  @AuthenticationPrincipal UserDetails userDetails) {
         CTMUser user = (CTMUser) userDetails;
         return ResponseEntity.ok(financeService.updateElectricityFund(fund, user.getHousehold()));
+    }
+
+    // --- Pending Household Transfers (Loans & Repayments) ---
+
+    @GetMapping("/pending-transfers")
+    public ResponseEntity<List<PendingTransferDto>> getPendingTransfers(@AuthenticationPrincipal UserDetails userDetails) {
+        return ResponseEntity.ok(pendingTransferService.listForHousehold((CTMUser) userDetails));
+    }
+
+    @PostMapping("/pending-transfers")
+    public ResponseEntity<PendingTransferDto> createPendingTransfer(
+            @RequestBody CreatePendingTransferRequest request,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        return ResponseEntity.ok(pendingTransferService.create(request, (CTMUser) userDetails));
+    }
+
+    @PostMapping("/pending-transfers/{id}/mark-paid")
+    public ResponseEntity<PendingTransferDto> markPendingTransferAsPaid(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        return ResponseEntity.ok(pendingTransferService.markAsPaid(id, (CTMUser) userDetails));
+    }
+
+    @PostMapping("/pending-transfers/{id}/validate")
+    public ResponseEntity<PendingTransferDto> validatePendingTransfer(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        return ResponseEntity.ok(pendingTransferService.validateTransfer(id, (CTMUser) userDetails));
+    }
+
+    @PostMapping("/pending-transfers/{id}/reject")
+    public ResponseEntity<PendingTransferDto> rejectPendingTransfer(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        return ResponseEntity.ok(pendingTransferService.rejectTransfer(id, (CTMUser) userDetails));
+    }
+
+    @DeleteMapping("/pending-transfers/{id}")
+    public ResponseEntity<Void> deletePendingTransfer(
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        pendingTransferService.delete(id, (CTMUser) userDetails);
+        return ResponseEntity.ok().build();
     }
 }

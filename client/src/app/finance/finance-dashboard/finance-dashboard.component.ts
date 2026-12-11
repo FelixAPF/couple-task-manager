@@ -63,6 +63,18 @@ export class FinanceDashboardComponent implements OnInit {
   setupConfirmRoute: string = '';
   currentSetupStepId: string = '';
 
+  unpaidTransfersCount = computed(
+    () =>
+      this.financeService
+        .pendingTransfers()
+        .filter((t) => t.status !== 'PAID').length
+  );
+
+  pendingValidationForMeCount = computed(
+    () =>
+      this.financeService.pendingTransfers().filter((t) => t.canValidate).length
+  );
+
   get userCarBrand() {
     return 'tesla';
   }

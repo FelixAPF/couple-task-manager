@@ -214,6 +214,26 @@
         <h3 class="text-base font-bold text-surface-900 dark:text-surface-100 m-0">Calculatrice / Factures</h3>
         <p class="text-xs text-surface-500 dark:text-surface-400 m-0">Divisez vos reçus facilement</p>
       </div>
+
+      <div
+        class="relative bg-white dark:bg-surface-800 p-5 rounded-3xl shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] border cursor-pointer hover:shadow-[0_8px_30px_rgb(0,0,0,0.08)] hover:-translate-y-0.5 transition-all flex flex-col items-center justify-center text-center gap-2.5 group sm:col-span-2"
+        [ngClass]="pendingValidationForMeCount() > 0 ? 'border-indigo-300 dark:border-indigo-600 ring-2 ring-indigo-500/15' : 'border-surface-100 dark:border-surface-700'"
+        (click)="navigateTo('/finance/pending-transfers')">
+        @if (pendingValidationForMeCount() > 0) {
+          <span class="absolute top-3 right-3 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-indigo-600 text-white shadow-sm">
+            {{ pendingValidationForMeCount() }} à valider
+          </span>
+        } @else if (unpaidTransfersCount() > 0) {
+          <span class="absolute top-3 right-3 px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400">
+            {{ unpaidTransfersCount() }} en cours
+          </span>
+        }
+        <div class="w-12 h-12 rounded-2xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-500 flex items-center justify-center group-hover:scale-110 transition-transform">
+          <i class="pi pi-arrow-right-arrow-left text-2xl"></i>
+        </div>
+        <h3 class="text-base font-bold text-surface-900 dark:text-surface-100 m-0">Transferts en attente</h3>
+        <p class="text-xs text-surface-500 dark:text-surface-400 m-0">Suivez les prêts et validez les remboursements du foyer</p>
+      </div>
     </div>
 
   </div>

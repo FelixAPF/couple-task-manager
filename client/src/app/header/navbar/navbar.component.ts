@@ -152,6 +152,8 @@ export class NavbarComponent implements OnInit {
       this.router.navigate(['/tasks']);
     } else if (notification.type === 'MEAL') {
       this.router.navigate(['/meals']);
+    } else if (notification.type === 'FINANCE_TRANSFER') {
+      this.router.navigate(['/finance/pending-transfers']);
     } else if (notification.type === 'FINANCE') {
       this.router.navigate(['/finance/dashboard']);
     } else {

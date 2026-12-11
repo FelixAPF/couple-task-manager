@@ -90,6 +90,13 @@ export const routes: Routes = [
             (m) => m.ElectricityFundComponent
           ),
       },
+      {
+        path: 'pending-transfers',
+        loadComponent: () =>
+          import('./finance/pending-transfers/pending-transfers.component').then(
+            (m) => m.PendingTransfersComponent
+          ),
+      },
       { path: '', redirectTo: 'dashboard', pathMatch: 'full' },
     ],
   },

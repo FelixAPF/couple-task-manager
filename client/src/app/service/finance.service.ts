@@ -4,7 +4,8 @@ import { environment } from '../environment';
 import { 
   HouseholdMemberFinance, CommonExpense, BankAccount, PaycheckConfig, 
   PersonalExpense, SubAccount, GroceryFund, GroceryTransaction,
-  HouseholdFund, ElectricityFund, ElectricityTransaction, HouseholdTransaction, HydroBill
+  HouseholdFund, ElectricityFund, ElectricityTransaction, HouseholdTransaction, HydroBill,
+  PendingTransfer, CreatePendingTransferRequest
 } from '../model/finance.model';
 import { tap } from 'rxjs/operators';
 import { of, Observable } from 'rxjs';
@@ -32,6 +33,7 @@ export class FinanceService {
   public electricityTransactions = signal<ElectricityTransaction[]>([]);
 
   public hydroBills = signal<HydroBill[]>([]);
+  public pendingTransfers = signal<PendingTransfer[]>([]);
 
   public skippedSetupSteps = signal<string[]>(JSON.parse(localStorage.getItem('financeWizardSkipped') || '[]'));
 
@@ -63,6 +65,9 @@ export class FinanceService {
 
     // NEW: Load Hydro Bills
     this.http.get<HydroBill[]>(`${this.apiUrl}/hydro-bills`).subscribe(res => this.hydroBills.set(res));
+
+    // Load Pending Transfers
+    this.http.get<PendingTransfer[]>(`${this.apiUrl}/pending-transfers`).subscribe(res => this.pendingTransfers.set(res));
   }
 
   updateMemberRatio(userId: string, proratedPercentage: number) {
@@ -255,6 +260,43 @@ export class FinanceService {
   deleteHydroBill(id: string) {
     return this.http.delete(`${this.apiUrl}/hydro-bills/${id}`).pipe(
       tap(() => this.hydroBills.update(bills => bills.filter(b => b.id !== id)))
+    );
+  }
+
+  // --- Pending Household Transfers ---
+  loadPendingTransfers() {
+    return this.http.get<PendingTransfer[]>(`${this.apiUrl}/pending-transfers`).pipe(
+      tap(res => this.pendingTransfers.set(res))
+    );
+  }
+
+  createPendingTransfer(request: CreatePendingTransferRequest) {
+    return this.http.post<PendingTransfer>(`${this.apiUrl}/pending-transfers`, request).pipe(
+      tap(created => this.pendingTransfers.update(list => [created, ...list]))
+    );
+  }
+
+  markPendingTransferPaid(id: number) {
+    return this.http.post<PendingTransfer>(`${this.apiUrl}/pending-transfers/${id}/mark-paid`, {}).pipe(
+      tap(updated => this.pendingTransfers.update(list => list.map(t => t.id === updated.id ? updated : t)))
+    );
+  }
+
+  validatePendingTransfer(id: number) {
+    return this.http.post<PendingTransfer>(`${this.apiUrl}/pending-transfers/${id}/validate`, {}).pipe(
+      tap(updated => this.pendingTransfers.update(list => list.map(t => t.id === updated.id ? updated : t)))
+    );
+  }
+
+  rejectPendingTransfer(id: number) {
+    return this.http.post<PendingTransfer>(`${this.apiUrl}/pending-transfers/${id}/reject`, {}).pipe(
+      tap(updated => this.pendingTransfers.update(list => list.map(t => t.id === updated.id ? updated : t)))
+    );
+  }
+
+  deletePendingTransfer(id: number) {
+    return this.http.delete<void>(`${this.apiUrl}/pending-transfers/${id}`).pipe(
+      tap(() => this.pendingTransfers.update(list => list.filter(t => t.id !== id)))
     );
   }
 }

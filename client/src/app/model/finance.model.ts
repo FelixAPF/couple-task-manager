@@ -127,3 +127,36 @@ export interface HydroBill {
   amount: number; 
   kwhConsumed?: number; 
 }
+
+export type TransferStatus = 'PENDING' | 'AWAITING_VALIDATION' | 'PAID';
+
+export interface PendingTransfer {
+  id: number;
+  fromUserId: number;
+  fromUserName: string;
+  fromUserImageUrl?: string;
+  toUserId: number;
+  toUserName: string;
+  toUserImageUrl?: string;
+  createdById?: number;
+  createdByName?: string;
+  amount: number;
+  description?: string;
+  status: TransferStatus;
+  markedPaidById?: number;
+  markedPaidByName?: string;
+  validatedById?: number;
+  validatedByName?: string;
+  createdAt?: Date | string;
+  markedPaidAt?: Date | string;
+  validatedAt?: Date | string;
+  canMarkPaid: boolean;
+  canValidate: boolean;
+}
+
+export interface CreatePendingTransferRequest {
+  fromUserId: number;
+  toUserId: number;
+  amount: number;
+  description?: string;
+}

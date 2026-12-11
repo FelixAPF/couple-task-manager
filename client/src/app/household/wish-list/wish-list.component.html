@@ -34,11 +34,10 @@
               <ng-template #subtitle>
                 <!-- Add Button (no changes) -->
                 @if (isCurrentUser(group.member.id)) {
-                  <button
-                    pButton pRipple type="button" icon="pi pi-plus"
-                    label="Ajouter un souhait" class="p-button-sm p-button-success mt-2"
+                  <p-button pRipple icon="pi pi-plus"
+                    label="Ajouter un souhait" class=" p-button-success"
                     (click)="openAddEditDialog()">
-                  </button>
+                  </p-button>
                 }
               </ng-template>
               <!-- List of Items for this member (no changes) -->

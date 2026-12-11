@@ -153,14 +153,14 @@
                   </div>
                   <!-- Bouton Supprimer (affiché seulement sur votre valise) -->
                   @if (isViewingMySuitcase) {
-                    <button
-                      pButton pRipple
+                    <p-button
+                      pRipple
                       icon="pi pi-times"
                       class="p-button-rounded p-button-text p-button-danger !w-7 !h-7 text-surface-400 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
                       (click)="removeItem(item, $event)"
                       pTooltip="Supprimer l'article"
                       tooltipPosition="left">
-                    </button>
+                    </p-button>
                   }
                 </div>
               </div>

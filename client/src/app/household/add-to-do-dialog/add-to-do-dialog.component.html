@@ -52,24 +52,22 @@
 
         <!-- Buttons -->
         <div class="flex justify-end gap-2 mt-5">
-          <button
-            pButton
+          <p-button
             pRipple
             type="button"
             label="Annuler"
             icon="pi pi-times"
             class="p-button-text"
             (click)="closeDialog()">
-          </button>
-          <button
-            pButton
+          </p-button>
+          <p-button
             pRipple
             type="submit"
             label="Sauvegarder"
             icon="pi pi-check"
             [loading]="isSaving"
             [disabled]="addToDoForm.invalid || isSaving">
-          </button>
+          </p-button>
         </div>
       </form>
     </div>

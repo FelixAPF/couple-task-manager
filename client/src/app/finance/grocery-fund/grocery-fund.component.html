@@ -11,14 +11,13 @@
     >
       Fonds d'Épicerie
       <i class="pi pi-shopping-cart ml-2" style="font-size: 1.25rem"></i>
-      <button
-        pButton
+      <p-button
         pRipple
         icon="pi pi-cog"
         class="p-button-rounded p-button-text p-button-secondary"
         (click)="openConfig()"
         pTooltip="Configurer le cycle"
-      ></button>
+      ></p-button>
     </h2>
   </div>
 
@@ -39,14 +38,14 @@
               | currency : "CAD" : "symbol-narrow" : "1.2-2"
           }}
         </h1>
-        <button
-          pButton
+        <p-button
+          
           pRipple
           label="Ajouter / Dépenser"
           icon="pi pi-plus"
           class="w-full mt-4"
           (click)="openTransactionDialog()"
-        ></button>
+        ></p-button>
       </div>
     </div>
 

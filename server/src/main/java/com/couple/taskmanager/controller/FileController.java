@@ -6,22 +6,25 @@ import com.couple.taskmanager.service.IFileService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.MediaTypeFactory;
 import org.springframework.http.ResponseEntity;
-import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder;
-import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.io.IOException;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 @RestController
 @RequestMapping("/files")
 public class FileController {
     private final IFileService storageService;
+
     @Value("${app.base-url}")
     private String baseUrl;
 
@@ -35,10 +38,9 @@ public class FileController {
 
     @GetMapping
     public String listUploadedFiles(Model model) throws IOException {
-
         model.addAttribute("files", storageService.loadAll().map(
                         path -> MvcUriComponentsBuilder.fromMethodName(FileController.class,
-                                "serveFile", path.getFileName().toString()).build().toUri().toString())
+                                "serveFile", path.getFileName().toString(), (Integer) null).build().toUri().toString())
                 .toList());
 
         return "uploadForm";
@@ -46,15 +48,27 @@ public class FileController {
 
     @GetMapping("/{filename:.+}")
     @ResponseBody
-    public ResponseEntity<Resource> serveFile(@PathVariable String filename) {
+    public ResponseEntity<Resource> serveFile(
+            @PathVariable String filename,
+            @RequestParam(value = "w", required = false) Integer width) {
 
-        Resource file = storageService.loadAsResource(filename);
+        Resource file = (width != null && width > 0)
+                ? storageService.loadAsThumbnailResource(filename, width)
+                : storageService.loadAsResource(filename);
 
-        if (file == null)
+        if (file == null) {
             return ResponseEntity.notFound().build();
+        }
 
-        return ResponseEntity.ok().header(HttpHeaders.CONTENT_DISPOSITION,
-                "attachment; filename=\"" + file.getFilename() + "\"").body(file);
+        MediaType mediaType = MediaTypeFactory.getMediaType(file)
+                .orElse(MediaType.APPLICATION_OCTET_STREAM);
+
+        return ResponseEntity.ok()
+                .contentType(mediaType)
+                .cacheControl(CacheControl.maxAge(365, TimeUnit.DAYS).cachePublic().immutable())
+                .header(HttpHeaders.PRAGMA, "")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + file.getFilename() + "\"")
+                .body(file);
     }
 
     @PostMapping
@@ -70,20 +84,16 @@ public class FileController {
     }
 
     @PostMapping("/household/{memberId}/image")
-    public ResponseEntity<?> handleHouseholdImageUpload(@RequestParam("file") MultipartFile file, @PathVariable("memberId") Long memberId){
-        // 1. Store the file and get the filename
+    public ResponseEntity<?> handleHouseholdImageUpload(
+            @RequestParam("file") MultipartFile file,
+            @PathVariable("memberId") Long memberId) {
         String fileName = storageService.store(file);
-
-        // 2. Construct the full URL
         String imageUrl = baseUrl + "/files/" + fileName;
-
-        // 3. Pass the full URL to the service
         householdService.setHouseholdMemberImage(memberId, imageUrl);
 
-        // 4. Return success response (optionally include the URL)
         return ResponseEntity.ok().body(Map.of(
                 "message", "Upload successful",
-                "url", imageUrl // Good practice to return the generated URL
+                "url", imageUrl
         ));
     }
 
@@ -91,5 +101,4 @@ public class FileController {
     public ResponseEntity<?> handleStorageFileNotFound(StorageFileNotFoundException exc) {
         return ResponseEntity.notFound().build();
     }
-
 }

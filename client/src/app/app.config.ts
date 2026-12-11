@@ -4,6 +4,7 @@ import {
   importProvidersFrom,
   LOCALE_ID,
   provideZoneChangeDetection,
+  Type,
 } from '@angular/core';
 import {
   InMemoryScrollingFeature,
@@ -13,13 +14,9 @@ import {
 } from '@angular/router';
 import { providePrimeNG } from 'primeng/config';
 import Aura from '@primeng/themes/aura';
-import {
-  BrowserAnimationsModule,
-  provideAnimations,
-} from '@angular/platform-browser/animations';
+import { provideAnimations } from '@angular/platform-browser/animations';
 import { TranslateModule, TranslateLoader } from '@ngx-translate/core';
 import { TranslateHttpLoader } from '@ngx-translate/http-loader';
-import localeFrCa from '@angular/common/locales/fr-CA';
 
 import { routes } from './app.routes';
 import * as Hammer from 'hammerjs';
@@ -31,21 +28,24 @@ import {
   withInterceptorsFromDi,
   withXhr,
 } from '@angular/common/http';
-import { DialogService } from 'primeng/dynamicdialog';
+import {
+  DialogService,
+  DynamicDialogConfig,
+  DynamicDialogRef,
+} from 'primeng/dynamicdialog';
 import { AuthInterceptor } from './interceptors/auth.interceptor';
 import { registerLocaleData } from '@angular/common';
-import localeFrCA from '@angular/common/locales/fr-CA'; // <-- Import locale data
+import localeFrCA from '@angular/common/locales/fr-CA';
 import { LoadingInterceptor } from './interceptor/loading.interceptor';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { AuthService } from './service/auth.service';
 import { firstValueFrom } from 'rxjs';
 
-registerLocaleData(localeFrCA, 'fr-CA'); // <-- Register with the correct ID 'fr-CA'
+registerLocaleData(localeFrCA, 'fr-CA');
 
 const httpLoaderFactory: (http: HttpClient) => TranslateHttpLoader = (
   http: HttpClient
 ) => new TranslateHttpLoader(http, './i18n/', '.json');
-
 
 export function initializeAuth(authService: AuthService) {
   return () => firstValueFrom(authService.attemptSilentLogin());
@@ -59,9 +59,72 @@ const scrollConfig: InMemoryScrollingOptions = {
 const inMemoryScrollingFeature: InMemoryScrollingFeature =
   withInMemoryScrolling(scrollConfig);
 
+const originalDialogOpen = DialogService.prototype.open;
+DialogService.prototype.open = function <
+  T,
+  DataType = any,
+  InputValuesType extends Record<string, any> = {}
+>(
+  this: DialogService,
+  componentType: Type<T>,
+  config?: DynamicDialogConfig<DataType, InputValuesType>
+): DynamicDialogRef<T> | null {
+  const mergedConfig: DynamicDialogConfig<DataType, InputValuesType> = {
+    modal: true,
+    dismissableMask: true,
+    ...config,
+  };
+
+  const ref = (originalDialogOpen as any).call(
+    this,
+    componentType,
+    mergedConfig
+  ) as DynamicDialogRef<T> | null;
+
+  if (ref && mergedConfig.dismissableMask !== false) {
+    let pointerDownOnTopMask = false;
+
+    const getTopMask = (): Element | null => {
+      const masks = document.querySelectorAll('.p-dialog-mask');
+      return masks.length > 0 ? masks[masks.length - 1] : null;
+    };
+
+    const onPointerDown = (event: PointerEvent) => {
+      const topMask = getTopMask();
+      pointerDownOnTopMask = !!topMask && event.target === topMask;
+    };
+
+    const onPointerUp = (event: PointerEvent) => {
+      if (!pointerDownOnTopMask) return;
+      pointerDownOnTopMask = false;
+
+      const topMask = getTopMask();
+      if (topMask && event.target === topMask) {
+        ref.close();
+      }
+    };
+
+    const timerId = window.setTimeout(() => {
+      document.addEventListener('pointerdown', onPointerDown, true);
+      document.addEventListener('pointerup', onPointerUp, true);
+    }, 0);
+
+    const cleanup = () => {
+      window.clearTimeout(timerId);
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('pointerup', onPointerUp, true);
+    };
+
+    ref.onClose?.subscribe(cleanup);
+    ref.onDestroy?.subscribe(cleanup);
+  }
+
+  return ref;
+};
+
 export const appConfig: ApplicationConfig = {
   providers: [
-    provideZoneChangeDetection({ eventCoalescing: true }),
+    provideZoneChangeDetection({ eventCoalescing: false }),
     provideRouter(routes, inMemoryScrollingFeature),
     provideHttpClient(withXhr(), withInterceptorsFromDi()),
     provideAnimations(),
@@ -75,7 +138,6 @@ export const appConfig: ApplicationConfig = {
       deps: [AuthService],
       multi: true,
     },
-
     providePrimeNG({
       theme: {
         preset: Aura,
@@ -94,17 +156,17 @@ export const appConfig: ApplicationConfig = {
           useFactory: httpLoaderFactory,
           deps: [HttpClient],
         },
-      })
+      }),
     ]),
     {
       provide: HTTP_INTERCEPTORS,
       useClass: AuthInterceptor,
-      multi: true, // Required because multiple interceptors can exist
+      multi: true,
     },
     {
       provide: HTTP_INTERCEPTORS,
       useClass: LoadingInterceptor,
-      multi: true, // Required because multiple interceptors can exist
+      multi: true,
     },
   ],
 };

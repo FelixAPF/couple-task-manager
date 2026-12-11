@@ -1,18 +1,5 @@
 package com.couple.taskmanager.service;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.MalformedURLException;
-import java.net.URL;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
-import java.util.Objects;
-import java.util.UUID;
-import java.util.stream.Stream;
-
 import com.couple.taskmanager.exception.StorageException;
 import com.couple.taskmanager.exception.StorageFileNotFoundException;
 import com.couple.taskmanager.model.StorageProperties;
@@ -24,8 +11,29 @@ import org.springframework.stereotype.Service;
 import org.springframework.util.FileSystemUtils;
 import org.springframework.web.multipart.MultipartFile;
 
+import javax.imageio.IIOImage;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageWriteParam;
+import javax.imageio.ImageWriter;
+import javax.imageio.stream.ImageOutputStream;
+import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.MalformedURLException;
+import java.net.URL;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.util.Iterator;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.stream.Stream;
+
 @Service
-public class FileServiceImpl implements IFileService{
+public class FileServiceImpl implements IFileService {
 
     private final Path rootLocation;
 
@@ -34,11 +42,9 @@ public class FileServiceImpl implements IFileService{
 
     @Autowired
     public FileServiceImpl(StorageProperties properties) {
-
-        if(properties.getLocation().trim().isEmpty()){
+        if (properties.getLocation().trim().isEmpty()) {
             throw new StorageException("File upload location can not be Empty.");
         }
-
         this.rootLocation = Paths.get(properties.getLocation());
     }
 
@@ -59,8 +65,7 @@ public class FileServiceImpl implements IFileService{
             }
 
             try (InputStream inputStream = file.getInputStream()) {
-                Files.copy(inputStream, destinationFile,
-                        StandardCopyOption.REPLACE_EXISTING);
+                Files.copy(inputStream, destinationFile, StandardCopyOption.REPLACE_EXISTING);
             }
 
             return originalFileName;
@@ -130,12 +135,11 @@ public class FileServiceImpl implements IFileService{
         try {
             return Files.walk(this.rootLocation, 1)
                     .filter(path -> !path.equals(this.rootLocation))
+                    .filter(Files::isRegularFile)
                     .map(this.rootLocation::relativize);
-        }
-        catch (IOException e) {
+        } catch (IOException e) {
             throw new StorageException("Failed to read stored files", e);
         }
-
     }
 
     @Override
@@ -150,15 +154,83 @@ public class FileServiceImpl implements IFileService{
             Resource resource = new UrlResource(file.toUri());
             if (resource.exists() || resource.isReadable()) {
                 return resource;
+            } else {
+                throw new StorageFileNotFoundException("Could not read file: " + filename);
             }
-            else {
-                throw new StorageFileNotFoundException(
-                        "Could not read file: " + filename);
-
-            }
-        }
-        catch (MalformedURLException e) {
+        } catch (MalformedURLException e) {
             throw new StorageFileNotFoundException("Could not read file: " + filename, e);
+        }
+    }
+
+    @Override
+    public Resource loadAsThumbnailResource(String filename, int targetWidth) {
+        try {
+            Path rootAbs = this.rootLocation.toAbsolutePath().normalize();
+            Path originalFile = rootAbs.resolve(filename).normalize();
+
+            if (!originalFile.startsWith(rootAbs) || !Files.exists(originalFile)) {
+                throw new StorageFileNotFoundException("Could not read file: " + filename);
+            }
+
+            // Snap requested width to safe bounds
+            int safeWidth = Math.min(Math.max(targetWidth, 100), 1200);
+
+            Path thumbDir = rootAbs.resolve("thumbs");
+            Files.createDirectories(thumbDir);
+
+            String baseName = filename.contains(".")
+                    ? filename.substring(0, filename.lastIndexOf('.'))
+                    : filename;
+            Path thumbFile = thumbDir.resolve("w" + safeWidth + "_" + baseName + ".jpg");
+
+            if (Files.exists(thumbFile) && Files.isReadable(thumbFile)) {
+                return new UrlResource(thumbFile.toUri());
+            }
+
+            BufferedImage original = ImageIO.read(originalFile.toFile());
+            if (original == null || original.getWidth() <= safeWidth) {
+                return loadAsResource(filename);
+            }
+
+            int targetHeight = (int) Math.round((double) original.getHeight() * safeWidth / original.getWidth());
+            BufferedImage resized = new BufferedImage(safeWidth, targetHeight, BufferedImage.TYPE_INT_RGB);
+
+            Graphics2D g2d = resized.createGraphics();
+            g2d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g2d.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+            g2d.drawImage(original, 0, 0, safeWidth, targetHeight, Color.WHITE, null);
+            g2d.dispose();
+
+            // Write atomically via a temp file so parallel card loads don't read a half-written JPEG
+            Path tempThumb = Files.createTempFile(thumbDir, "tmp_", ".jpg");
+            try {
+                Iterator<ImageWriter> writers = ImageIO.getImageWritersByFormatName("jpg");
+                if (writers.hasNext()) {
+                    ImageWriter writer = writers.next();
+                    ImageWriteParam param = writer.getDefaultWriteParam();
+                    param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+                    param.setCompressionQuality(0.80f);
+
+                    try (ImageOutputStream ios = ImageIO.createImageOutputStream(tempThumb.toFile())) {
+                        writer.setOutput(ios);
+                        writer.write(null, new IIOImage(resized, null, null), param);
+                    }
+                    writer.dispose();
+                } else {
+                    ImageIO.write(resized, "jpg", tempThumb.toFile());
+                }
+
+                Files.move(tempThumb, thumbFile, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } finally {
+                Files.deleteIfExists(tempThumb);
+            }
+
+            return new UrlResource(thumbFile.toUri());
+        } catch (StorageFileNotFoundException e) {
+            throw e;
+        } catch (Exception e) {
+            // Fallback to full-size image if thumbnail generation fails
+            return loadAsResource(filename);
         }
     }
 
@@ -171,8 +243,7 @@ public class FileServiceImpl implements IFileService{
     public void init() {
         try {
             Files.createDirectories(rootLocation);
-        }
-        catch (IOException e) {
+        } catch (IOException e) {
             throw new StorageException("Could not initialize storage", e);
         }
     }

@@ -1,8 +1,22 @@
 <p-card [class]="'recipe-card h-full flex flex-col bg-white dark:bg-surface-800 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.08)] transition-all duration-300 rounded-3xl overflow-hidden'">
   <ng-template #header>
-    <div class="relative h-56 bg-surface-50 dark:bg-surface-700 group">
+    <div class="relative h-56 bg-surface-100 dark:bg-surface-700 group overflow-hidden rounded-t-3xl">
+      @if (recipe.imageUrl && !imageLoaded) {
+        <div class="absolute inset-0 w-full h-full bg-surface-200 dark:bg-surface-700 animate-pulse flex items-center justify-center">
+          <i class="pi pi-image text-4xl text-surface-400 opacity-40"></i>
+        </div>
+      }
       @if (recipe.imageUrl) {
-        <img [src]="recipe.imageUrl" [alt]="recipe.name" class="w-full h-full object-cover rounded-t-3xl">
+        <img
+          [src]="recipe.imageUrl | thumbUrl:400"
+          [alt]="recipe.name"
+          loading="lazy"
+          decoding="async"
+          (load)="imageLoaded = true"
+          (error)="imageLoaded = true"
+          class="w-full h-full object-cover rounded-t-3xl transition-opacity duration-300"
+          [class.opacity-0]="!imageLoaded"
+          [class.opacity-100]="imageLoaded">
       } @else {
         <div #imagePlaceholderRef class="absolute inset-0 flex items-center justify-center text-surface-300 dark:text-surface-600">
           <i class="pi pi-image text-6xl"></i>

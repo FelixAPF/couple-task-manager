@@ -45,23 +45,21 @@
 
       <!-- Action Buttons -->
       <div class="flex justify-end gap-2 mt-4">
-        <button
-          pButton
+        <p-button
           pRipple
           type="button"
           label="Annuler"
           icon="pi pi-times"
           class="p-button-secondary"
           (click)="closeDialog()" >
-        </button>
-        <button
-          pButton
+        </p-button>
+        <p-button
           pRipple
           type="submit"
           label="Rejoindre"
           icon="pi pi-check"
           [disabled]="joinForm.invalid">
-        </button>
+        </p-button>
       </div>
     </form>
   </div>

@@ -1,6 +1,13 @@
 import {
+  ApplicationRef,
   Component,
+  EmbeddedViewRef,
+  HostListener,
+  OnDestroy,
   OnInit,
+  TemplateRef,
+  ViewChild,
+  ViewContainerRef,
   inject,
   ChangeDetectionStrategy,
 } from '@angular/core';
@@ -40,13 +47,20 @@ import { ItemType, ShoppingItem, Store } from '../../model/shopping-item';
   changeDetection: ChangeDetectionStrategy.Eager,
   providers: [MessageService],
 })
-export class RecipeDialogComponent implements OnInit {
+export class RecipeDialogComponent implements OnInit, OnDestroy {
   public dialogRef = inject(DynamicDialogRef);
   public dialogConfig = inject(DynamicDialogConfig);
   private dialogService = inject(DialogService);
   private shoppingService = inject(ShoppingService);
   private recipeService = inject(RecipeService);
   private messageService = inject(MessageService);
+  private viewContainerRef = inject(ViewContainerRef);
+  private appRef = inject(ApplicationRef);
+
+  @ViewChild('fullImageLightboxTpl')
+  fullImageLightboxTpl!: TemplateRef<unknown>;
+
+  private lightboxViewRef: EmbeddedViewRef<unknown> | null = null;
 
   recipe!: Recipe;
   originalIngredients: Ingredient[] = [];
@@ -59,6 +73,10 @@ export class RecipeDialogComponent implements OnInit {
       this.recipe = this.dialogConfig.data.recipe;
       this.initIngredients();
     }
+  }
+
+  ngOnDestroy(): void {
+    this.closeFullImage();
   }
 
   private initIngredients(): void {
@@ -113,6 +131,36 @@ export class RecipeDialogComponent implements OnInit {
       .trim()
       .replace(/\s+/g, ' ');
   }
+
+  openFullImage(): void {
+    if (!this.recipe?.imageUrl || this.lightboxViewRef || !this.fullImageLightboxTpl) {
+      return;
+    }
+    this.lightboxViewRef = this.viewContainerRef.createEmbeddedView(
+      this.fullImageLightboxTpl
+    );
+    this.lightboxViewRef.detectChanges();
+    for (const node of this.lightboxViewRef.rootNodes) {
+      document.body.appendChild(node);
+    }
+  }
+
+  closeFullImage(): void {
+    if (!this.lightboxViewRef) return;
+    this.appRef.detachView(this.lightboxViewRef);
+    this.lightboxViewRef.destroy();
+    this.lightboxViewRef = null;
+  }
+
+  @HostListener('document:keydown.escape', ['$event'])
+  onEscapeKey(event: Event): void {
+    if (this.lightboxViewRef) {
+      event.stopImmediatePropagation();
+      event.preventDefault();
+      this.closeFullImage();
+    }
+  }
+
 
   addSingleIngredientToShopList(ingredient: Ingredient, event?: Event): void {
     if (event) event.stopPropagation();
@@ -186,7 +234,8 @@ export class RecipeDialogComponent implements OnInit {
   openEditRecipe(): void {
     const editRef = this.dialogService.open(RecipeCreationComponent, {
       header: `Modifier : ${this.recipe.name}`,
-      width: '90%',
+      width: '95vw',
+      style: { maxWidth: '820px' },
       contentStyle: { 'max-height': '80vh', overflow: 'auto' },
       baseZIndex: 10001,
       data: { recipe: this.recipe },
@@ -203,6 +252,7 @@ export class RecipeDialogComponent implements OnInit {
   }
 
   close(): void {
+    this.closeFullImage();
     this.dialogRef.close();
   }
 }

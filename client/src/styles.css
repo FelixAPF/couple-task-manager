@@ -18,11 +18,17 @@
   padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px)) !important;
 }
 
-.p-dialog {
-  max-height: 100% !important;
-  max-width: 100% !important;
-  margin: 0 auto !important;
+.p-dialog:has(app-recipe-dialog) {
+  width: 95vw !important;
+  max-width: 820px !important;
+  border-radius: 1.5rem !important;
+  overflow: hidden !important;
 }
+
+.p-dialog:has(app-recipe-dialog) .p-dialog-content {
+  padding: 0 !important;
+}
+
 
 html,
 body {

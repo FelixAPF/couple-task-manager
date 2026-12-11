@@ -19,6 +19,7 @@ public interface IFileService {
 
     Resource loadAsResource(String filename);
 
+    Resource loadAsThumbnailResource(String filename, int targetWidth);
 
     String storeFromBytes(byte[] data, String extension);
 

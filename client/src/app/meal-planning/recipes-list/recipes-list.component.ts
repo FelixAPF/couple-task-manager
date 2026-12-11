@@ -22,7 +22,6 @@ import { TooltipModule } from 'primeng/tooltip';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
 
-// Export TagSeverity so other components (RecipeCard, ShoppingList) can import it
 export type TagSeverity =
   | 'success'
   | 'info'
@@ -76,6 +75,10 @@ export class RecipesListComponent implements OnInit {
   selectedCategory: string = 'ALL';
   categoriesWithCounts: CategoryFilterItem[] = [];
 
+  // --- Pagination ---
+  readonly pageSize = 50;
+  currentPage = 1;
+
   categoryEmojis: Record<string, string> = {
     ALL: '🍽️',
     PATES: '🍝',
@@ -114,6 +117,39 @@ export class RecipesListComponent implements OnInit {
     AUTRE: 'Autres',
   };
 
+  get totalPages(): number {
+    return Math.max(1, Math.ceil(this.filteredRecipes.length / this.pageSize));
+  }
+
+  get paginatedRecipes(): Recipe[] {
+    const start = (this.currentPage - 1) * this.pageSize;
+    return this.filteredRecipes.slice(start, start + this.pageSize);
+  }
+
+  get pageRangeLabel(): string {
+    const total = this.filteredRecipes.length;
+    if (total === 0) return '0 recette trouvée';
+    if (total <= this.pageSize) return `${total} recette(s) trouvée(s)`;
+    const start = (this.currentPage - 1) * this.pageSize + 1;
+    const end = Math.min(this.currentPage * this.pageSize, total);
+    return `Affichage de ${start}–${end} sur ${total} recettes`;
+  }
+
+  get visiblePages(): (number | '...')[] {
+    const total = this.totalPages;
+    const current = this.currentPage;
+    if (total <= 7) {
+      return Array.from({ length: total }, (_, i) => i + 1);
+    }
+    if (current <= 3) {
+      return [1, 2, 3, 4, '...', total];
+    }
+    if (current >= total - 2) {
+      return [1, '...', total - 3, total - 2, total - 1, total];
+    }
+    return [1, '...', current - 1, current, current + 1, '...', total];
+  }
+
   ngOnInit(): void {
     this.loadRecipes();
   }
@@ -132,6 +168,7 @@ export class RecipesListComponent implements OnInit {
         this.errorLoading = true;
         this.allRecipes = [];
         this.filteredRecipes = [];
+        this.currentPage = 1;
         this.messageService.add({
           severity: 'error',
           summary: 'Erreur',
@@ -166,7 +203,7 @@ export class RecipesListComponent implements OnInit {
     this.applyFilters();
   }
 
-  applyFilters(): void {
+  applyFilters(resetPage: boolean = true): void {
     const term = this.searchTerm.trim().toLowerCase();
 
     this.filteredRecipes = this.allRecipes.filter((recipe) => {
@@ -185,6 +222,25 @@ export class RecipesListComponent implements OnInit {
 
       return matchesCategory && matchesSearch;
     });
+
+    if (resetPage) {
+      this.currentPage = 1;
+    } else if (this.currentPage > this.totalPages) {
+      this.currentPage = this.totalPages;
+    }
+  }
+
+  goToPage(page: number | '...'): void {
+    if (
+      page === '...' ||
+      page < 1 ||
+      page > this.totalPages ||
+      page === this.currentPage
+    ) {
+      return;
+    }
+    this.currentPage = page;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   clearSearch(): void {
@@ -271,7 +327,7 @@ export class RecipesListComponent implements OnInit {
         });
         this.allRecipes = this.allRecipes.filter((r) => r.id !== id);
         this.buildCategoryCounts();
-        this.applyFilters();
+        this.applyFilters(false);
       },
       error: (err) => {
         console.error('Error deleting recipe:', err);

@@ -1,45 +1,236 @@
-<div class="flex flex-col gap-4">
-    <div>
-          <div class="w-full sm:w-48 flex-shrink-0 flex flex-col gap-1">
-            <label for="itemStore" class="text-sm font-medium text-surface-700 dark:text-surface-200">Magasin</label>
-            <p-select
-              inputId="itemStore"
-              [(ngModel)]="store"
-              [options]="storeOptions"
-              placeholder="Choisir"
-              optionLabel="label"
-              optionValue="value"
-              styleClass="w-full"
-              appendTo="body">
-            </p-select>
-          </div>
-          
+<div class="flex flex-col gap-4 pt-1">
 
+  <!-- Target Shopping Period Selector -->
+  <div class="flex flex-col gap-1.5">
+    <label class="text-xs font-bold uppercase tracking-wider text-surface-500 dark:text-surface-400">
+      Liste cible
+    </label>
+    <p-selectbutton
+      [options]="periodOptions"
+      [(ngModel)]="period"
+      optionLabel="label"
+      optionValue="value"
+      [allowEmpty]="false"
+      styleClass="w-full">
+    </p-selectbutton>
+  </div>
+
+  <!-- ================================================= -->
+  <!-- SINGLE INGREDIENT MODE                            -->
+  <!-- ================================================= -->
+  @if (!isBulkMode) {
+    @if (ingredientDefaults) {
+      <div class="p-3 rounded-2xl bg-surface-50 dark:bg-surface-800/70 border border-surface-200/80 dark:border-surface-700 flex flex-col gap-1">
+        <div class="flex items-center gap-2 text-xs font-bold text-surface-600 dark:text-surface-300">
+          <i class="pi pi-book text-primary-500"></i>
+          <span>Recette : {{ ingredientDefaults.recipeSummary }}</span>
+        </div>
+        @if (ingredientDefaults.isMeasured) {
+          <p class="text-[11px] text-amber-600 dark:text-amber-400 m-0">
+            Mesure détectée — quantité d'achat suggérée à 1, avec la mesure en note.
+          </p>
+        }
+      </div>
+    }
+
+    <!-- Item Name -->
+    <div class="flex flex-col gap-1">
+      <label for="singleItemName" class="text-sm font-medium text-surface-700 dark:text-surface-200">
+        Article sur la liste
+      </label>
+      <input
+        id="singleItemName"
+        type="text"
+        pInputText
+        [(ngModel)]="itemName"
+        placeholder="Ex: Huile d'olive"
+        class="w-full" />
     </div>
-    <div>
-            <div class="flex-1 min-w-[60px] sm:w-24"> <label [for]="'quantity'" class="block text-xs font-medium mb-1 text-surface-600 dark:text-surface-300">
-                  Qté
-              </label>
-              <p-inputnumber
-                              [(ngModel)]="quantity"
-                              mode="decimal"
-                              [minFractionDigits]="0"
-                              [maxFractionDigits]="2"
-                              [showButtons]="true"
-                              buttonLayout="stacked" decrementButtonClass="p-button-secondary p-button-outlined !p-0 !w-6" incrementButtonClass="p-button-secondary p-button-outlined !p-0 !w-6" incrementButtonIcon="pi pi-angle-up !text-xs"
-                              decrementButtonIcon="pi pi-angle-down !text-xs"
-                              placeholder="Ex: 100"
-                              inputStyleClass="p-inputtext-sm text-center w-full" styleClass="p-inputnumber-sm w-full"> </p-inputnumber>
+
+    <!-- Store & Quantity -->
+    <div class="grid grid-cols-1 sm:grid-cols-[1fr_130px] gap-3">
+      <div class="flex flex-col gap-1">
+        <div class="flex items-center justify-between">
+          <label for="itemStore" class="text-sm font-medium text-surface-700 dark:text-surface-200">
+            Magasin
+          </label>
+          @if (rememberedStoreHint) {
+            <span class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+              Habituel
+            </span>
+          }
+        </div>
+        <p-select
+          inputId="itemStore"
+          [(ngModel)]="store"
+          [options]="storeOptions"
+          placeholder="Choisir"
+          optionLabel="label"
+          optionValue="value"
+          styleClass="w-full"
+          appendTo="body">
+        </p-select>
+      </div>
+
+      <div class="flex flex-col gap-1">
+        <label for="singleQuantity" class="text-sm font-medium text-surface-700 dark:text-surface-200">
+          Qté à acheter
+        </label>
+        <p-inputnumber
+          inputId="singleQuantity"
+          [(ngModel)]="quantity"
+          mode="decimal"
+          [min]="1"
+          [minFractionDigits]="0"
+          [maxFractionDigits]="2"
+          [showButtons]="true"
+          buttonLayout="stacked"
+          decrementButtonClass="p-button-secondary p-button-outlined !p-0 !w-6"
+          incrementButtonClass="p-button-secondary p-button-outlined !p-0 !w-6"
+          incrementButtonIcon="pi pi-angle-up !text-xs"
+          decrementButtonIcon="pi pi-angle-down !text-xs"
+          placeholder="1"
+          inputStyleClass="p-inputtext-sm text-center w-full"
+          styleClass="p-inputnumber-sm w-full">
+        </p-inputnumber>
+      </div>
+    </div>
+
+    <!-- Optional Recipe Note -->
+    <div class="flex flex-col gap-1">
+      <div class="flex items-center justify-between">
+        <label for="singleNote" class="text-xs font-medium text-surface-500 dark:text-surface-400">
+          Note / Mesure recette (optionnel)
+        </label>
+        @if (note) {
+          <button
+            type="button"
+            (click)="note = ''"
+            class="text-[11px] text-surface-400 hover:text-red-500 bg-transparent border-0 cursor-pointer p-0">
+            Effacer
+          </button>
+        }
+      </div>
+      <input
+        id="singleNote"
+        type="text"
+        pInputText
+        [(ngModel)]="note"
+        placeholder="Ex: 1 c. à soupe"
+        class="w-full p-inputtext-sm" />
+    </div>
+  }
+
+  <!-- ================================================= -->
+  <!-- BULK INGREDIENTS MODE ("Tout ajouter")            -->
+  <!-- ================================================= -->
+  @if (isBulkMode) {
+    <div class="p-3 rounded-2xl bg-surface-50 dark:bg-surface-800/70 border border-surface-200/80 dark:border-surface-700 flex flex-col gap-2.5">
+      <div class="flex flex-col sm:flex-row sm:items-center gap-2">
+        <div class="flex-1">
+          <label class="block text-xs font-medium text-surface-600 dark:text-surface-300 mb-1">
+            Magasin par défaut
+          </label>
+          <p-select
+            [(ngModel)]="bulkDefaultStore"
+            [options]="storeOptions"
+            optionLabel="label"
+            optionValue="value"
+            styleClass="w-full p-select-sm"
+            appendTo="body">
+          </p-select>
+        </div>
+        <div class="flex gap-2 sm:self-end">
+          <p-button
+            type="button"
+            label="Appliquer à tous"
+            size="small"
+            [outlined]="true"
+            severity="secondary"
+            (click)="applyStoreToAllBulk(true)">
+          </p-button>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-between text-xs text-surface-500 dark:text-surface-400">
+        <span>{{ selectedBulkCount }} / {{ bulkItems.length }} sélectionné(s)</span>
+        <div class="flex gap-3">
+          <button type="button" (click)="toggleAllBulk(true)" class="text-primary-600 dark:text-primary-400 font-semibold bg-transparent border-0 cursor-pointer p-0">
+            Tout cocher
+          </button>
+          <button type="button" (click)="toggleAllBulk(false)" class="text-surface-500 font-semibold bg-transparent border-0 cursor-pointer p-0">
+            Tout décocher
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex flex-col gap-2 max-h-[45dvh] overflow-y-auto pr-1">
+      @for (row of bulkItems; track $index) {
+        <div
+          class="p-2.5 rounded-2xl border transition-colors flex flex-col gap-2"
+          [ngClass]="row.selected
+            ? 'bg-white dark:bg-surface-900 border-surface-200 dark:border-surface-700'
+            : 'bg-surface-100/60 dark:bg-surface-900/30 border-surface-100 dark:border-surface-800 opacity-55'">
+          <div class="flex items-center gap-2.5">
+            <p-checkbox [(ngModel)]="row.selected" [binary]="true"></p-checkbox>
+            <div class="flex-1 min-w-0">
+              <div class="font-bold text-sm text-surface-800 dark:text-surface-100 truncate">
+                {{ row.name }}
+              </div>
+              <div class="text-[11px] text-surface-500 dark:text-surface-400 flex items-center gap-2">
+                <span>Recette : {{ row.recipeSummary }}</span>
+                @if (row.hasRememberedStore) {
+                  <span class="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">• Magasin habituel</span>
+                }
+              </div>
             </div>
-    </div>
-    <div>
-        <p-button type="button" label="Annuler"
-                (click)="closeDialog()" severity="secondary">
-        </p-button>
-        <p-button type="submit" label="Sélectionner"
-                (click)="submitStore()">
-        </p-button>
+          </div>
 
+          @if (row.selected) {
+            <div class="flex items-center gap-2 pl-7">
+              <div class="flex-1 min-w-0">
+                <p-select
+                  [(ngModel)]="row.store"
+                  [options]="storeOptions"
+                  optionLabel="label"
+                  optionValue="value"
+                  styleClass="w-full p-select-sm"
+                  appendTo="body">
+                </p-select>
+              </div>
+              <div class="flex items-center bg-surface-100 dark:bg-surface-800 rounded-xl p-0.5 border border-surface-200 dark:border-surface-700 shrink-0">
+                <button type="button" (click)="decrementBulkQty(row)" [disabled]="row.quantity <= 1" class="w-7 h-7 flex items-center justify-center rounded-lg text-surface-600 dark:text-surface-300 disabled:opacity-30 border-0 bg-transparent cursor-pointer">
+                  <i class="pi pi-minus text-[10px]"></i>
+                </button>
+                <span class="w-7 text-center font-bold text-xs tabular-nums">{{ row.quantity }}</span>
+                <button type="button" (click)="incrementBulkQty(row)" class="w-7 h-7 flex items-center justify-center rounded-lg text-surface-600 dark:text-surface-300 border-0 bg-transparent cursor-pointer">
+                  <i class="pi pi-plus text-[10px]"></i>
+                </button>
+              </div>
+            </div>
+          }
+        </div>
+      }
     </div>
+  }
+
+  <!-- Footer Actions -->
+  <div class="flex justify-end gap-2 pt-2 border-t border-surface-100 dark:border-surface-800">
+    <p-button
+      type="button"
+      label="Annuler"
+      (click)="closeDialog()"
+      severity="secondary"
+      [outlined]="true">
+    </p-button>
+    <p-button
+      type="submit"
+      [label]="isBulkMode ? 'Ajouter (' + selectedBulkCount + ')' : 'Ajouter'"
+      icon="pi pi-check"
+      [disabled]="isBulkMode ? selectedBulkCount === 0 : !itemName.trim()"
+      (click)="submitStore()">
+    </p-button>
+  </div>
 
 </div>

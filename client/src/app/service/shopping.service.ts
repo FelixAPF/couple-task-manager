@@ -1,10 +1,8 @@
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../environment';
-import { TaskList, TaskListRequest } from '../model/task-list';
-import { Assignee } from '../model/task-period';
-import { ShoppingItem, Store } from '../model/shopping-item';
+import { GrocerySuggestion, ShoppingItem, ShoppingPeriod, Store } from '../model/shopping-item';
 
 @Injectable({
   providedIn: 'root'
@@ -21,12 +19,20 @@ export class ShoppingService {
   retrieveShoppingList(): Observable<ShoppingItem[]> {
     return this.http.get<ShoppingItem[]>(this.baseUrl);
   }
-  retrieveShoppingListNotBought(): Observable<ShoppingItem[]> {
-    return this.http.get<ShoppingItem[]>(`${this.baseUrl}/not-bought`);
+  retrieveShoppingListNotBought(period?: ShoppingPeriod): Observable<ShoppingItem[]> {
+    let params = new HttpParams();
+    if (period) {
+      params = params.set('period', period);
+    }
+    return this.http.get<ShoppingItem[]>(`${this.baseUrl}/not-bought`, { params });
   }
 
-  addShoppingItem(taskList: ShoppingItem): Observable<ShoppingItem>{
-    return this.http.post<ShoppingItem>(this.baseUrl, taskList);
+  addShoppingItem(item: ShoppingItem): Observable<ShoppingItem>{
+    return this.http.post<ShoppingItem>(this.baseUrl, item);
+  }
+
+  addShoppingItemsBatch(items: ShoppingItem[]): Observable<ShoppingItem[]> {
+    return this.http.post<ShoppingItem[]>(`${this.baseUrl}/batch`, items);
   }
 
   deleteShoppingItem(shoppingItemId: number): Observable<ShoppingItem>{
@@ -38,11 +44,29 @@ export class ShoppingService {
   }
 
   listNameSuggestions(): Observable<string[]> {
-    return this.http.get<string[]>(`${this.baseUrl}/name/suggestions`)
+    return this.http.get<string[]>(`${this.baseUrl}/name/suggestions`);
+  }
+
+  searchSuggestions(query: string = ''): Observable<GrocerySuggestion[]> {
+    const params = new HttpParams().set('query', query || '');
+    return this.http.get<GrocerySuggestion[]>(`${this.baseUrl}/suggestions`, { params });
+  }
+
+  hideSuggestion(id: number): Observable<void> {
+    return this.http.delete<void>(`${this.baseUrl}/suggestions/${id}`);
   }
 
   updateQuantity(id: number, quantity: number): Observable<void> {
     return this.http.put<void>(`${this.baseUrl}/${id}/quantity`, quantity);
+  }
+
+  moveItemPeriod(id: number, period: ShoppingPeriod): Observable<ShoppingItem> {
+    const params = new HttpParams().set('period', period);
+    return this.http.put<ShoppingItem>(`${this.baseUrl}/${id}/period`, null, { params });
+  }
+
+  mergeUpcomingToCurrent(): Observable<ShoppingItem[]> {
+    return this.http.post<ShoppingItem[]>(`${this.baseUrl}/merge-upcoming`, {});
   }
 
   static shoppingListSuggestionsEndPoint(){

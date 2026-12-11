@@ -1,16 +1,84 @@
 <p-toast></p-toast>
+<p-confirmdialog [style]="{ maxWidth: '420px', width: '92vw' }"></p-confirmdialog>
 <div class="container mx-auto px-4 py-6 pb-28 max-w-3xl min-h-screen transition-colors duration-200">
 
   <!-- Header & Top Action -->
-  <div class="flex items-center justify-between mb-6">
+  <div class="flex items-center justify-between mb-5">
     <div>
       <h2 class="text-3xl font-black tracking-tight text-surface-900 dark:text-white m-0 flex items-center gap-2">
         {{'side-menu.shopping-list'|translate}} <i class="pi pi-shopping-cart text-primary-500"></i>
       </h2>
-      <p class="text-surface-500 dark:text-surface-400 text-sm m-0 mt-1">Gérez vos courses en un clin d'œil</p>
+      <p class="text-surface-500 dark:text-surface-400 text-sm m-0 mt-1">Planifiez cette semaine et la suivante</p>
     </div>
     <p-button type="button" icon="pi pi-calculator" label="Calculatrice" class="shrink-0" routerLink="/receipt-splitter" [outlined]="true" severity="secondary" [rounded]="true" size="small" styleClass="font-bold"></p-button>
   </div>
+
+  <!-- Period Switcher (Current vs Upcoming) -->
+  <div class="flex p-1.5 bg-surface-100 dark:bg-surface-900 rounded-2xl border border-surface-200/80 dark:border-surface-700/80 w-full mb-5 shadow-inner">
+    <button
+      type="button"
+      (click)="setActivePeriod(ShoppingPeriod.CURRENT)"
+      class="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm transition-all duration-200 cursor-pointer border-0"
+      [ngClass]="activePeriod() === ShoppingPeriod.CURRENT
+        ? 'bg-white dark:bg-surface-800 text-primary-600 dark:text-primary-400 shadow-sm'
+        : 'bg-transparent text-surface-500 dark:text-surface-400 hover:text-surface-800 dark:hover:text-surface-100'">
+      <i class="pi pi-shopping-bag text-sm"></i>
+      <span>Cette semaine</span>
+      <span class="text-xs font-extrabold px-2 py-0.5 rounded-full"
+        [ngClass]="activePeriod() === ShoppingPeriod.CURRENT
+          ? 'bg-primary-50 dark:bg-primary-900/40 text-primary-600 dark:text-primary-300'
+          : 'bg-surface-200 dark:bg-surface-800 text-surface-500 dark:text-surface-400'">
+        {{ currentItemsCount() }}
+      </span>
+    </button>
+
+    <button
+      type="button"
+      (click)="setActivePeriod(ShoppingPeriod.UPCOMING)"
+      class="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-bold text-sm transition-all duration-200 cursor-pointer border-0"
+      [ngClass]="activePeriod() === ShoppingPeriod.UPCOMING
+        ? 'bg-white dark:bg-surface-800 text-amber-600 dark:text-amber-400 shadow-sm'
+        : 'bg-transparent text-surface-500 dark:text-surface-400 hover:text-surface-800 dark:hover:text-surface-100'">
+      <i class="pi pi-calendar-plus text-sm"></i>
+      <span>Prochaine période</span>
+      <span class="text-xs font-extrabold px-2 py-0.5 rounded-full"
+        [ngClass]="activePeriod() === ShoppingPeriod.UPCOMING
+          ? 'bg-amber-50 dark:bg-amber-900/40 text-amber-600 dark:text-amber-300'
+          : 'bg-surface-200 dark:bg-surface-800 text-surface-500 dark:text-surface-400'">
+        {{ upcomingItemsCount() }}
+      </span>
+    </button>
+  </div>
+
+  <!-- Merge Upcoming into Current Action Banner -->
+  @if (activePeriod() === ShoppingPeriod.UPCOMING && upcomingItemsCount() > 0) {
+    <div class="mb-5 p-4 rounded-2xl bg-amber-50/80 dark:bg-amber-900/20 border border-amber-200/80 dark:border-amber-700/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-600 dark:text-amber-300 flex items-center justify-center shrink-0">
+          <i class="pi pi-calendar-clock text-lg"></i>
+        </div>
+        <div>
+          <p class="text-sm font-bold text-surface-900 dark:text-surface-100 m-0">
+            Prêt pour la nouvelle semaine ?
+          </p>
+          <p class="text-xs text-surface-600 dark:text-surface-400 m-0 mt-0.5">
+            Transférez et fusionnez ces {{ upcomingItemsCount() }} article(s) dans votre liste actuelle.
+          </p>
+        </div>
+      </div>
+      <p-button
+        type="button"
+        icon="pi pi-arrow-left"
+        label="Transférer vers cette semaine"
+        [loading]="isMerging()"
+        (click)="confirmMergeUpcoming()"
+        severity="warn"
+        [rounded]="true"
+        size="small"
+        styleClass="font-bold shrink-0 w-full sm:w-auto">
+      </p-button>
+    </div>
+  }
 
   <!-- Sleek Mobile Quick-Add Bar -->
   <form [formGroup]="addItemForm" (ngSubmit)="handleAddItem()" class="mb-8 bg-white dark:bg-surface-800 p-4 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-surface-100 dark:border-surface-700">
@@ -18,7 +86,39 @@
 
       <!-- Input Field -->
       <div class="w-full">
-        <p-autocomplete inputId="itemName" formControlName="name" [suggestions]="nameSuggestions" (completeMethod)="searchNameSuggestions($event)" placeholder="Ajouter un article (ex: Lait, Œufs...)" styleClass="w-full" inputStyleClass="w-full !rounded-2xl !py-3 !px-4 !border-surface-200 dark:!border-surface-700"></p-autocomplete>
+        <p-autocomplete
+          inputId="itemName"
+          formControlName="name"
+          [suggestions]="suggestions()"
+          optionLabel="name"
+          (completeMethod)="searchNameSuggestions($event)"
+          (onSelect)="onSuggestionSelect($event)"
+          [placeholder]="activePeriod() === ShoppingPeriod.UPCOMING ? 'Ajouter pour la prochaine période (ex: Mozzarella...)' : 'Ajouter un article (ex: Lait, Œufs...)'"
+          styleClass="w-full"
+          inputStyleClass="w-full !rounded-2xl !py-3 !px-4 !border-surface-200 dark:!border-surface-700">
+          <ng-template #item let-suggestion>
+            <div class="flex items-center justify-between gap-2 w-full py-0.5">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="font-medium text-surface-800 dark:text-surface-100 truncate">{{ suggestion.name }}</span>
+                @if (suggestion.defaultStore) {
+                  <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-surface-100 dark:bg-surface-700 text-surface-500 dark:text-surface-300 shrink-0">
+                    {{ formatStoreName(suggestion.defaultStore) }}
+                  </span>
+                }
+              </div>
+              @if (suggestion.id) {
+                <button
+                  type="button"
+                  (click)="hideSuggestion(suggestion, $event)"
+                  pTooltip="Retirer des suggestions"
+                  tooltipPosition="left"
+                  class="w-6 h-6 rounded-full flex items-center justify-center text-surface-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-900/30 border-0 bg-transparent cursor-pointer shrink-0">
+                  <i class="pi pi-times text-[10px]"></i>
+                </button>
+              }
+            </div>
+          </ng-template>
+        </p-autocomplete>
       </div>
 
       <!-- Controls Row: Store + Quantity + Submit -->
@@ -31,13 +131,13 @@
 
         <!-- Quantity Stepper Pill -->
         <div class="flex items-center bg-surface-100 dark:bg-surface-700/60 rounded-2xl p-1 border border-surface-200 dark:border-surface-700 shrink-0">
-          <button type="button" (click)="decrementQuantityForm()" class="w-8 h-8 flex items-center justify-center rounded-xl bg-white dark:bg-surface-800 text-surface-700 dark:text-surface-200 shadow-sm active:scale-95 transition-transform">
+          <button type="button" (click)="decrementQuantityForm()" class="w-8 h-8 flex items-center justify-center rounded-xl bg-white dark:bg-surface-800 text-surface-700 dark:text-surface-200 shadow-sm active:scale-95 transition-transform border-0 cursor-pointer">
             <i class="pi pi-minus text-xs"></i>
           </button>
           <span class="w-8 text-center font-bold text-sm text-surface-800 dark:text-surface-100 tabular-nums">
             {{ addItemForm.get('quantity')?.value || 1 }}
           </span>
-          <button type="button" (click)="incrementQuantityForm()" class="w-8 h-8 flex items-center justify-center rounded-xl bg-white dark:bg-surface-800 text-surface-700 dark:text-surface-200 shadow-sm active:scale-95 transition-transform">
+          <button type="button" (click)="incrementQuantityForm()" class="w-8 h-8 flex items-center justify-center rounded-xl bg-white dark:bg-surface-800 text-surface-700 dark:text-surface-200 shadow-sm active:scale-95 transition-transform border-0 cursor-pointer">
             <i class="pi pi-plus text-xs"></i>
           </button>
         </div>
@@ -52,11 +152,32 @@
   <!-- Empty State -->
   @if (groupedShoppingList().length === 0 && !isAdding()) {
     <div class="flex flex-col items-center justify-center py-16 px-4 bg-white dark:bg-surface-800 rounded-3xl border border-dashed border-surface-300 dark:border-surface-600 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)]">
-      <div class="bg-emerald-50 dark:bg-emerald-900/20 p-6 rounded-full mb-4">
-        <i class="pi pi-shopping-cart text-4xl text-emerald-500"></i>
+      <div class="p-6 rounded-full mb-4"
+        [ngClass]="activePeriod() === ShoppingPeriod.UPCOMING ? 'bg-amber-50 dark:bg-amber-900/20' : 'bg-emerald-50 dark:bg-emerald-900/20'">
+        <i class="text-4xl"
+          [ngClass]="activePeriod() === ShoppingPeriod.UPCOMING ? 'pi pi-calendar-plus text-amber-500' : 'pi pi-shopping-cart text-emerald-500'"></i>
       </div>
-      <h3 class="text-xl font-bold text-surface-900 dark:text-surface-100 mb-2 m-0">Votre liste est vide !</h3>
-      <p class="text-surface-500 dark:text-surface-400 text-center text-sm m-0">Ajoutez des articles ci-dessus pour commencer vos courses.</p>
+      <h3 class="text-xl font-bold text-surface-900 dark:text-surface-100 mb-2 m-0">
+        {{ activePeriod() === ShoppingPeriod.UPCOMING ? 'Rien de prévu pour la prochaine période' : 'Votre liste de la semaine est vide !' }}
+      </h3>
+      <p class="text-surface-500 dark:text-surface-400 text-center text-sm m-0 max-w-sm">
+        {{ activePeriod() === ShoppingPeriod.UPCOMING
+          ? 'Ajoutez ici les ingrédients des repas à venir ou les rabais à surveiller pour plus tard.'
+          : 'Ajoutez des articles ci-dessus ou depuis vos recettes pour commencer vos courses.' }}
+      </p>
+      @if (activePeriod() === ShoppingPeriod.CURRENT && upcomingItemsCount() > 0) {
+        <p-button
+          type="button"
+          icon="pi pi-arrow-left"
+          [label]="'Importer les ' + upcomingItemsCount() + ' article(s) à venir'"
+          (click)="confirmMergeUpcoming()"
+          [outlined]="true"
+          severity="warn"
+          [rounded]="true"
+          size="small"
+          styleClass="mt-5 font-bold">
+        </p-button>
+      }
     </div>
   }
 
@@ -85,28 +206,42 @@
                       <i class="pi pi-check text-[10px] font-bold"></i>
                     }
                   </div>
-                  <span class="font-bold text-surface-800 dark:text-surface-100 truncate text-base"
-                    [ngClass]="{'line-through text-surface-400 dark:text-surface-500 font-normal': item.bought}">
-                    {{ item.name }}
-                  </span>
+                  <div class="flex flex-col min-w-0">
+                    <span class="font-bold text-surface-800 dark:text-surface-100 truncate text-base"
+                      [ngClass]="{'line-through text-surface-400 dark:text-surface-500 font-normal': item.bought}">
+                      {{ item.name }}
+                    </span>
+                    @if (item.note) {
+                      <span class="text-[11px] font-medium text-surface-500 dark:text-surface-400 truncate">
+                        Recette : {{ item.note }}
+                      </span>
+                    }
+                  </div>
                 </div>
-                <!-- Quantity Controls & Actions -->
+                <!-- Quantity Controls & Move Period Arrow -->
                 <div class="flex items-center gap-2 shrink-0">
-                  <!-- Quantity adjustment pills -->
                   @if (!item.bought) {
                     <div class="flex items-center bg-white dark:bg-surface-800 rounded-xl px-1.5 py-0.5 border border-surface-200 dark:border-surface-700 shadow-sm">
-                      <button type="button" (click)="decrementQuantity(item)" [disabled]="(item.quantity ?? 1) <= 1" class="w-6 h-6 flex items-center justify-center text-surface-500 hover:text-surface-800 disabled:opacity-30">
+                      <button type="button" (click)="decrementQuantity(item)" [disabled]="(item.quantity ?? 1) <= 1" class="w-6 h-6 flex items-center justify-center text-surface-500 hover:text-surface-800 disabled:opacity-30 border-0 bg-transparent cursor-pointer">
                         <i class="pi pi-minus text-[10px]"></i>
                       </button>
                       <span class="w-6 text-center font-extrabold text-xs text-surface-700 dark:text-surface-200 tabular-nums">
                         {{ item.quantity ?? 1 }}
                       </span>
-                      <button type="button" (click)="incrementQuantity(item)" class="w-6 h-6 flex items-center justify-center text-surface-500 hover:text-surface-800">
+                      <button type="button" (click)="incrementQuantity(item)" class="w-6 h-6 flex items-center justify-center text-surface-500 hover:text-surface-800 border-0 bg-transparent cursor-pointer">
                         <i class="pi pi-plus text-[10px]"></i>
                       </button>
                     </div>
+
+                    <button
+                      type="button"
+                      (click)="moveItemPeriod(item, activePeriod() === ShoppingPeriod.CURRENT ? ShoppingPeriod.UPCOMING : ShoppingPeriod.CURRENT)"
+                      [pTooltip]="activePeriod() === ShoppingPeriod.CURRENT ? 'Reporter à la prochaine période' : 'Déplacer vers cette semaine'"
+                      tooltipPosition="left"
+                      class="w-7 h-7 rounded-xl flex items-center justify-center text-surface-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-surface-200/70 dark:hover:bg-surface-700 transition-colors border-0 bg-transparent cursor-pointer">
+                      <i class="pi text-xs" [ngClass]="activePeriod() === ShoppingPeriod.CURRENT ? 'pi-arrow-right' : 'pi-arrow-left'"></i>
+                    </button>
                   }
-                  <!-- Static quantity badge if bought -->
                   @if (item.bought) {
                     <span class="text-xs font-bold px-2.5 py-1 bg-surface-200/60 dark:bg-surface-700 text-surface-500 dark:text-surface-400 rounded-full tabular-nums">
                       x{{ item.quantity ?? 1 }}

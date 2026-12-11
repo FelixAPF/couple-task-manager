@@ -29,7 +29,12 @@ import { ShoppingService } from '../../service/shopping.service';
 import { RecipeService } from '../../service/recipe.service';
 import { SelectStoreComponent } from '../../shopping-planning/select-store/select-store.component';
 import { RecipeCreationComponent } from '../recipe-creation/recipe-creation.component';
-import { ItemType, ShoppingItem, Store } from '../../model/shopping-item';
+import {
+  ItemType,
+  ShoppingItem,
+  ShoppingPeriod,
+  Store,
+} from '../../model/shopping-item';
 
 @Component({
   selector: 'app-recipe-dialog',
@@ -167,31 +172,42 @@ export class RecipeDialogComponent implements OnInit, OnDestroy {
 
     this.dialogService
       .open(SelectStoreComponent, {
-        header: 'Choisir un commerce',
-        width: '90%',
-        style: { maxWidth: '420px' },
+        header: 'Ajouter à la liste',
+        width: '92%',
+        style: { maxWidth: '460px' },
         modal: true,
         dismissableMask: true,
+        data: {
+          ingredient,
+          recipeName: this.recipe?.name,
+        },
       })
       ?.onClose.subscribe((resp) => {
         if (!resp) return;
         const shoppingItem: ShoppingItem = {
           id: 0,
           bought: false,
-          name: `${ingredient.name} ${
-            ingredient.quantity >= 1 ? `x${ingredient.quantity}` : ''
-          }`,
-          store: resp.store as Store,
+          name: resp.name || ingredient.name,
+          store: (resp.store as Store) || Store.AUTRE,
           type: ItemType.GROCERY,
           quantity: resp.quantity || 1,
+          period: (resp.period as ShoppingPeriod) || ShoppingPeriod.CURRENT,
+          note: resp.note,
         };
 
         this.shoppingService.addShoppingItem(shoppingItem).subscribe({
-          next: () => {
+          next: (saved) => {
             this.messageService.add({
               severity: 'success',
               summary: 'Ajouté',
-              detail: `"${ingredient.name}" ajouté à l'épicerie.`,
+              detail: `"${saved.name}" (x${saved.quantity ?? 1}) ajouté à la liste.`,
+            });
+          },
+          error: () => {
+            this.messageService.add({
+              severity: 'error',
+              summary: 'Erreur',
+              detail: "Impossible d'ajouter l'ingrédient.",
             });
           },
         });
@@ -199,34 +215,51 @@ export class RecipeDialogComponent implements OnInit, OnDestroy {
   }
 
   addAllIngredientsToShopList(): void {
+    if (!this.scaledIngredients || this.scaledIngredients.length === 0) return;
+
     this.dialogService
       .open(SelectStoreComponent, {
-        header: 'Choisir le commerce pour tous les articles',
-        width: '90%',
-        style: { maxWidth: '420px' },
+        header: 'Ajouter les ingrédients aux courses',
+        width: '94%',
+        style: { maxWidth: '540px' },
         modal: true,
         dismissableMask: true,
+        data: {
+          ingredients: this.scaledIngredients,
+          recipeName: this.recipe?.name,
+        },
       })
       ?.onClose.subscribe((resp) => {
-        if (!resp) return;
-        const store = resp.store as Store;
+        if (!resp || !Array.isArray(resp.items) || resp.items.length === 0) {
+          return;
+        }
 
-        this.scaledIngredients.forEach((ing) => {
-          const item: ShoppingItem = {
-            id: 0,
-            bought: false,
-            name: `${ing.name} ${ing.quantity >= 1 ? `x${ing.quantity}` : ''}`,
-            store,
-            type: ItemType.GROCERY,
-            quantity: 1,
-          };
-          this.shoppingService.addShoppingItem(item).subscribe();
-        });
+        const batch: ShoppingItem[] = resp.items.map((row: any) => ({
+          id: 0,
+          bought: false,
+          name: row.name,
+          store: (row.store as Store) || Store.AUTRE,
+          type: ItemType.GROCERY,
+          quantity: row.quantity || 1,
+          period: (row.period as ShoppingPeriod) || ShoppingPeriod.CURRENT,
+          note: row.note,
+        }));
 
-        this.messageService.add({
-          severity: 'success',
-          summary: 'Ajoutés !',
-          detail: `Tous les ingrédients ont été ajoutés à la liste.`,
+        this.shoppingService.addShoppingItemsBatch(batch).subscribe({
+          next: (saved) => {
+            this.messageService.add({
+              severity: 'success',
+              summary: 'Ajoutés !',
+              detail: `${saved.length} ingrédient(s) ajouté(s) à la liste.`,
+            });
+          },
+          error: () => {
+            this.messageService.add({
+              severity: 'error',
+              summary: 'Erreur',
+              detail: "Impossible d'ajouter les ingrédients.",
+            });
+          },
         });
       });
   }

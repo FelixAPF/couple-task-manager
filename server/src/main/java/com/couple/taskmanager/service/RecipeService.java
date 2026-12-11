@@ -21,6 +21,8 @@ public class RecipeService implements IGenericService<Recipe, RecipeDto> {
     RecipeRepository repository;
     @Autowired
     HouseholdRepository householdRepository;
+    @Autowired
+    GroceryCatalogService groceryCatalogService;
 
     Map<Long, List<RecipeDto>> recipeDtoMap = new HashMap<>();
 
@@ -50,7 +52,9 @@ public class RecipeService implements IGenericService<Recipe, RecipeDto> {
         Household household = householdRepository.findById(user.getHousehold().getId()).orElseThrow(() -> new NoSuchElementException("No household with id "));
         recipe.setHousehold(household);
 
-        RecipeDto recipeDto = new RecipeDto(repository.save(recipe));
+        Recipe saved = repository.save(recipe);
+        recordIngredientsInCatalog(household, saved);
+        RecipeDto recipeDto = new RecipeDto(saved);
         synchronizeHouseholdMapData(household.getId());
         return recipeDto;
     }
@@ -70,7 +74,9 @@ public class RecipeService implements IGenericService<Recipe, RecipeDto> {
         if(recipe.getHousehold() == null){
             recipe.setHousehold(user.getHousehold());
         }
-        RecipeDto recipeDto = new RecipeDto(repository.save(recipe));
+        Recipe saved = repository.save(recipe);
+        recordIngredientsInCatalog(saved.getHousehold(), saved);
+        RecipeDto recipeDto = new RecipeDto(saved);
         synchronizeHouseholdMapData(user.getHousehold().getId());
         return recipeDto;
     }
@@ -83,9 +89,20 @@ public class RecipeService implements IGenericService<Recipe, RecipeDto> {
                 recipe.setHousehold(household);
             }
         });
-        List<RecipeDto> list = repository.saveAll(recipes).stream().map(RecipeDto::new).toList();
+        List<Recipe> savedRecipes = repository.saveAll(recipes);
+        savedRecipes.forEach(r -> recordIngredientsInCatalog(household, r));
+        List<RecipeDto> list = savedRecipes.stream().map(RecipeDto::new).toList();
         synchronizeHouseholdMapData(user.getHousehold().getId());
         return list;
+    }
+
+    private void recordIngredientsInCatalog(Household household, Recipe recipe) {
+        if (household == null || recipe == null || recipe.getIngredients() == null) return;
+        recipe.getIngredients().forEach(ing -> {
+            if (ing != null && ing.getName() != null && !ing.getName().isBlank()) {
+                groceryCatalogService.recordItem(household, ing.getName(), null, ing.getUnit());
+            }
+        });
     }
 
     public List<RecipeDto> findByRecipeType(String recipeType, CTMUser user) {

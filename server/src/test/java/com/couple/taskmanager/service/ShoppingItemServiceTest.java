@@ -1,0 +1,113 @@
+package com.couple.taskmanager.service;
+
+import com.couple.taskmanager.enums.ItemType;
+import com.couple.taskmanager.enums.ShoppingPeriod;
+import com.couple.taskmanager.enums.Store;
+import com.couple.taskmanager.model.CTMUser;
+import com.couple.taskmanager.model.GroceryCatalogItem;
+import com.couple.taskmanager.model.Household;
+import com.couple.taskmanager.model.ShoppingItem;
+import com.couple.taskmanager.model.dto.ShoppingItemDto;
+import com.couple.taskmanager.repository.HouseholdRepository;
+import com.couple.taskmanager.repository.ShoppingItemRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class ShoppingItemServiceTest {
+
+    @Mock
+    private ShoppingItemRepository repository;
+
+    @Mock
+    private HouseholdRepository householdRepository;
+
+    @Mock
+    private GroceryCatalogService groceryCatalogService;
+
+    @InjectMocks
+    private ShoppingItemService service;
+
+    private Household household;
+    private CTMUser user;
+
+    @BeforeEach
+    void setup() {
+        household = new Household();
+        household.setId(42L);
+        user = new CTMUser();
+        user.setId(1L);
+        user.setHousehold(household);
+    }
+
+    @Test
+    void createMergesWithExistingMatchingItemInSameStoreAndPeriod() {
+        ShoppingItem existing = new ShoppingItem(
+                10L, "Mozzarella", false, Store.MAXI, ItemType.GROCERY, 1.0,
+                ShoppingPeriod.CURRENT, null, household
+        );
+
+        GroceryCatalogItem catalog = new GroceryCatalogItem();
+        catalog.setName("Mozzarella");
+
+        when(householdRepository.findById(42L)).thenReturn(Optional.of(household));
+        when(groceryCatalogService.recordItem(household, "Mozarela", Store.MAXI, null)).thenReturn(catalog);
+        when(repository.findAllNotBoughtByHouseholdIdAndPeriod(42L, ShoppingPeriod.CURRENT))
+                .thenReturn(List.of(existing));
+        when(repository.save(any(ShoppingItem.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        ShoppingItem incoming = new ShoppingItem();
+        incoming.setName("mozarela");
+        incoming.setStore(Store.MAXI);
+        incoming.setQuantity(2.0);
+        incoming.setPeriod(ShoppingPeriod.CURRENT);
+
+        ShoppingItemDto result = service.create(incoming, user);
+
+        assertEquals("Mozzarella", result.getName());
+        assertEquals(3.0, result.getQuantity());
+        verify(repository, times(1)).save(existing);
+    }
+
+    @Test
+    void mergeUpcomingToCurrentCombinesDuplicatesAndMovesUniqueItems() {
+        ShoppingItem currentTomato = new ShoppingItem(
+                1L, "Tomates", false, Store.IGA, ItemType.GROCERY, 2.0,
+                ShoppingPeriod.CURRENT, null, household
+        );
+        ShoppingItem upcomingTomato = new ShoppingItem(
+                2L, "tomate", false, Store.IGA, ItemType.GROCERY, 3.0,
+                ShoppingPeriod.UPCOMING, null, household
+        );
+        ShoppingItem upcomingOliveOil = new ShoppingItem(
+                3L, "Huile d'olive", false, Store.COSTCO, ItemType.GROCERY, 1.0,
+                ShoppingPeriod.UPCOMING, "1 c. à soupe", household
+        );
+
+        when(repository.findAllNotBoughtByHouseholdIdAndPeriod(42L, ShoppingPeriod.UPCOMING))
+                .thenReturn(List.of(upcomingTomato, upcomingOliveOil));
+        when(repository.findAllNotBoughtByHouseholdIdAndPeriod(42L, ShoppingPeriod.CURRENT))
+                .thenReturn(List.of(currentTomato));
+        when(repository.save(any(ShoppingItem.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(repository.findAllByBoughtFalseAndHouseholdId(42L))
+                .thenReturn(List.of(currentTomato, upcomingOliveOil));
+
+        List<ShoppingItemDto> merged = service.mergeUpcomingToCurrent(user);
+
+        assertEquals(5.0, currentTomato.getQuantity());
+        assertEquals(ShoppingPeriod.CURRENT, upcomingOliveOil.getPeriod());
+        verify(repository).delete(upcomingTomato);
+        assertEquals(2, merged.size());
+    }
+}

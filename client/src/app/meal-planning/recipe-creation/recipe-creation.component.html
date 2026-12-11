@@ -179,8 +179,16 @@
                   <label [for]="'name' + i" class="block text-xs font-medium mb-1 text-surface-600 dark:text-surface-300">
                     Nom <span class="text-red-500">*</span>
                   </label>
-                  <input [id]="'name' + i" type="text" pInputText formControlName="name" placeholder="Ex: Farine de blé"
-                    class="w-full p-inputtext-sm" />
+                  <p-autocomplete
+                    [inputId]="'name' + i"
+                    formControlName="name"
+                    [suggestions]="ingredientSuggestions"
+                    (completeMethod)="searchIngredientSuggestions($event)"
+                    placeholder="Ex: Farine de blé"
+                    styleClass="w-full"
+                    inputStyleClass="w-full p-inputtext-sm"
+                    appendTo="body">
+                  </p-autocomplete>
                   </div>
                   <div class="col-span-1 sm:col-span-1 flex gap-2">
                     <div class="flex-1 min-w-[60px] sm:w-24">

@@ -8,7 +8,13 @@ import {
 } from '@angular/core';
 import { SharedModule } from '../../shared.module';
 import { ShoppingService } from '../../service/shopping.service';
-import { ItemType, ShoppingItem, Store } from '../../model/shopping-item';
+import {
+  GrocerySuggestion,
+  ItemType,
+  ShoppingItem,
+  ShoppingPeriod,
+  Store,
+} from '../../model/shopping-item';
 import { ConfirmationService, MessageService, SelectItem } from 'primeng/api';
 import { TagSeverity } from '../../meal-planning/recipes-list/recipes-list.component';
 import { TitleCasePipe } from '@angular/common';
@@ -19,10 +25,9 @@ import {
   ReactiveFormsModule,
   Validators,
 } from '@angular/forms';
-import { AutoCompleteCompleteEvent } from 'primeng/autocomplete';
+import { AutoCompleteCompleteEvent, AutoCompleteSelectEvent } from 'primeng/autocomplete';
 import { finalize } from 'rxjs';
-import { InputNumberModule } from 'primeng/inputnumber'; // Still needed for the add form
-// ButtonModule is likely in SharedModule, ensure it's available for pButton
+import { InputNumberModule } from 'primeng/inputnumber';
 
 export interface GroupedShoppingItems {
   store: Store;
@@ -33,7 +38,7 @@ export interface GroupedShoppingItems {
 
 @Component({
   selector: 'app-shopping-list',
-  imports: [SharedModule, ReactiveFormsModule, FormsModule, InputNumberModule], // InputNumberModule kept for add form
+  imports: [SharedModule, ReactiveFormsModule, FormsModule, InputNumberModule],
   templateUrl: './shopping-list.component.html',
   styleUrl: './shopping-list.component.css',
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -43,39 +48,56 @@ export class ShoppingListComponent implements OnInit {
   private shoppingService = inject(ShoppingService);
   private fb = inject(FormBuilder);
   private messageService = inject(MessageService);
-  private confirmationService = inject(ConfirmationService); // Kept if you want to use it for actual deletion elsewhere
+  private confirmationService = inject(ConfirmationService);
   private titleCasePipe = inject(TitleCasePipe);
 
+  public readonly ShoppingPeriod = ShoppingPeriod;
   public mainActionTooltipOptions = { showDelay: 500, hideDelay: 300 };
   public quantityButtonTooltipOptions = { showDelay: 700, hideDelay: 300 };
 
   isAdding = signal(false);
+  isMerging = signal(false);
+  activePeriod = signal<ShoppingPeriod>(ShoppingPeriod.CURRENT);
   storeOptions: SelectItem[] = [];
-  nameSuggestions: string[] = [];
+  suggestions = signal<GrocerySuggestion[]>([]);
   shoppingItemsFlat = signal<ShoppingItem[]>([]);
 
+  currentItemsCount = computed(() =>
+    this.shoppingItemsFlat().filter(
+      (i) => (i.period ?? ShoppingPeriod.CURRENT) === ShoppingPeriod.CURRENT
+    ).length
+  );
+
+  upcomingItemsCount = computed(() =>
+    this.shoppingItemsFlat().filter(
+      (i) => i.period === ShoppingPeriod.UPCOMING
+    ).length
+  );
+
   groupedShoppingList = computed(() => {
-    const flatList = this.shoppingItemsFlat();
+    const period = this.activePeriod();
+    const flatList = this.shoppingItemsFlat().filter(
+      (i) => (i.period ?? ShoppingPeriod.CURRENT) === period
+    );
     const groups = new Map<Store, ShoppingItem[]>();
     const sortedFlatList = [...flatList].sort((a, b) => {
-      const storeComparison = a.store.localeCompare(b.store);
+      const storeComparison = (a.store || Store.AUTRE).localeCompare(b.store || Store.AUTRE);
       if (storeComparison !== 0) return storeComparison;
       return a.name.localeCompare(b.name);
     });
 
     for (const item of sortedFlatList) {
-      if (!groups.has(item.store)) {
-        groups.set(item.store, []);
+      const storeKey = item.store || Store.AUTRE;
+      if (!groups.has(storeKey)) {
+        groups.set(storeKey, []);
       }
-      groups.get(item.store)!.push(item);
+      groups.get(storeKey)!.push(item);
     }
 
     return Array.from(groups.entries())
       .map(([store, storeItems]) => ({
         store: store,
-        storeDisplayName: this.titleCasePipe.transform(
-          store.replace(/_/g, ' ')
-        ),
+        storeDisplayName: this.formatStoreName(store),
         items: storeItems,
         severity: this.getStoreTagSeverity(store),
       }))
@@ -89,12 +111,23 @@ export class ShoppingListComponent implements OnInit {
       name: ['', Validators.required],
       store: [Store.AUTRE, Validators.required],
       quantity: [1, [Validators.required, Validators.min(1)]],
+      period: [ShoppingPeriod.CURRENT, Validators.required],
     });
   }
 
   ngOnInit(): void {
     this.loadItems();
     this.loadStoreOptions();
+  }
+
+  setActivePeriod(period: ShoppingPeriod): void {
+    this.activePeriod.set(period);
+    this.addItemForm.patchValue({ period });
+  }
+
+  formatStoreName(store?: Store | null): string {
+    if (!store) return '';
+    return this.titleCasePipe.transform(store.replace(/_/g, ' '));
   }
 
   incrementQuantityForm(): void {
@@ -115,6 +148,7 @@ export class ShoppingListComponent implements OnInit {
         this.shoppingItemsFlat.set(
           items.map((item) => ({
             ...item,
+            period: item.period ?? ShoppingPeriod.CURRENT,
             quantity:
               item.quantity === undefined ||
               item.quantity === null ||
@@ -133,32 +167,72 @@ export class ShoppingListComponent implements OnInit {
     this.storeOptions = this.shoppingService
       .getStoreEnumValues()
       .map((store) => ({
-        label: this.titleCasePipe.transform(store.replace(/_/g, ' ')),
+        label: this.formatStoreName(store),
         value: store,
       }));
   }
 
   searchNameSuggestions(event: AutoCompleteCompleteEvent): void {
-    this.shoppingService.listNameSuggestions().subscribe((suggestions) => {
-      this.nameSuggestions = suggestions.filter((s) =>
-        s.toLowerCase().includes(event.query.toLowerCase())
-      );
+    this.shoppingService.searchSuggestions(event.query || '').subscribe({
+      next: (results) => {
+        this.suggestions.set(results);
+      },
+      error: () => {
+        this.suggestions.set([]);
+      },
+    });
+  }
+
+  onSuggestionSelect(event: AutoCompleteSelectEvent): void {
+    const selected = event.value as GrocerySuggestion | string;
+    if (typeof selected === 'object' && selected !== null) {
+      const patch: any = { name: selected.name };
+      if (selected.defaultStore) {
+        patch.store = selected.defaultStore;
+      }
+      this.addItemForm.patchValue(patch);
+    }
+  }
+
+  hideSuggestion(suggestion: GrocerySuggestion, event: Event): void {
+    event.stopPropagation();
+    event.preventDefault();
+    if (!suggestion.id) return;
+
+    this.shoppingService.hideSuggestion(suggestion.id).subscribe({
+      next: () => {
+        this.suggestions.update((list) =>
+          list.filter((s) => s.id !== suggestion.id)
+        );
+      },
+      error: (err) =>
+        this.handleError(err, 'Impossible de masquer cette suggestion.'),
     });
   }
 
   handleAddItem(): void {
     this.addItemForm.markAllAsTouched();
-    if (this.addItemForm.invalid) return;
+    const formValue = this.addItemForm.value;
+    const rawName =
+      typeof formValue.name === 'string'
+        ? formValue.name
+        : formValue.name?.name || '';
+    const trimmedName = rawName.trim();
+
+    if (this.addItemForm.invalid || !trimmedName) return;
 
     this.isAdding.set(true);
-    const formValue = this.addItemForm.value;
+    const targetPeriod: ShoppingPeriod =
+      formValue.period || this.activePeriod();
+
     const newItemPrototype: ShoppingItem = {
       id: 0,
-      name: formValue.name.trim(),
+      name: trimmedName,
       store: formValue.store,
       quantity: formValue.quantity,
       bought: false,
       type: ItemType.GROCERY,
+      period: targetPeriod,
     };
 
     this.shoppingService
@@ -166,23 +240,37 @@ export class ShoppingListComponent implements OnInit {
       .pipe(finalize(() => this.isAdding.set(false)))
       .subscribe({
         next: (addedItem) => {
-          const newItem = {
+          const normalizedItem: ShoppingItem = {
             ...addedItem,
+            period: addedItem.period ?? targetPeriod,
             quantity: Math.max(1, addedItem.quantity || 1),
           };
-          this.shoppingItemsFlat.update((currentItems) => [
-            ...currentItems,
-            newItem,
-          ]);
+
+          this.shoppingItemsFlat.update((currentItems) => {
+            const exists = currentItems.some((i) => i.id === normalizedItem.id);
+            if (exists) {
+              return currentItems.map((i) =>
+                i.id === normalizedItem.id ? normalizedItem : i
+              );
+            }
+            return [...currentItems, normalizedItem];
+          });
+
           this.messageService.add({
             severity: 'success',
             summary: 'Ajouté',
-            detail: `"${newItem.name}" ajouté.`,
+            detail: `"${normalizedItem.name}" ajouté (${
+              targetPeriod === ShoppingPeriod.UPCOMING
+                ? 'Prochaine période'
+                : 'Cette semaine'
+            }).`,
           });
+
           this.addItemForm.reset({
             store: addedItem.store,
             name: '',
             quantity: 1,
+            period: this.activePeriod(),
           });
         },
         error: (err) =>
@@ -190,11 +278,74 @@ export class ShoppingListComponent implements OnInit {
       });
   }
 
+  moveItemPeriod(item: ShoppingItem, targetPeriod: ShoppingPeriod): void {
+    this.shoppingService.moveItemPeriod(item.id, targetPeriod).subscribe({
+      next: (updatedItem) => {
+        this.loadItems();
+        this.messageService.add({
+          severity: 'info',
+          summary: 'Déplacé',
+          detail: `"${updatedItem.name}" déplacé vers ${
+            targetPeriod === ShoppingPeriod.CURRENT
+              ? 'cette semaine'
+              : 'la prochaine période'
+          }.`,
+        });
+      },
+      error: (err) =>
+        this.handleError(err, "Impossible de déplacer l'article."),
+    });
+  }
+
+  confirmMergeUpcoming(): void {
+    const count = this.upcomingItemsCount();
+    if (count === 0) return;
+
+    this.confirmationService.confirm({
+      header: 'Transférer vers cette semaine',
+      message: `Voulez-vous fusionner les ${count} article(s) de la prochaine période dans votre liste actuelle ? Les articles identiques au même magasin verront leurs quantités additionnées.`,
+      icon: 'pi pi-arrow-left',
+      acceptLabel: 'Transférer',
+      rejectLabel: 'Annuler',
+      acceptButtonStyleClass: 'p-button-primary',
+      rejectButtonStyleClass: 'p-button-secondary p-button-text',
+      accept: () => this.mergeUpcomingToCurrent(),
+    });
+  }
+
+  mergeUpcomingToCurrent(): void {
+    this.isMerging.set(true);
+    this.shoppingService
+      .mergeUpcomingToCurrent()
+      .pipe(finalize(() => this.isMerging.set(false)))
+      .subscribe({
+        next: (items) => {
+          this.shoppingItemsFlat.set(
+            items.map((item) => ({
+              ...item,
+              period: item.period ?? ShoppingPeriod.CURRENT,
+              quantity: Math.max(1, item.quantity || 1),
+            }))
+          );
+          this.setActivePeriod(ShoppingPeriod.CURRENT);
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Liste fusionnée',
+            detail: 'Les articles à venir ont été transférés vers cette semaine.',
+          });
+        },
+        error: (err) =>
+          this.handleError(
+            err,
+            'Impossible de fusionner les articles de la prochaine période.'
+          ),
+      });
+  }
+
   private _updateItemQuantity(item: ShoppingItem, newQuantity: number): void {
-    const quantityToUpdate = Math.max(1, newQuantity); // Ensure quantity is at least 1
+    const quantityToUpdate = Math.max(1, newQuantity);
     const originalQuantity = item.quantity;
 
-    // Optimistic UI update
     item.quantity = quantityToUpdate;
     this.shoppingItemsFlat.update((currentItems) =>
       currentItems.map((i) =>
@@ -211,12 +362,10 @@ export class ShoppingListComponent implements OnInit {
         });
       },
       error: (err) => {
-        // Revert optimistic update
         item.quantity = originalQuantity;
         this.shoppingItemsFlat.update((currentItems) =>
-          currentItems.map(
-            (i) =>
-              i.id === item.id ? { ...i, quantity: originalQuantity! } : i // Revert to original
+          currentItems.map((i) =>
+            i.id === item.id ? { ...i, quantity: originalQuantity! } : i
           )
         );
         this.handleError(
@@ -238,14 +387,13 @@ export class ShoppingListComponent implements OnInit {
     if (item.bought) return;
     const currentQty =
       item.quantity === undefined || item.quantity === null ? 1 : item.quantity;
-    if (currentQty <= 1) return; // Cannot go below 1
+    if (currentQty <= 1) return;
     this._updateItemQuantity(item, currentQty - 1);
   }
 
   toggleBoughtStatus(item: ShoppingItem): void {
     const updatedItemState = { ...item, bought: !item.bought };
 
-    // Optimistic update
     item.bought = updatedItemState.bought;
     this.shoppingItemsFlat.update((currentItems) =>
       currentItems.map((i) =>
@@ -255,7 +403,6 @@ export class ShoppingListComponent implements OnInit {
 
     this.shoppingService.updateShoppingItem(updatedItemState).subscribe({
       next: (responseItem) => {
-        // Ensure local state matches confirmed backend state
         this.shoppingItemsFlat.update((currentItems) =>
           currentItems.map((i) =>
             i.id === responseItem.id ? { ...i, ...responseItem } : i
@@ -269,15 +416,12 @@ export class ShoppingListComponent implements OnInit {
           }.`,
         });
 
-        // If item is marked as bought, refresh the "not-bought" list
         if (responseItem.bought) {
-          // Give a slight delay for the user to see the change before it disappears
           setTimeout(() => this.loadItems(), 300);
         }
       },
       error: (err) => {
-        // Revert optimistic update
-        item.bought = !updatedItemState.bought; // Revert item directly
+        item.bought = !updatedItemState.bought;
         this.shoppingItemsFlat.update((currentItems) =>
           currentItems.map((i) =>
             i.id === item.id ? { ...i, bought: !updatedItemState.bought } : i
@@ -288,7 +432,6 @@ export class ShoppingListComponent implements OnInit {
     });
   }
 
-  // Optional: Consolidate error handling
   private handleError(error: any, defaultMessage: string): void {
     console.error(error);
     this.messageService.add({

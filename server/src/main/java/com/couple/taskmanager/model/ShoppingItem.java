@@ -1,6 +1,7 @@
 package com.couple.taskmanager.model;
 
 import com.couple.taskmanager.enums.ItemType;
+import com.couple.taskmanager.enums.ShoppingPeriod;
 import com.couple.taskmanager.enums.Store;
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import jakarta.persistence.*;
@@ -29,6 +30,11 @@ public class ShoppingItem {
     private ItemType type;
 
     private Double quantity;
+
+    @Enumerated(EnumType.STRING)
+    private ShoppingPeriod period = ShoppingPeriod.CURRENT;
+
+    private String note;
 
     @ManyToOne
     @JsonBackReference("household-shopping-items")

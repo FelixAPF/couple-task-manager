@@ -1,5 +1,6 @@
 package com.couple.taskmanager.model.dto;
 
+import com.couple.taskmanager.enums.ShoppingPeriod;
 import com.couple.taskmanager.enums.Store;
 import com.couple.taskmanager.model.ShoppingItem;
 import lombok.AllArgsConstructor;
@@ -15,6 +16,8 @@ public class ShoppingItemDto {
     private Boolean bought;
     private Store store;
     private Double quantity;
+    private ShoppingPeriod period;
+    private String note;
 
     public ShoppingItemDto(ShoppingItem shoppingItem){
         this.id = shoppingItem.getId();
@@ -22,5 +25,7 @@ public class ShoppingItemDto {
         this.bought = shoppingItem.getBought();
         this.store = shoppingItem.getStore();
         this.quantity = shoppingItem.getQuantity();
+        this.period = shoppingItem.getPeriod() != null ? shoppingItem.getPeriod() : ShoppingPeriod.CURRENT;
+        this.note = shoppingItem.getNote();
     }
 }

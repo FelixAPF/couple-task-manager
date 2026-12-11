@@ -23,7 +23,9 @@ import { switchMap, catchError, finalize, tap } from 'rxjs/operators';
 // --- Import your services and models ---
 import { RecipeService } from '../../service/recipe.service';
 import { FileService } from '../../service/file-upload.service';
+import { ShoppingService } from '../../service/shopping.service';
 import { Recipe, Ingredient, RecipeType } from '../../model/recipes';
+import { AutoCompleteCompleteEvent } from 'primeng/autocomplete';
 import { CommonModule } from '@angular/common';
 import { ButtonModule } from 'primeng/button';
 import { ToastModule } from 'primeng/toast';
@@ -84,6 +86,7 @@ export class RecipeCreationComponent implements OnInit, OnDestroy {
   selectedFile: File | null = null;
   imagePreviewUrl: string | ArrayBuffer | null = null;
   initialImageUrl: string | null = null;
+  ingredientSuggestions: string[] = [];
   private _importMode: string = 'image';
   private subscriptions = new Subscription();
 
@@ -91,6 +94,7 @@ export class RecipeCreationComponent implements OnInit, OnDestroy {
     private fb: FormBuilder,
     private recipeService: RecipeService,
     private fileService: FileService,
+    private shoppingService: ShoppingService,
     private messageService: MessageService,
     private translateService: TranslateService,
     private dialogRef: DynamicDialogRef,
@@ -297,6 +301,17 @@ export class RecipeCreationComponent implements OnInit, OnDestroy {
 
   addIngredient(): void {
     this.ingredients.push(this.createIngredientGroup());
+  }
+
+  searchIngredientSuggestions(event: AutoCompleteCompleteEvent): void {
+    this.shoppingService.searchSuggestions(event.query || '').subscribe({
+      next: (results) => {
+        this.ingredientSuggestions = results.map((r) => r.name);
+      },
+      error: () => {
+        this.ingredientSuggestions = [];
+      },
+    });
   }
 
   removeIngredient(index: number): void {

@@ -1,6 +1,8 @@
 package com.couple.taskmanager.controller;
 
+import com.couple.taskmanager.enums.ShoppingPeriod;
 import com.couple.taskmanager.model.*;
+import com.couple.taskmanager.model.dto.GrocerySuggestionDto;
 import com.couple.taskmanager.model.dto.ShoppingItemDto;
 import com.couple.taskmanager.service.ShoppingItemService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -13,13 +15,34 @@ import java.util.List;
 @RequestMapping("/shopping-list")
 public class ShoppingItemController extends GenericController<ShoppingItem, ShoppingItemDto, ShoppingItemService> {
     @GetMapping("/name/suggestions")
-    public List<String> getSuggestions() {
-        return service.listNameSuggestions();
+    public List<String> getSuggestions(@AuthenticationPrincipal UserDetails userDetails) {
+        return service.listNameSuggestions((CTMUser) userDetails);
+    }
+
+    @GetMapping("/suggestions")
+    public List<GrocerySuggestionDto> searchSuggestions(
+            @RequestParam(value = "query", required = false, defaultValue = "") String query,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        return service.searchSuggestions((CTMUser) userDetails, query);
+    }
+
+    @DeleteMapping("/suggestions/{id}")
+    public void hideSuggestion(@PathVariable("id") Long id, @AuthenticationPrincipal UserDetails userDetails) {
+        service.hideSuggestion(id, (CTMUser) userDetails);
     }
 
     @GetMapping("/not-bought")
-    public List<ShoppingItemDto> listNotBought(@AuthenticationPrincipal UserDetails userDetails){
-        return service.listByNotBought((CTMUser) userDetails);
+    public List<ShoppingItemDto> listNotBought(
+            @RequestParam(value = "period", required = false) ShoppingPeriod period,
+            @AuthenticationPrincipal UserDetails userDetails){
+        return service.listByNotBought((CTMUser) userDetails, period);
+    }
+
+    @PostMapping("/batch")
+    public List<ShoppingItemDto> createBatch(
+            @RequestBody List<ShoppingItem> items,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        return service.createBatch(items, (CTMUser) userDetails);
     }
 
     @PutMapping("/{id}/quantity")
@@ -27,5 +50,16 @@ public class ShoppingItemController extends GenericController<ShoppingItem, Shop
         service.updateQuantity(id, newQuantity, (CTMUser) userDetails);
     }
 
+    @PutMapping("/{id}/period")
+    public ShoppingItemDto movePeriod(
+            @PathVariable("id") Long id,
+            @RequestParam("period") ShoppingPeriod period,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        return service.movePeriod(id, period, (CTMUser) userDetails);
+    }
 
+    @PostMapping("/merge-upcoming")
+    public List<ShoppingItemDto> mergeUpcomingToCurrent(@AuthenticationPrincipal UserDetails userDetails) {
+        return service.mergeUpcomingToCurrent((CTMUser) userDetails);
+    }
 }

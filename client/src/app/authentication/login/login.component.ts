@@ -9,13 +9,12 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { finalize } from 'rxjs';
-import { AuthService } from '../../service/auth.service';
+import { AUTH_SERVER_KEY, AuthService } from '../../service/auth.service';
 import { AuthRequest } from '../../model/auth';
 import { SharedModule } from '../../shared.module';
 import { NativeBiometric } from '@capgo/capacitor-native-biometric';
 import { PushNotificationService } from '../../service/push.notification.service';
 import { Capacitor } from '@capacitor/core';
-import { AUTH_SERVER_KEY } from '../../service/auth.service';
 import { TranslateService } from '@ngx-translate/core';
 
 @Component({
@@ -24,59 +23,69 @@ import { TranslateService } from '@ngx-translate/core';
   templateUrl: './login.component.html',
   styleUrl: './login.component.css',
   changeDetection: ChangeDetectionStrategy.Eager,
-  providers: [MessageService], // Provide MessageService for this component
+  providers: [MessageService],
 })
 export class LoginComponent implements OnInit {
-  // --- Dependencies ---
   private fb = inject(FormBuilder);
   private authService = inject(AuthService);
   private router = inject(Router);
-  private messageService = inject(MessageService); // Inject MessageService
-  private route = inject(ActivatedRoute); // Inject ActivatedRoute
+  private messageService = inject(MessageService);
+  private route = inject(ActivatedRoute);
   private pushService = inject(PushNotificationService);
   private translate = inject(TranslateService);
 
-  // --- Form Definition ---
   loginForm = this.fb.group({
     email: ['', [Validators.required, Validators.email]],
     password: ['', [Validators.required]],
   });
 
-  // --- Getters for easier template access ---
+  isSubmitting = signal(false);
+  loginError = signal<string | null>(null);
+  sessionExpiredBanner = signal(false);
+
+  isBiometricAvailable = false;
+  hasSavedCredentials = false;
+
   get email() {
     return this.loginForm.get('email');
   }
   get password() {
     return this.loginForm.get('password');
   }
-  isBiometricAvailable: boolean = false;
-  hasSavedCredentials: boolean = false;
-
   get currentLang() {
-    return this.translate.currentLang;
+    return this.translate.currentLang || 'fr';
   }
 
   async ngOnInit() {
     this.route.queryParams.subscribe((params) => {
-      if (params['sessionExpired']) {
+      if (params['sessionExpired'] === 'true') {
+        this.sessionExpiredBanner.set(true);
         this.messageService.add({
           severity: 'warn',
-          summary: 'Déconnexion',
-          detail: 'La session est expirée, veuillez vous reconnecter.',
-          life: 3000,
-          key: 'tc',
+          summary: this.currentLang === 'en' ? 'Session expired' : 'Déconnexion',
+          detail:
+            this.currentLang === 'en'
+              ? 'Your session has expired. Please sign in again.'
+              : 'Votre session a expiré, veuillez vous reconnecter.',
+          life: 4000,
         });
+      } else {
+        this.sessionExpiredBanner.set(false);
       }
     });
 
-    // Check if biometric login is configured and available
+    this.loginForm.valueChanges.subscribe(() => {
+      if (this.loginError()) {
+        this.loginError.set(null);
+      }
+    });
+
     if (Capacitor.isNativePlatform()) {
       try {
         const result = await NativeBiometric.isAvailable();
         this.isBiometricAvailable = result.isAvailable;
 
         if (this.isBiometricAvailable) {
-          // Check if there's a stored fingerprint login available
           const creds = await NativeBiometric.getCredentials({
             server: AUTH_SERVER_KEY,
           });
@@ -84,156 +93,131 @@ export class LoginComponent implements OnInit {
             this.hasSavedCredentials = true;
           }
         }
-      } catch (e) {
-        // No saved credentials or biometrics disabled
+      } catch {
         this.hasSavedCredentials = false;
       }
     }
   }
-  // --- Methods ---
-
-  async loginWithBiometrics() {
-    try {
-      // Wait for biometric verification.
-      // If it fails or the user cancels, it throws an error and jumps to the catch block.
-      await NativeBiometric.verifyIdentity({
-        reason: 'Connectez-vous avec votre empreinte',
-        title: 'Authentification biométrique',
-        subtitle: 'Utilisez votre empreinte pour vous connecter',
-        description: 'Sécurisé et rapide',
-      });
-
-      // If we reach this line, the fingerprint was successfully verified!
-      const credentials = await NativeBiometric.getCredentials({
-        server: 'com.couple.taskmanager',
-      });
-
-      const authRequest: AuthRequest = {
-        email: credentials.username,
-        password: credentials.password,
-      };
-
-      this.executeLogin(authRequest);
-    } catch (error) {
-      // This catches failed biometric attempts, user cancellations, or missing credentials.
-      this.messageService.add({
-        severity: 'error',
-        summary: 'Erreur',
-        detail: "Échec de l'authentification biométrique",
-        life: 3000,
-      });
-    }
-  }
 
   onSubmit(): void {
-    this.loginForm.markAllAsTouched(); // Show validation errors on submit attempt
+    this.loginError.set(null);
+    this.loginForm.markAllAsTouched();
 
     if (this.loginForm.invalid) {
-      this.messageService.add({
-        severity: 'warn',
-        summary: 'Validation Error',
-        detail: 'Please fill in all required fields correctly.',
-        life: 3000,
-      });
+      const validationMsg =
+        this.currentLang === 'en'
+          ? 'Please enter a valid email and password.'
+          : 'Veuillez entrer un courriel et un mot de passe valides.';
+      this.loginError.set(validationMsg);
       return;
     }
 
     const credentials = this.loginForm.getRawValue();
-    if (credentials.email === null || credentials.password === null) return;
+    if (!credentials.email || !credentials.password) return;
+
     const authRequest: AuthRequest = {
-      email: credentials.email,
+      email: credentials.email.trim(),
       password: credentials.password,
     };
 
-    this.authService.login(authRequest).subscribe({
-      next: (user) => {
-        this.messageService.add({
-          /* ... success message ... */
-        });
-        this.pushService.sendTokenToBackend();
-
-        if (this.isBiometricAvailable) {
-          NativeBiometric.setCredentials({
-            username: this.loginForm.value.email!,
-            password: this.loginForm.value.password!,
-            server: AUTH_SERVER_KEY,
-          }).catch((err) =>
-            console.error('Failed to save biometric creds', err)
-          );
-        }
-
-        // Check for returnUrl query parameter
-        const returnUrl =
-          this.route.snapshot.queryParams['returnUrl'] || '/dashboard'; // Default to dashboard
-        this.router.navigateByUrl(returnUrl); // Use navigateByUrl for potentially complex URLs
-      },
-      error: (err) => {
-        // ... (error handling) ...
-      },
-    });
+    this.executeLogin(authRequest);
   }
 
   async loginWithBiometric() {
+    this.loginError.set(null);
     try {
-      // Prompt the native OS fingerprint/FaceID scanner overlay
       await NativeBiometric.verifyIdentity({
-        reason: this.currentLang === 'fr' ? 'Connectez-vous' : 'Log in',
-        title: this.currentLang === 'fr' ? 'Connexion Rapide' : 'Quick Login',
+        reason: this.currentLang === 'en' ? 'Log in' : 'Connectez-vous',
+        title: this.currentLang === 'en' ? 'Quick Login' : 'Connexion Rapide',
         subtitle:
-          this.currentLang === 'fr'
-            ? 'Utilisez votre biométrie'
-            : 'Use your biometrics',
+          this.currentLang === 'en'
+            ? 'Use your biometrics'
+            : 'Utilisez votre biométrie',
       });
 
-      // Retrieve the securely stored password from the native Keystore
       const creds = await NativeBiometric.getCredentials({
         server: AUTH_SERVER_KEY,
       });
 
-      // Patch the form and trigger your standard backend auth
       this.loginForm.patchValue({
         email: creds.username,
         password: creds.password,
       });
-      this.onSubmit();
+
+      this.executeLogin({
+        email: creds.username,
+        password: creds.password,
+      });
     } catch (error) {
-      // 👇 If it fails, is cancelled, or errors out, it jumps immediately here.
       console.log('Biometric verification failed or cancelled by user', error);
     }
   }
 
-  private executeLogin(authRequest: AuthRequest, saveCredentials = false) {
-    this.authService.login(authRequest).subscribe({
-      next: (user) => {
-        this.messageService.add({
-          severity: 'success',
-          summary: 'Succès',
-          detail: 'Connexion réussie',
-        });
-        this.pushService.sendTokenToBackend();
+  private executeLogin(authRequest: AuthRequest): void {
+    this.isSubmitting.set(true);
+    this.authService
+      .login(authRequest)
+      .pipe(finalize(() => this.isSubmitting.set(false)))
+      .subscribe({
+        next: () => {
+          this.sessionExpiredBanner.set(false);
+          this.pushService.sendTokenToBackend();
 
-        if (this.isBiometricAvailable) {
-          NativeBiometric.setCredentials({
-            username: this.loginForm.value.email!,
-            password: this.loginForm.value.password!,
-            server: AUTH_SERVER_KEY,
-          }).catch((err) =>
-            console.error('Failed to save biometric creds', err)
-          );
-        }
+          if (this.isBiometricAvailable) {
+            NativeBiometric.setCredentials({
+              username: authRequest.email,
+              password: authRequest.password,
+              server: AUTH_SERVER_KEY,
+            }).catch((err) =>
+              console.error('Failed to save biometric creds', err)
+            );
+          }
 
-        const returnUrl =
-          this.route.snapshot.queryParams['returnUrl'] || '/dashboard';
-        this.router.navigateByUrl(returnUrl);
-      },
-      error: (err) => {
-        this.messageService.add({
-          severity: 'error',
-          summary: 'Erreur',
-          detail: 'Identifiants invalides',
-          life: 3000,
-        });
-      },
-    });
+          const returnUrl =
+            this.route.snapshot.queryParams['returnUrl'] || '/dashboard';
+          this.router.navigateByUrl(returnUrl);
+        },
+        error: (err) => {
+          const errorMessage = this.resolveLoginErrorMessage(err);
+          this.loginError.set(errorMessage);
+          this.messageService.add({
+            severity: 'error',
+            summary:
+              this.currentLang === 'en'
+                ? 'Sign in failed'
+                : 'Échec de connexion',
+            detail: errorMessage,
+            life: 4500,
+          });
+        },
+      });
+  }
+
+  private resolveLoginErrorMessage(err: any): string {
+    const isEn = this.currentLang === 'en';
+    const status = err?.status;
+
+    if (status === 401 || status === 403) {
+      return isEn
+        ? 'Invalid email or password.'
+        : 'Courriel ou mot de passe incorrect.';
+    }
+    if (status === 0) {
+      return isEn
+        ? 'Unable to reach the server. Check your internet connection.'
+        : 'Impossible de joindre le serveur. Vérifiez votre connexion.';
+    }
+    if (status >= 500) {
+      return isEn
+        ? 'Temporary server error. Please try again in a moment.'
+        : 'Erreur temporaire du serveur. Veuillez réessayer dans un moment.';
+    }
+
+    return (
+      err?.error?.message ||
+      (isEn
+        ? 'Unable to sign in. Please check your credentials.'
+        : 'Impossible de se connecter. Vérifiez vos identifiants.')
+    );
   }
 }

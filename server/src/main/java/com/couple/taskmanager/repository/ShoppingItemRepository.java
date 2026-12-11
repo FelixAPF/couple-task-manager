@@ -1,5 +1,6 @@
 package com.couple.taskmanager.repository;
 
+import com.couple.taskmanager.enums.ShoppingPeriod;
 import com.couple.taskmanager.model.ShoppingItem;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
@@ -22,9 +23,14 @@ public interface ShoppingItemRepository extends JpaRepository<ShoppingItem, Long
     @Query(value = "UPDATE ShoppingItem s SET s.bought = true WHERE s.id = :id AND s.household.id = :householdId")
     void markAsBought(@Param("id")  Long id, @Param("householdId") Long householdId);
 
-    @Query("SELECT DISTINCT s.name FROM ShoppingItem s")
-    List<String> findDistinctByName();
+    @Query("SELECT DISTINCT s.name FROM ShoppingItem s WHERE s.household.id = :householdId")
+    List<String> findDistinctByNameAndHouseholdId(@Param("householdId") Long householdId);
 
     @Query("SELECT s FROM ShoppingItem s WHERE s.bought = false AND s.household.id = :householdId")
-    List<ShoppingItem> findAllByBoughtFalseAndHouseholdId(Long householdId);
+    List<ShoppingItem> findAllByBoughtFalseAndHouseholdId(@Param("householdId") Long householdId);
+
+    @Query("SELECT s FROM ShoppingItem s WHERE s.bought = false AND s.household.id = :householdId " +
+           "AND (s.period = :period OR (:period = com.couple.taskmanager.enums.ShoppingPeriod.CURRENT AND s.period IS NULL))")
+    List<ShoppingItem> findAllNotBoughtByHouseholdIdAndPeriod(@Param("householdId") Long householdId,
+                                                               @Param("period") ShoppingPeriod period);
 }

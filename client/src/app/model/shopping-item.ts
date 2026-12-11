@@ -24,12 +24,26 @@ export enum ItemType {
     OTHER = "OTHER",
 }
 
+export enum ShoppingPeriod {
+    CURRENT = "CURRENT",
+    UPCOMING = "UPCOMING",
+}
+
+export interface GrocerySuggestion {
+    id: number | null;
+    name: string;
+    defaultStore?: Store | null;
+    defaultUnit?: string | null;
+    usageCount?: number;
+}
 
 export class ShoppingItem {
-    id: number; // Assuming Long maps to number in TypeScript
+    id: number;
     name: string;
     bought: boolean;
     store: Store;
     type: ItemType;
     quantity?: number;
+    period?: ShoppingPeriod;
+    note?: string;
 }

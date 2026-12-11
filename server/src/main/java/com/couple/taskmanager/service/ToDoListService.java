@@ -10,6 +10,7 @@ import com.couple.taskmanager.repository.HouseholdRepository;
 import com.couple.taskmanager.repository.ToDoItemRepository;
 import com.couple.taskmanager.utils.StreamUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -29,6 +30,9 @@ public class ToDoListService implements IGenericService<ToDoItem, ToDoItemDto>{
             throw new IllegalArgumentException("To do list has not been enabled for household " + user.getHousehold().getName());
         }
         ToDoItem retrievedToDoItem = repository.findById(id).orElseThrow(NoSuchElementException::new);
+        if (!retrievedToDoItem.getHousehold().getId().equals(householdId)) {
+            throw new AccessDeniedException("This item does not belong to your household");
+        }
         return new ToDoItemDto(retrievedToDoItem);
     }
 
@@ -47,6 +51,9 @@ public class ToDoListService implements IGenericService<ToDoItem, ToDoItemDto>{
             throw new IllegalArgumentException("To do list has not been enabled for household " + user.getHousehold().getName());
         }
         ToDoItem retrievedToDoItem = repository.findById(id).orElseThrow(NoSuchElementException::new);
+        if (!retrievedToDoItem.getHousehold().getId().equals(user.getHousehold().getId())) {
+            throw new AccessDeniedException("This item does not belong to your household");
+        }
         retrievedToDoItem.setTitle(toDoItem.getTitle());
         retrievedToDoItem.setDescription(toDoItem.getDescription());
         retrievedToDoItem.setCost(toDoItem.getCost());
@@ -62,6 +69,9 @@ public class ToDoListService implements IGenericService<ToDoItem, ToDoItemDto>{
             throw new IllegalArgumentException("To do list has not been enabled for household " + user.getHousehold().getName());
         }
         ToDoItem retrievedToDoItem = repository.findById(id).orElseThrow(NoSuchElementException::new);
+        if (!retrievedToDoItem.getHousehold().getId().equals(householdId)) {
+            throw new AccessDeniedException("This item does not belong to your household");
+        }
         repository.delete(retrievedToDoItem);
     }
 
@@ -81,6 +91,9 @@ public class ToDoListService implements IGenericService<ToDoItem, ToDoItemDto>{
             throw new IllegalArgumentException("To do list has not been enabled for household " + user.getHousehold().getName());
         }
         ToDoItem toDoItem = repository.findById(toDoItemId).orElseThrow(NoSuchElementException::new);
+        if (!toDoItem.getHousehold().getId().equals(user.getHousehold().getId())) {
+            throw new AccessDeniedException("This item does not belong to your household");
+        }
         toDoItem.setStatus(toDoStatus);
         if(toDoStatus == ToDoStatus.TO_DO){
             toDoItem.setRating(null);
@@ -93,6 +106,9 @@ public class ToDoListService implements IGenericService<ToDoItem, ToDoItemDto>{
             throw new IllegalArgumentException("To do list has not been enabled for household " + user.getHousehold().getName());
         }
         ToDoItem toDoItem = repository.findById(toDoItemId).orElseThrow(NoSuchElementException::new);
+        if (!toDoItem.getHousehold().getId().equals(user.getHousehold().getId())) {
+            throw new AccessDeniedException("This item does not belong to your household");
+        }
         toDoItem.setStatus(ToDoStatus.COMPLETED);
         toDoItem.setRating(rating);
         repository.save(toDoItem);

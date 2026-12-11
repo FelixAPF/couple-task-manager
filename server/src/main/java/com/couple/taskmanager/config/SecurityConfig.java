@@ -12,6 +12,8 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
+import org.springframework.security.authorization.AuthorizationDecision;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -25,11 +27,14 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.List;
 
 @Configuration
 @EnableWebSecurity
+@EnableMethodSecurity
 public class SecurityConfig {
     @Autowired // Add this annotation back
     private JwtAuthenticationFilter jwtAuthenticationFilter;
@@ -46,18 +51,33 @@ public class SecurityConfig {
     @Value("${app.cors.allowed-origins}")
     private List<String> allowedOrigins;
 
+    @Value("${app.version.deploy-key:}")
+    private String versionDeployKey;
+
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-        http.cors(cors -> cors.configurationSource(corsConfigurationSource())) // *** ADD THIS LINE ***
+        http.cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .csrf(AbstractHttpConfigurer::disable)
-                .exceptionHandling(exception -> exception.authenticationEntryPoint(jwtAuthenticationEntryPoint)) // THIS IS THE KEY ADDITION!
+                .exceptionHandling(exception -> exception.authenticationEntryPoint(jwtAuthenticationEntryPoint))
                 .authorizeHttpRequests(request -> request
-                        .requestMatchers("/auth/**").permitAll() // Allow auth endpoints
-                        .requestMatchers("/version/**").permitAll() // Allow auth endpoints
-                        .requestMatchers("/image/**").permitAll() // Allow auth endpoints
+                        .requestMatchers("/auth/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/version/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/version/**").access((authentication, context) -> {
+                            String headerKey = context.getRequest().getHeader("X-Deploy-Key");
+                            boolean validDeployKey = versionDeployKey != null
+                                    && !versionDeployKey.isBlank()
+                                    && headerKey != null
+                                    && MessageDigest.isEqual(
+                                            versionDeployKey.getBytes(StandardCharsets.UTF_8),
+                                            headerKey.getBytes(StandardCharsets.UTF_8));
+                            boolean isAdmin = authentication.get().isAuthenticated()
+                                    && authentication.get().getAuthorities().stream()
+                                            .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+                            return new AuthorizationDecision(validDeployKey || isAdmin);
+                        })
+                        .requestMatchers("/image/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/files/**").permitAll()
-                        // No need to explicitly permit OPTIONS here when using http.cors()
-                        .anyRequest().authenticated()) // Secure everything else
+                        .anyRequest().authenticated())
                 .sessionManagement(manager -> manager.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authenticationProvider(authenticationProvider())
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);

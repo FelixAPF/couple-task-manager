@@ -9,8 +9,7 @@ import com.couple.taskmanager.model.dto.ProcedureDto;
 import com.couple.taskmanager.model.dto.ProcedureStepDto;
 import com.couple.taskmanager.repository.ProcedureRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.security.core.Authentication;
-import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -54,7 +53,11 @@ public class ProcedureService {
 
     @Transactional
     public ProcedureDto updateProcedure(Long id, ProcedureDto dto) {
+        Household household = householdService.getCurrentHousehold();
         Procedure procedure = procedureRepository.findById(id).orElseThrow();
+        if (!procedure.getHousehold().getId().equals(household.getId())) {
+            throw new AccessDeniedException("This procedure does not belong to your household");
+        }
         procedure.setName(dto.getName());
 
         procedure.getSteps().clear();
@@ -73,7 +76,12 @@ public class ProcedureService {
     }
 
     public void deleteProcedure(Long id) {
-        procedureRepository.deleteById(id);
+        Household household = householdService.getCurrentHousehold();
+        Procedure procedure = procedureRepository.findById(id).orElseThrow();
+        if (!procedure.getHousehold().getId().equals(household.getId())) {
+            throw new AccessDeniedException("This procedure does not belong to your household");
+        }
+        procedureRepository.delete(procedure);
     }
 
     public ProcedureDto mapToDto(Procedure procedure) {

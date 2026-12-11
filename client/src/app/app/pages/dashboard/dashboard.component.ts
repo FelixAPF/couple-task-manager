@@ -72,8 +72,27 @@ export class DashboardComponent {
   private travelService = inject(TravelService);
   nextUpcomingTrip: Trip | null = null;
 
-  // --- Finances ---
+  // --- Finances & Transferts ---
   private financeService = inject(FinanceService);
+  householdMembers = this.financeService.householdMembers;
+  pendingTransfers = this.financeService.pendingTransfers;
+  unpaidTransfersCount = computed(
+    () => this.financeService.pendingTransfers().filter((t) => t.status !== 'PAID').length
+  );
+  pendingValidationsForMeCount = computed(
+    () => this.financeService.pendingTransfers().filter((t) => t.canValidate).length
+  );
+  currentUserFirstName: string | null = null;
+  currentUserAvatar: string | null = null;
+  householdName: string | null = null;
+
+  get timeGreeting(): string {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Bonjour';
+    if (hour < 18) return 'Bon après-midi';
+    return 'Bonsoir';
+  }
+
   currentGroceryBalance = computed(
     () => this.financeService.groceryFund()?.balance || 0
   );
@@ -104,6 +123,15 @@ export class DashboardComponent {
 
   ngOnInit(): void {
     this.financeService.loadFinanceData();
+    this.householdService.currentUser$.subscribe((user) => {
+      if (user?.name) {
+        this.currentUserFirstName = user.name.trim().split(/\s+/)[0];
+        this.currentUserAvatar = user.imageUrl || null;
+      }
+    });
+    this.householdService.household$.subscribe((household) => {
+      this.householdName = household?.name || null;
+    });
     this.todayNormalizedDate.setHours(0, 0, 0, 0);
     this.formattedTodayDate =
       this.datePipe.transform(

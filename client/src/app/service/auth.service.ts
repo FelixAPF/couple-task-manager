@@ -170,6 +170,19 @@ export class AuthService {
   }
 
   async logout(expiredToken: boolean = false): Promise<void> {
+    if (!expiredToken && this.inMemoryAccessToken) {
+      try {
+        const refreshToken = await this.getRefreshToken();
+        if (refreshToken) {
+          this.http
+            .post(`${this.baseUrl}/logout`, { refreshToken })
+            .subscribe({ error: () => {} });
+        }
+      } catch {
+        // Ignore network errors on logout
+      }
+    }
+
     this.inMemoryAccessToken = null;
     await Preferences.remove({ key: this.REFRESH_TOKEN_KEY });
 

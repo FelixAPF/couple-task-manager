@@ -10,10 +10,11 @@ import com.couple.taskmanager.utils.StreamUtils;
 import jakarta.transaction.SystemException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class RecipeService implements IGenericService<Recipe, RecipeDto> {
@@ -24,12 +25,17 @@ public class RecipeService implements IGenericService<Recipe, RecipeDto> {
     @Autowired
     GroceryCatalogService groceryCatalogService;
 
-    Map<Long, List<RecipeDto>> recipeDtoMap = new HashMap<>();
+    Map<Long, List<RecipeDto>> recipeDtoMap = new ConcurrentHashMap<>();
 
 
     @Override
     public RecipeDto get(Long id, Long householdId, CTMUser user) {
-        return repository.findById(id).map(RecipeDto::new).orElseThrow(() -> new NoSuchElementException("No recipe with id " + id + " found"));
+        Recipe recipe = repository.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("No recipe with id " + id + " found"));
+        if (!Objects.equals(householdId, recipe.getHousehold().getId())) {
+            throw new AccessDeniedException("Household is not yours");
+        }
+        return new RecipeDto(recipe);
     }
 
     @Override
@@ -46,10 +52,13 @@ public class RecipeService implements IGenericService<Recipe, RecipeDto> {
 
     @Override
     public RecipeDto update(Long id, Recipe recipe, CTMUser user) {
-        if(!repository.existsById(id)){
-            throw new NoSuchElementException("No recipe with id " + id);
+        Recipe existing = repository.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("No recipe with id " + id));
+        if (!Objects.equals(user.getHousehold().getId(), existing.getHousehold().getId())) {
+            throw new AccessDeniedException("Household is not yours");
         }
         Household household = householdRepository.findById(user.getHousehold().getId()).orElseThrow(() -> new NoSuchElementException("No household with id "));
+        recipe.setId(id);
         recipe.setHousehold(household);
 
         Recipe saved = repository.save(recipe);

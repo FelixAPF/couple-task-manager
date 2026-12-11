@@ -19,6 +19,8 @@ import java.util.UUID;
 
 @Service
 public class RefreshTokenService {
+    private static final int MAX_ACTIVE_DEVICES_PER_USER = 10;
+
     @Value("${app.jwt.refresh-ms:15552000000}")
     private Long refreshTokenDurationMs;
 
@@ -33,43 +35,53 @@ public class RefreshTokenService {
         CTMUser user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User not found"));
 
-        RefreshToken refreshToken;
+        // Clean up expired tokens for this user and enforce a per-user device cap
+        Instant now = Instant.now();
+        List<RefreshToken> existingTokens = refreshTokenRepository.findAllByUserOrderByCreatedAtAscIdAsc(user);
+        List<RefreshToken> validTokens = existingTokens.stream()
+                .filter(t -> t.getExpiryDate() != null && t.getExpiryDate().isAfter(now))
+                .toList();
 
-        // Use a custom repository method to find ALL tokens for the user
-        List<RefreshToken> existingTokens = refreshTokenRepository.findAllByUser(user);
-
-        if (existingTokens.isEmpty()) {
-            refreshToken = new RefreshToken();
-        } else if (existingTokens.size() == 1) {
-            refreshToken = existingTokens.get(0); // Standard rotation
-        } else {
-            // Failsafe: if duplicates exist (e.g., 84 records), delete them all and start fresh
-            refreshTokenRepository.deleteAll(existingTokens);
-            refreshTokenRepository.flush(); // Ensure deletion happens before save
-            refreshToken = new RefreshToken();
+        List<RefreshToken> expiredTokens = existingTokens.stream()
+                .filter(t -> t.getExpiryDate() == null || !t.getExpiryDate().isAfter(now))
+                .toList();
+        if (!expiredTokens.isEmpty()) {
+            refreshTokenRepository.deleteAll(expiredTokens);
         }
 
+        if (validTokens.size() >= MAX_ACTIVE_DEVICES_PER_USER) {
+            int excess = validTokens.size() - MAX_ACTIVE_DEVICES_PER_USER + 1;
+            refreshTokenRepository.deleteAll(validTokens.subList(0, excess));
+        }
+
+        RefreshToken refreshToken = new RefreshToken();
         refreshToken.setUser(user);
         refreshToken.setToken(UUID.randomUUID().toString());
-        refreshToken.setExpiryDate(Instant.now().plusMillis(refreshTokenDurationMs));
+        refreshToken.setCreatedAt(now);
+        refreshToken.setExpiryDate(now.plusMillis(refreshTokenDurationMs));
 
         return refreshTokenRepository.save(refreshToken);
     }
 
-    // NEW: Rotate existing token to prevent DB bloat and push the expiry date further
     @Transactional
     public RefreshToken rotateRefreshToken(RefreshToken existingToken) {
         existingToken.setToken(UUID.randomUUID().toString());
         existingToken.setExpiryDate(Instant.now().plusMillis(refreshTokenDurationMs));
-        return refreshTokenRepository.save(existingToken); // This updates the existing row
+        if (existingToken.getCreatedAt() == null) {
+            existingToken.setCreatedAt(Instant.now());
+        }
+        return refreshTokenRepository.save(existingToken);
     }
 
     public Optional<RefreshToken> findByToken(RefreshTokenRequest request) {
+        if (request == null || request.getRefreshToken() == null || request.getRefreshToken().isBlank()) {
+            return Optional.empty();
+        }
         return refreshTokenRepository.findByToken(request.getRefreshToken());
     }
 
     @Transactional
-    @Scheduled(cron = "0 0 0 * * ?") // Runs every day at midnight
+    @Scheduled(cron = "0 0 0 * * ?")
     public void purgeExpiredRefreshTokens() {
         refreshTokenRepository.deleteByExpiryDateBefore(Instant.now());
     }
@@ -83,7 +95,14 @@ public class RefreshTokenService {
     }
 
     @Transactional
+    public void deleteByTokenAndUser(String token, CTMUser user) {
+        if (token != null && !token.isBlank() && user != null) {
+            refreshTokenRepository.deleteByTokenAndUserId(token, user.getId());
+        }
+    }
+
+    @Transactional
     public int deleteByUserId(Long userId) {
-        return refreshTokenRepository.deleteByUser(userRepository.findById(userId).get());
+        return refreshTokenRepository.deleteByUser(userRepository.findById(userId).orElseThrow());
     }
 }

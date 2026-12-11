@@ -7,7 +7,7 @@ import com.couple.taskmanager.model.dto.WayToCareDto;
 import com.couple.taskmanager.repository.*;
 import com.couple.taskmanager.utils.StreamUtils;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -91,17 +91,27 @@ public class ContactService implements IGenericService<Contact, ContactDto>{
     }
 
     public ContactDto updateTransaction(Long contactId, TransactionDto transaction, CTMUser userDetails) {
+        Contact contact = repository.findById(contactId).orElseThrow(NoSuchElementException::new);
+        if (!contact.getHousehold().getId().equals(userDetails.getHousehold().getId())) {
+            throw new AccessDeniedException("This is not your household");
+        }
         Transaction transaction1 = transactionRepository.findById(transaction.getId()).orElseThrow(NoSuchElementException::new);
+        if (!transaction1.getHousehold().getId().equals(userDetails.getHousehold().getId())) {
+            throw new AccessDeniedException("This is not your household");
+        }
         transaction1.setAmount(transaction.getAmount());
         transaction1.setDate(transaction.getDate());
         transaction1.setDescription(transaction.getDescription());
         transaction1.setNote(transaction.getNote());
         transactionRepository.save(transaction1);
-        return new ContactDto(repository.findById(contactId).orElseThrow(NoSuchElementException::new));
+        return new ContactDto(contact);
     }
 
     public void deleteTransaction(Long transactionId, CTMUser userDetails) {
-        Transaction transaction = transactionRepository.findById(transactionId).orElseThrow(IllegalArgumentException::new);
+        Transaction transaction = transactionRepository.findById(transactionId).orElseThrow(NoSuchElementException::new);
+        if (!transaction.getHousehold().getId().equals(userDetails.getHousehold().getId())) {
+            throw new AccessDeniedException("This is not your household");
+        }
         transactionRepository.delete(transaction);
     }
 }

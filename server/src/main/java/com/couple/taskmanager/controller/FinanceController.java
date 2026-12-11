@@ -9,7 +9,10 @@ import com.couple.taskmanager.service.FinanceService;
 import com.couple.taskmanager.service.PendingTransferService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+
+import java.util.NoSuchElementException;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
 
@@ -251,9 +254,13 @@ public class FinanceController {
     }
 
     @DeleteMapping("/hydro-bills/{id}")
-    public ResponseEntity<Void> deleteBill(@PathVariable String id) {
-        // You could add a check here to ensure the user deleting the bill belongs to the household that owns the bill,
-        // but this will get you unblocked and working immediately.
+    public ResponseEntity<Void> deleteBill(@PathVariable String id, @AuthenticationPrincipal UserDetails userDetails) {
+        CTMUser user = (CTMUser) userDetails;
+        HydroBill bill = hydroBillRepository.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Facture introuvable"));
+        if (!String.valueOf(user.getHousehold().getId()).equals(bill.getHouseholdId())) {
+            throw new AccessDeniedException("Vous n'avez pas accès à cette facture.");
+        }
         hydroBillRepository.deleteById(id);
         return ResponseEntity.ok().build();
     }

@@ -12,6 +12,7 @@ import com.couple.taskmanager.utils.StreamUtils;
 import lombok.NonNull;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -60,6 +61,10 @@ public class TaskService implements IGenericService<Task, TaskDto> {
     public void sendThankYou(Long historyId, CTMUser currentUser) {
         TaskHistory history = taskHistoryRepository.findById(historyId)
                 .orElseThrow(() -> new NoSuchElementException("History log not found"));
+
+        if (!history.getTask().getHousehold().getId().equals(currentUser.getHousehold().getId())) {
+            throw new AccessDeniedException("Unauthorized");
+        }
 
         // Prevent thanking yourself
         if (history.getCompletedBy().getId().equals(currentUser.getId())) return;

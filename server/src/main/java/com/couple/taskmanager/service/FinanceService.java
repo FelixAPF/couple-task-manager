@@ -8,6 +8,7 @@ import com.couple.taskmanager.repository.CTMUserRepository;
 import com.couple.taskmanager.repository.HouseholdRepository;
 import com.couple.taskmanager.repository.finance.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,6 +18,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
@@ -84,7 +86,11 @@ public class FinanceService {
         if (expense.getId() != null && !expense.getId().isEmpty()) {
             Optional<CommonExpense> existingOpt = commonExpenseRepository.findById(expense.getId());
             if (existingOpt.isPresent()) {
-                oldAmount = existingOpt.get().getAmount();
+                CommonExpense existing = existingOpt.get();
+                if (!existing.getHousehold().getId().equals(user.getHousehold().getId())) {
+                    throw new AccessDeniedException("Unauthorized access to common expense");
+                }
+                oldAmount = existing.getAmount();
             }
         } else {
             expense.setId(null);
@@ -112,10 +118,11 @@ public class FinanceService {
     }
 
     public void deleteCommonExpense(String id, Household household) {
-        CommonExpense expense = commonExpenseRepository.findById(id).orElseThrow(RuntimeException::new);
-        if (expense.getHousehold().getId().equals(household.getId())) {
-            commonExpenseRepository.deleteById(id);
+        CommonExpense expense = commonExpenseRepository.findById(id).orElseThrow(NoSuchElementException::new);
+        if (!expense.getHousehold().getId().equals(household.getId())) {
+            throw new AccessDeniedException("Unauthorized access to common expense");
         }
+        commonExpenseRepository.deleteById(id);
     }
 
     public List<BankAccount> getBankAccounts(CTMUser user) {
@@ -123,7 +130,13 @@ public class FinanceService {
     }
 
     public BankAccount saveBankAccount(BankAccount bankAccount, CTMUser user) {
-        if (bankAccount.getId() != null && bankAccount.getId().isEmpty()) {
+        if (bankAccount.getId() != null && !bankAccount.getId().isEmpty()) {
+            bankAccountRepository.findById(bankAccount.getId()).ifPresent(existing -> {
+                if (!existing.getUser().getId().equals(user.getId())) {
+                    throw new AccessDeniedException("Unauthorized access to bank account");
+                }
+            });
+        } else {
             bankAccount.setId(null);
         }
         bankAccount.setUser(user);
@@ -139,16 +152,17 @@ public class FinanceService {
     }
 
     public void deleteBankAccount(String id, CTMUser user) {
-        BankAccount bankAccount = bankAccountRepository.findById(id).orElseThrow(RuntimeException::new);
-        if (bankAccount.getUser().getId().equals(user.getId())) {
-            bankAccountRepository.deleteById(id);
+        BankAccount bankAccount = bankAccountRepository.findById(id).orElseThrow(NoSuchElementException::new);
+        if (!bankAccount.getUser().getId().equals(user.getId())) {
+            throw new AccessDeniedException("Unauthorized access to bank account");
         }
+        bankAccountRepository.deleteById(id);
     }
 
     @Transactional
     public BankAccount addSubAccount(String bankId, SubAccount subAccount, CTMUser user) {
-        BankAccount bank = bankAccountRepository.findById(bankId).orElseThrow(RuntimeException::new);
-        if (!bank.getUser().getId().equals(user.getId())) throw new RuntimeException("Unauthorized");
+        BankAccount bank = bankAccountRepository.findById(bankId).orElseThrow(NoSuchElementException::new);
+        if (!bank.getUser().getId().equals(user.getId())) throw new AccessDeniedException("Unauthorized");
 
         if (subAccount.getId() != null && subAccount.getId().isEmpty()) {
             subAccount.setId(null);
@@ -160,8 +174,8 @@ public class FinanceService {
 
     @Transactional
     public BankAccount deleteSubAccount(String bankId, String subId, CTMUser user) {
-        BankAccount bank = bankAccountRepository.findById(bankId).orElseThrow(RuntimeException::new);
-        if (!bank.getUser().getId().equals(user.getId())) throw new RuntimeException("Unauthorized");
+        BankAccount bank = bankAccountRepository.findById(bankId).orElseThrow(NoSuchElementException::new);
+        if (!bank.getUser().getId().equals(user.getId())) throw new AccessDeniedException("Unauthorized");
         bank.getSubAccounts().removeIf(sub -> sub.getId().equals(subId));
         return bankAccountRepository.save(bank);
     }
@@ -199,7 +213,13 @@ public class FinanceService {
     }
 
     public PersonalExpense savePersonalExpense(PersonalExpense expense, CTMUser user) {
-        if (expense.getId() != null && expense.getId().isEmpty()) {
+        if (expense.getId() != null && !expense.getId().isEmpty()) {
+            personalExpenseRepository.findById(expense.getId()).ifPresent(existing -> {
+                if (!existing.getUser().getId().equals(user.getId())) {
+                    throw new AccessDeniedException("Unauthorized access to personal expense");
+                }
+            });
+        } else {
             expense.setId(null);
         }
         expense.setUser(user);
@@ -207,10 +227,11 @@ public class FinanceService {
     }
 
     public void deletePersonalExpense(String id, CTMUser user) {
-        PersonalExpense expense = personalExpenseRepository.findById(id).orElseThrow(RuntimeException::new);
-        if (expense.getUser().getId().equals(user.getId())) {
-            personalExpenseRepository.deleteById(id);
+        PersonalExpense expense = personalExpenseRepository.findById(id).orElseThrow(NoSuchElementException::new);
+        if (!expense.getUser().getId().equals(user.getId())) {
+            throw new AccessDeniedException("Unauthorized access to personal expense");
         }
+        personalExpenseRepository.deleteById(id);
     }
 
     public PaycheckConfig getPaycheckConfig(CTMUser user) {
@@ -343,10 +364,10 @@ public class FinanceService {
         Household household = user.getHousehold();
 
         GroceryTransaction transaction = groceryTransactionRepository.findById(transactionId)
-                .orElseThrow(() -> new RuntimeException("Transaction not found"));
+                .orElseThrow(() -> new NoSuchElementException("Transaction not found"));
 
         if (!transaction.getHousehold().getId().equals(household.getId())) {
-            throw new RuntimeException("Unauthorized");
+            throw new AccessDeniedException("Unauthorized");
         }
 
         groceryTransactionRepository.delete(transaction);
@@ -430,10 +451,10 @@ public class FinanceService {
         Household household = user.getHousehold();
 
         ElectricityTransaction transaction = electricityTransactionRepository.findById(transactionId)
-                .orElseThrow(() -> new RuntimeException("Transaction not found"));
+                .orElseThrow(() -> new NoSuchElementException("Transaction not found"));
 
         if (!transaction.getHousehold().getId().equals(household.getId())) {
-            throw new RuntimeException("Unauthorized");
+            throw new AccessDeniedException("Unauthorized");
         }
 
         electricityTransactionRepository.delete(transaction);
@@ -503,10 +524,10 @@ public class FinanceService {
         Household household = user.getHousehold();
 
         HouseholdTransaction transaction = householdTransactionRepository.findById(transactionId)
-                .orElseThrow(() -> new RuntimeException("Transaction not found"));
+                .orElseThrow(() -> new NoSuchElementException("Transaction not found"));
 
         if (!transaction.getHousehold().getId().equals(household.getId())) {
-            throw new RuntimeException("Unauthorized");
+            throw new AccessDeniedException("Unauthorized");
         }
 
         householdTransactionRepository.delete(transaction);

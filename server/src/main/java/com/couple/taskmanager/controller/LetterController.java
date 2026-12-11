@@ -50,7 +50,7 @@ public class LetterController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> delete(@PathVariable Long id) {
-        letterService.deleteLetter(id);
+        letterService.deleteLetter(id, userService.getCurrentUser());
         return ResponseEntity.ok().build();
     }
 }

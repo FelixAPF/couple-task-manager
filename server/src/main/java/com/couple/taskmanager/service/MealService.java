@@ -42,7 +42,12 @@ public class MealService implements IGenericService<Meal, MealDto> {
 
     @Override
     public MealDto get(Long id, Long householdId, CTMUser user) {
-        return repository.findById(id).map(MealDto::new).orElseThrow(() -> new NoSuchElementException("No recipe with id " + id + " found"));
+        Meal meal = repository.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("No recipe with id " + id + " found"));
+        if (!meal.getHousehold().getId().equals(householdId)) {
+            throw new AccessDeniedException("This meal is not part of your household");
+        }
+        return new MealDto(meal);
     }
 
     @Override
@@ -52,15 +57,14 @@ public class MealService implements IGenericService<Meal, MealDto> {
 
     @Override
     public MealDto update(Long id, Meal meal, CTMUser user) {
-        if(meal.getHousehold() == null){
-            meal.setHousehold(user.getHousehold());
+        Meal existing = repository.findById(id).orElseThrow(NoSuchElementException::new);
+        if (!existing.getHousehold().getId().equals(user.getHousehold().getId())) {
+            throw new AccessDeniedException("This meal is not part of your household");
         }
-        if(repository.existsById(id)){
-            meal.setId(id);
-            meal.setDate(normalizeDate(meal.getDate()));
-            return new MealDto(repository.save(meal));
-        }
-        throw new NoSuchElementException();
+        meal.setId(id);
+        meal.setHousehold(existing.getHousehold());
+        meal.setDate(normalizeDate(meal.getDate()));
+        return new MealDto(repository.save(meal));
     }
 
     @Override

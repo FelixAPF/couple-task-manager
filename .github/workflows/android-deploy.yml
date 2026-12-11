@@ -148,7 +148,7 @@ jobs:
         
         # Retry up to 12 times, waiting 10 seconds between each attempt (2 minutes total)
         for i in {1..12}; do
-          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST https://server.coupletaskmanager.com/version/${{ env.APP_VERSION }})
+          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST -H "X-Deploy-Key: ${{ secrets.VERSION_DEPLOY_KEY }}" https://server.coupletaskmanager.com/version/${{ env.APP_VERSION }})
           
           if [ "$HTTP_STATUS" -eq 200 ]; then
             echo "Version updated successfully!"

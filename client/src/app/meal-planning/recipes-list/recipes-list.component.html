@@ -4,7 +4,7 @@
 <div class="flex flex-col gap-6">
 
   <!-- Action & Search Bar -->
-  <div class="bg-white dark:bg-surface-800 p-5 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-surface-100 dark:border-surface-700 flex flex-col md:flex-row justify-between items-center gap-4">
+  <div class="bg-white/95 dark:bg-surface-900/90 p-5 rounded-3xl shadow-sm border border-surface-200/70 dark:border-surface-800 flex flex-col md:flex-row justify-between items-center gap-4">
 
     <!-- Search Input -->
     <div class="relative w-full md:w-96">
@@ -144,7 +144,7 @@
 
   <!-- Pagination Bar -->
   @if (!errorLoading && filteredRecipes.length > pageSize) {
-    <div class="bg-white dark:bg-surface-800 px-5 py-4 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-surface-100 dark:border-surface-700 flex flex-col sm:flex-row justify-between items-center gap-4">
+    <div class="bg-white/95 dark:bg-surface-900/90 px-5 py-4 rounded-3xl shadow-sm border border-surface-200/70 dark:border-surface-800 flex flex-col sm:flex-row justify-between items-center gap-4">
       <span class="text-xs font-semibold text-surface-500 dark:text-surface-400">
         Page {{ currentPage }} sur {{ totalPages }} ({{ filteredRecipes.length }} recettes)
       </span>

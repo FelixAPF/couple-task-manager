@@ -1,10 +1,8 @@
 package com.couple.taskmanager.repository;
 
 import com.couple.taskmanager.model.CTMUser;
-import com.couple.taskmanager.model.Item;
 import com.couple.taskmanager.model.RefreshToken;
 import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
@@ -15,9 +13,9 @@ import java.util.Optional;
 public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long> {
     Optional<RefreshToken> findByToken(String token);
     int deleteByUser(CTMUser user);
+    void deleteByTokenAndUserId(String token, Long userId);
     void deleteByExpiryDateBefore(Instant now);
 
-    Optional<RefreshToken> findByUser(CTMUser user);
-
+    List<RefreshToken> findAllByUserOrderByCreatedAtAscIdAsc(CTMUser user);
     List<RefreshToken> findAllByUser(CTMUser user);
 }

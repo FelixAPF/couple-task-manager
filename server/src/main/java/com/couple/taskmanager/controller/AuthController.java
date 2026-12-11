@@ -54,25 +54,29 @@ public class AuthController {
     }
 
     @PostMapping("/logout")
-    public void logout(@AuthenticationPrincipal CTMUser user){
-        refreshTokenService.deleteByUserId(user.getId());
+    public void logout(
+            @AuthenticationPrincipal CTMUser user,
+            @RequestBody(required = false) RefreshTokenRequest request){
+        if (user == null) return;
+        if (request != null && request.getRefreshToken() != null && !request.getRefreshToken().isBlank()) {
+            refreshTokenService.deleteByTokenAndUser(request.getRefreshToken(), user);
+        } else {
+            refreshTokenService.deleteByUserId(user.getId());
+        }
     }
 
     @PostMapping("/refresh")
     public ResponseEntity<JwtResponse> refreshtoken(@RequestBody RefreshTokenRequest request) {
         return refreshTokenService.findByToken(request)
                 .map(refreshTokenService::verifyExpiration)
-                .map(RefreshToken::getUser)
-                .map(user -> {
-                    // 1. On génère le nouvel Access Token (courte durée) avec le role ajouté
+                .map(existingToken -> {
+                    CTMUser user = existingToken.getUser();
                     String token = jwtUtils.generateToken(user.getEmail(), user.getRole().name());
 
-                    // 2. NOUVEAU : On génère un NOUVEAU Refresh Token (qui écrase l'ancien en base de données)
-                    // Cela repousse la date d'expiration de 6 mois (ou la durée configurée)
-                    RefreshToken newRefreshToken = refreshTokenService.createRefreshToken(user.getEmail());
+                    // Rotate ONLY this device's refresh token so other devices stay signed in
+                    RefreshToken rotatedToken = refreshTokenService.rotateRefreshToken(existingToken);
 
-                    // 3. On renvoie les DEUX nouveaux jetons au front-end
-                    return ResponseEntity.ok(new JwtResponse(token, newRefreshToken.getToken()));
+                    return ResponseEntity.ok(new JwtResponse(token, rotatedToken.getToken()));
                 })
                 .orElseThrow(() -> new TokenRefreshException("Refresh token is not in database!"));
     }

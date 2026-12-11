@@ -6,6 +6,7 @@ import com.couple.taskmanager.model.dto.CreateLetterDto;
 import com.couple.taskmanager.repository.CTMUserRepository;
 import com.couple.taskmanager.repository.LetterRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,6 +32,9 @@ public class LetterService {
     public Letter createLetter(CTMUser sender, CreateLetterDto dto) {
         CTMUser receiver = userRepository.findById(dto.getReceiverId())
                 .orElseThrow(() -> new RuntimeException("Receiver not found"));
+        if (!receiver.getHousehold().getId().equals(sender.getHousehold().getId())) {
+            throw new AccessDeniedException("Receiver is not in your household");
+        }
 
         Letter letter = new Letter();
         letter.setSender(sender);
@@ -113,7 +117,7 @@ public class LetterService {
         boolean isReceiver = letter.getReceiver().getId().equals(user.getId());
 
         if (!isSender && !isReceiver) {
-            throw new RuntimeException("Unauthorized");
+            throw new AccessDeniedException("Unauthorized");
         }
 
         // Case 1: I am the Receiver viewing a new letter -> Mark opened
@@ -137,7 +141,7 @@ public class LetterService {
                 .orElseThrow(() -> new RuntimeException("Letter not found"));
 
         if (!letter.getReceiver().getId().equals(user.getId())) {
-            throw new RuntimeException("Only the receiver can reply");
+            throw new AccessDeniedException("Only the receiver can reply");
         }
 
         letter.setSelectedOption(selectedOption);
@@ -164,7 +168,14 @@ public class LetterService {
         return saved;
     }
 
-    public void deleteLetter(Long id) {
-        letterRepository.deleteById(id);
+    public void deleteLetter(Long id, CTMUser user) {
+        Letter letter = letterRepository.findById(id)
+                .orElseThrow(() -> new java.util.NoSuchElementException("Letter not found"));
+        boolean isSender = letter.getSender() != null && letter.getSender().getId().equals(user.getId());
+        boolean isReceiver = letter.getReceiver() != null && letter.getReceiver().getId().equals(user.getId());
+        if (!isSender && !isReceiver) {
+            throw new AccessDeniedException("Unauthorized");
+        }
+        letterRepository.delete(letter);
     }
 }

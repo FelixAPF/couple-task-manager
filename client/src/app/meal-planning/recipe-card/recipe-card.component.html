@@ -1,6 +1,6 @@
-<p-card [class]="'recipe-card h-full flex flex-col bg-white dark:bg-surface-800 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] hover:shadow-[0_8px_30px_rgb(0,0,0,0.08)] transition-all duration-300 rounded-3xl overflow-hidden'">
+<p-card [class]="'recipe-card h-full flex flex-col bg-white/95 dark:bg-surface-900/90 border border-surface-200/70 dark:border-surface-800 shadow-sm hover:shadow-xl hover:border-indigo-300/70 dark:hover:border-indigo-700/60 transition-all duration-300 rounded-3xl overflow-hidden group/recipe'">
   <ng-template #header>
-    <div class="relative h-56 bg-surface-100 dark:bg-surface-700 group overflow-hidden rounded-t-3xl">
+    <div class="relative h-56 bg-surface-100 dark:bg-surface-800 group overflow-hidden rounded-t-3xl">
       @if (recipe.imageUrl && !imageLoaded) {
         <div class="absolute inset-0 w-full h-full bg-surface-200 dark:bg-surface-700 animate-pulse flex items-center justify-center">
           <i class="pi pi-image text-4xl text-surface-400 opacity-40"></i>
@@ -14,9 +14,10 @@
           decoding="async"
           (load)="imageLoaded = true"
           (error)="imageLoaded = true"
-          class="w-full h-full object-cover rounded-t-3xl transition-opacity duration-300"
+          class="w-full h-full object-cover rounded-t-3xl transition-all duration-500 group-hover/recipe:scale-105"
           [class.opacity-0]="!imageLoaded"
           [class.opacity-100]="imageLoaded">
+        <div class="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/50 via-black/15 to-transparent"></div>
       } @else {
         <div #imagePlaceholderRef class="absolute inset-0 flex items-center justify-center text-surface-300 dark:text-surface-600">
           <i class="pi pi-image text-6xl"></i>
@@ -25,7 +26,7 @@
 
       <button
         (click)="openEditRecipe($event)"
-        class="absolute bottom-3 right-3 z-30 w-12 h-12 flex items-center justify-center cursor-pointer bg-white/90 dark:bg-surface-800/90 backdrop-blur-md rounded-full shadow-lg hover:bg-primary-500 hover:text-white transition-all duration-300 border border-white/20 dark:border-surface-600/50 hover:scale-110"
+        class="absolute bottom-3 right-3 z-30 w-10 h-10 flex items-center justify-center cursor-pointer bg-white/90 dark:bg-surface-900/90 backdrop-blur-md rounded-full shadow-lg hover:bg-indigo-600 hover:text-white transition-all duration-300 border border-white/30 dark:border-surface-700 hover:scale-105"
         [pTooltip]="'Modifier la recette'"
         tooltipPosition="left">
         <i class="pi pi-pencil text-[14px]"></i>

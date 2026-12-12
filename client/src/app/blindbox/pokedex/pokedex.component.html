@@ -646,9 +646,14 @@
                     <div class="reveal-banner-slot">
                       @if (isCardFlipped && revealResult) {
                         <div class="reveal-banner animate-pop-in">
-                          <span class="tier-crest" [ngClass]="'crest-' + revealTierMeta.code">
-                            {{ revealTierMeta.label }}
-                          </span>
+                          @if (revealResult.item?.rarity?.name) {
+                            <span class="tier-crest"
+                              [ngClass]="revealTierMeta.code"
+                              [style.--crest-bg]="revealResult.item.rarity?.badgeColor || '#6c4ce0'"
+                              [style.--crest-glow]="revealResult.item.rarity?.borderColor || '#ffd166'">
+                              ✦ {{ revealResult.item.rarity?.name }} ✦
+                            </span>
+                          }
                           @if (revealResult.isNew || $any(revealResult).new) {
                             <span class="reveal-flag new">
                               <i class="pi pi-sparkles mr-1"></i> Nouveau au registre !

@@ -166,6 +166,7 @@ export class PokedexComponent implements OnInit, OnDestroy {
   isHoveringSuspenseCard = false;
   arenaShakeLevel: 'none' | 'medium' | 'heavy' | 'mythic' = 'none';
   ambientParticles: { left: number; delay: number; duration: number; size: number; drift: number }[] = [];
+  private activeBoxRarities: BlindBoxRarity[] = [];
   private lastTearTickBucket = -1;
   private unboxingTimers: ReturnType<typeof setTimeout>[] = [];
 
@@ -239,8 +240,17 @@ export class PokedexComponent implements OnInit, OnDestroy {
     return this.activeKeyToOpen?.color || '#ffd166';
   }
 
+  get collectionRarities(): BlindBoxRarity[] {
+    if (this.activeBoxRarities.length > 0) {
+      return this.activeBoxRarities;
+    }
+    return this.cards
+      .map((c) => c.rarity)
+      .filter((r): r is BlindBoxRarity => !!r);
+  }
+
   get revealTier(): RevealTier {
-    return resolveRevealTier(this.revealResult?.item);
+    return resolveRevealTier(this.revealResult?.item, this.collectionRarities);
   }
 
   get revealTierMeta(): RevealTierMeta {
@@ -835,6 +845,20 @@ export class PokedexComponent implements OnInit, OnDestroy {
     this.soundService.playKeyClick();
     this.hapticService.light();
     this.activeKeyToOpen = key;
+    this.activeBoxRarities = [];
+    const targetCollectionId = key?.blindBox?.collection?.id ?? key?.blindBox?.collectionId;
+    if (targetCollectionId && targetCollectionId !== this.selectedCollectionId) {
+      this.blindBoxService
+        .getPokedex(targetCollectionId, this.currentUserId || undefined)
+        .subscribe({
+          next: (cards) => {
+            this.activeBoxRarities = (cards || [])
+              .map((c) => c.rarity)
+              .filter((r): r is BlindBoxRarity => !!r);
+          },
+          error: () => {},
+        });
+    }
     this.revealResult = null;
     this.packStage = 'IDLE';
     this.tearProgress = 0;
@@ -959,7 +983,9 @@ export class PokedexComponent implements OnInit, OnDestroy {
       next: (res) => {
         this.revealResult = res;
         this.ambientParticles = this.buildAmbientParticles(
-          getRevealTierMeta(resolveRevealTier(res?.item)).particleCount
+          getRevealTierMeta(
+            resolveRevealTier(res?.item, this.collectionRarities)
+          ).particleCount
         );
         const elapsed = Date.now() - startedAt;
         const remainingChargeMs = Math.max(0, 1050 - elapsed);

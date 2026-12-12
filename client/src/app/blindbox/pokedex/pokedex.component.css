@@ -1943,44 +1943,48 @@
 }
 
 .tier-crest {
-  font-size: 0.7rem;
+  font-size: 0.72rem;
   font-weight: 900;
   letter-spacing: 0.1em;
-  padding: 0.32rem 0.85rem;
+  padding: 0.34rem 0.9rem;
   border-radius: 999px;
   text-transform: uppercase;
-}
-
-.crest-common {
-  background: rgba(148, 163, 184, 0.2);
-  border: 1px solid rgba(148, 163, 184, 0.45);
-  color: #cbd5e1;
-}
-
-.crest-rare {
-  background: linear-gradient(120deg, #2563eb, #0ea5e9);
+  background: var(--crest-bg, #6c4ce0);
+  border: 1.5px solid color-mix(in srgb, var(--crest-glow, #ffd166) 75%, #ffffff);
   color: #ffffff;
-  box-shadow: 0 0 18px rgba(14, 165, 233, 0.65);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
 }
 
-.crest-epic {
-  background: linear-gradient(120deg, #9333ea, #ec4899);
-  color: #ffffff;
-  box-shadow: 0 0 22px rgba(168, 85, 247, 0.75);
+.tier-crest.tier-1 {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
 }
 
-.crest-legendary {
-  background: linear-gradient(120deg, #f59e0b, #ffd166, #ff6b35);
-  color: #241600;
-  box-shadow: 0 0 28px rgba(255, 209, 102, 0.9);
+.tier-crest.tier-2 {
+  box-shadow: 0 0 16px color-mix(in srgb, var(--crest-glow, #3b82f6) 65%, transparent);
 }
 
-.crest-mythic {
-  background: linear-gradient(120deg, #7c3aed, #06b6d4, #ec4899, #ffd166);
+.tier-crest.tier-3 {
+  box-shadow: 0 0 22px color-mix(in srgb, var(--crest-glow, #a855f7) 80%, transparent);
+}
+
+.tier-crest.tier-4 {
+  box-shadow:
+    0 0 28px var(--crest-glow, #ffd166),
+    inset 0 0 12px rgba(255, 255, 255, 0.35);
+}
+
+.tier-crest.tier-5 {
+  background: linear-gradient(
+    120deg,
+    var(--crest-bg, #7c3aed),
+    var(--crest-glow, #ffd166),
+    var(--crest-bg, #ec4899)
+  );
   background-size: 200% 200%;
-  animation: mythicCrestShimmer 2.5s linear infinite;
-  color: #ffffff;
-  box-shadow: 0 0 34px rgba(192, 132, 252, 0.95);
+  animation: mythicCrestShimmer 2.2s linear infinite;
+  box-shadow:
+    0 0 34px var(--crest-glow, #c084fc),
+    0 0 12px #ffffff;
 }
 
 @keyframes mythicCrestShimmer {

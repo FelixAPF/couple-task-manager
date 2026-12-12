@@ -146,6 +146,112 @@ export class SoundService {
     } catch {}
   }
 
+  /** Subtle rising metallic foil crackle tick while tearing the pack. */
+  playTearTick(progress: number): void {
+    if (this.isMuted) return;
+    try {
+      const ctx = this.getContext();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const baseFreq = 520 + Math.min(100, Math.max(0, progress)) * 9;
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(baseFreq, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.35, ctx.currentTime + 0.045);
+      gain.gain.setValueAtTime(0.07, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.005, ctx.currentTime + 0.045);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.05);
+    } catch {}
+  }
+
+  /** Warm rising arcane hum when hovering/touching an unflipped card back (stronger for high tiers). */
+  playTierHoverHum(tier: number): void {
+    if (this.isMuted || tier < 2) return;
+    try {
+      const ctx = this.getContext();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = tier >= 4 ? 'sawtooth' : 'sine';
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(tier >= 4 ? 420 : 280, ctx.currentTime);
+
+      const startFreq = 110 + tier * 28;
+      osc.frequency.setValueAtTime(startFreq, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(startFreq * 1.35, ctx.currentTime + 0.35);
+
+      gain.gain.setValueAtTime(0.001, ctx.currentTime);
+      gain.gain.linearRampToValueAtTime(tier >= 4 ? 0.08 : 0.045, ctx.currentTime + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.38);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.4);
+    } catch {}
+  }
+
+  /** Synthesized 5-tier Hearthstone-style fanfare layered on card reveal. */
+  playRarityFanfare(isHighTier: boolean, tier?: number): void {
+    if (this.isMuted) return;
+    const effectiveTier = tier ?? (isHighTier ? 4 : 1);
+    try {
+      const ctx = this.getContext();
+
+      // Sub-bass impact drop for Epic (3), Legendary (4), and Mythic (5)
+      if (effectiveTier >= 3) {
+        const bass = ctx.createOscillator();
+        const bassGain = ctx.createGain();
+        bass.type = 'sine';
+        bass.frequency.setValueAtTime(effectiveTier >= 4 ? 115 : 95, ctx.currentTime);
+        bass.frequency.exponentialRampToValueAtTime(38, ctx.currentTime + 0.55);
+        bassGain.gain.setValueAtTime(effectiveTier >= 4 ? 0.28 : 0.16, ctx.currentTime);
+        bassGain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
+        bass.connect(bassGain);
+        bassGain.connect(ctx.destination);
+        bass.start();
+        bass.stop(ctx.currentTime + 0.62);
+      }
+
+      const tierNotes: Record<number, number[]> = {
+        1: [440, 554.37],
+        2: [440, 554.37, 659.25],
+        3: [392.0, 493.88, 587.33, 783.99],
+        4: [261.63, 392.0, 523.25, 659.25, 783.99, 1046.5],
+        5: [261.63, 329.63, 392.0, 523.25, 659.25, 783.99, 1046.5, 1318.5],
+      };
+
+      const notes = tierNotes[effectiveTier] ?? tierNotes[1];
+      const duration = 0.35 + effectiveTier * 0.18;
+
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const filter = ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(effectiveTier >= 4 ? 3200 : 1800, ctx.currentTime);
+
+        const start = ctx.currentTime + idx * (effectiveTier >= 4 ? 0.048 : 0.055);
+        osc.type = effectiveTier >= 4 ? 'sawtooth' : effectiveTier >= 2 ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(freq, start);
+
+        const peak = effectiveTier >= 4 ? 0.085 : 0.06;
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(peak, start + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + duration + 0.05);
+      });
+    } catch {}
+  }
+
   playRevealSound(revealEffect: CardEffectType): void {
     if (this.isMuted) return;
     try {

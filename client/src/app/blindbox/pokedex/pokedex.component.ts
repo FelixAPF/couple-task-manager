@@ -1,5 +1,6 @@
 import {
   Component,
+  OnDestroy,
   OnInit,
   inject,
   ChangeDetectionStrategy,
@@ -11,6 +12,12 @@ import { BlindBoxService } from '../../service/blind-box.service';
 import { HouseholdService } from '../../service/household.service';
 import { SoundService } from '../../service/sound.service';
 import { HapticService } from '../../service/haptic.service';
+import {
+  getRevealTierMeta,
+  resolveRevealTier,
+  RevealTier,
+  RevealTierMeta,
+} from '../../utils/blindbox-tier.utils';
 import {
   CollectionProgress,
   PokedexCard,
@@ -98,7 +105,7 @@ export interface RarityFilterOption {
   changeDetection: ChangeDetectionStrategy.Eager,
   providers: [MessageService],
 })
-export class PokedexComponent implements OnInit {
+export class PokedexComponent implements OnInit, OnDestroy {
   private blindBoxService = inject(BlindBoxService);
   private householdService = inject(HouseholdService);
   private messageService = inject(MessageService);
@@ -142,12 +149,25 @@ export class PokedexComponent implements OnInit {
   isForging = false;
   cardTiltX = 0;
   cardTiltY = 0;
+  cardGlareX = 50;
+  cardGlareY = 50;
+  packTiltX = 0;
+  packTiltY = 0;
+  packGlareX = 50;
+  packGlareY = 50;
 
   packStage: 'IDLE' | 'TEARING' | 'EXTRACTING' | 'SUSPENSE' | 'REVEALED' =
     'IDLE';
   tearProgress = 0;
+  tearDirection: 'ltr' | 'rtl' = 'ltr';
   isTearing = false;
   tearStartX = 0;
+  showFlashBurst = false;
+  isHoveringSuspenseCard = false;
+  arenaShakeLevel: 'none' | 'medium' | 'heavy' | 'mythic' = 'none';
+  ambientParticles: { left: number; delay: number; duration: number; size: number; drift: number }[] = [];
+  private lastTearTickBucket = -1;
+  private unboxingTimers: ReturnType<typeof setTimeout>[] = [];
 
   // --- DETAIL MODAL ---
   showDetailDialog = false;
@@ -196,6 +216,39 @@ export class PokedexComponent implements OnInit {
 
   ngOnInit(): void {
     this.loadInitialData();
+  }
+
+  ngOnDestroy(): void {
+    this.clearUnboxingTimers();
+  }
+
+  get activeKeyRemainingCount(): number {
+    if (this.revealResult) return this.revealResult.remainingKeys;
+    if (!this.activeKeyToOpen) return 0;
+    const inv = this.userKeys.find((k) => k.key?.id === this.activeKeyToOpen?.id);
+    return inv?.quantity ?? 0;
+  }
+
+  get activeStageGlow(): string {
+    if (
+      (this.packStage === 'SUSPENSE' || this.packStage === 'REVEALED') &&
+      this.revealResult?.item?.rarity?.borderColor
+    ) {
+      return this.revealResult.item.rarity.borderColor;
+    }
+    return this.activeKeyToOpen?.color || '#ffd166';
+  }
+
+  get revealTier(): RevealTier {
+    return resolveRevealTier(this.revealResult?.item);
+  }
+
+  get revealTierMeta(): RevealTierMeta {
+    return getRevealTierMeta(this.revealTier);
+  }
+
+  get isHighTierReveal(): boolean {
+    return this.revealTier >= 3;
   }
 
   // --- 1. LISTE DES 20 EFFETS POUR LA GALERIE SHOWCASE ---
@@ -628,76 +681,186 @@ export class PokedexComponent implements OnInit {
     }, 650);
   }
 
-  onCardMouseMove(event: MouseEvent, cardEl: HTMLElement): void {
-    if (this.packStage !== 'SUSPENSE') return;
-    const rect = cardEl.getBoundingClientRect();
+  onPackMouseMove(event: MouseEvent, packEl: HTMLElement): void {
+    if (this.packStage !== 'IDLE') return;
+    const rect = packEl.getBoundingClientRect();
     const x = event.clientX - rect.left;
     const y = event.clientY - rect.top;
+    this.packTiltX = ((y - rect.height / 2) / (rect.height / 2)) * -12;
+    this.packTiltY = ((x - rect.width / 2) / (rect.width / 2)) * 12;
+    this.packGlareX = Math.min(100, Math.max(0, (x / rect.width) * 100));
+    this.packGlareY = Math.min(100, Math.max(0, (y / rect.height) * 100));
+  }
+
+  onPackMouseLeave(): void {
+    this.packTiltX = 0;
+    this.packTiltY = 0;
+    this.packGlareX = 50;
+    this.packGlareY = 50;
+  }
+
+  onCardHoverEnter(): void {
+    if (this.packStage !== 'SUSPENSE') return;
+    if (!this.isHoveringSuspenseCard) {
+      this.isHoveringSuspenseCard = true;
+      this.soundService.playTierHoverHum(this.revealTier);
+      if (this.revealTier >= 3) {
+        this.hapticService.light();
+      }
+    }
+  }
+
+  onCardMouseMove(event: MouseEvent | TouchEvent, cardEl: HTMLElement): void {
+    if (this.packStage !== 'SUSPENSE' && this.packStage !== 'REVEALED') return;
+    if (this.packStage === 'SUSPENSE') {
+      this.onCardHoverEnter();
+    }
+    const rect = cardEl.getBoundingClientRect();
+    const clientX =
+      'touches' in event ? event.touches[0].clientX : event.clientX;
+    const clientY =
+      'touches' in event ? event.touches[0].clientY : event.clientY;
+    const x = clientX - rect.left;
+    const y = clientY - rect.top;
     const centerX = rect.width / 2;
     const centerY = rect.height / 2;
 
-    this.cardTiltX = ((y - centerY) / centerY) * -18;
-    this.cardTiltY = ((x - centerX) / centerX) * 18;
+    this.cardTiltX = ((y - centerY) / centerY) * -16;
+    this.cardTiltY = ((x - centerX) / centerX) * 16;
+    this.cardGlareX = Math.min(100, Math.max(0, (x / rect.width) * 100));
+    this.cardGlareY = Math.min(100, Math.max(0, (y / rect.height) * 100));
   }
 
   onCardMouseLeave(): void {
+    this.isHoveringSuspenseCard = false;
     this.cardTiltX = 0;
     this.cardTiltY = 0;
+    this.cardGlareX = 50;
+    this.cardGlareY = 50;
   }
 
   flipRevealedCard(): void {
     if (this.packStage !== 'SUSPENSE' || !this.revealResult) return;
+    const tier = this.revealTier;
     this.packStage = 'REVEALED';
     this.isCardFlipped = true;
+    this.isHoveringSuspenseCard = false;
+    this.cardTiltX = 0;
+    this.cardTiltY = 0;
+    this.triggerFlashBurst();
 
-    this.hapticService.medium();
-    const revealSound = this.revealResult?.item?.rarity?.effectType;
-    if (revealSound) {
-      this.soundService.playRevealSound(revealSound);
+    if (tier >= 5) {
+      this.triggerArenaShake('mythic');
+    } else if (tier === 4) {
+      this.triggerArenaShake('heavy');
+    } else if (tier === 3) {
+      this.triggerArenaShake('medium');
     }
 
+    this.hapticService.heavy();
+    this.soundService.playCardFlip();
+    const revealEffect =
+      this.revealResult?.item?.overrideEffectType ||
+      this.revealResult?.item?.rarity?.effectType ||
+      'STANDARD';
+    this.soundService.playRevealSound(revealEffect);
+    this.soundService.playRarityFanfare(tier >= 3, tier);
+
+    const rarityColor =
+      this.revealResult?.item?.rarity?.borderColor || '#ffd166';
+    const colors =
+      tier >= 5
+        ? [rarityColor, '#ffd166', '#3fd9ff', '#ff4b3e', '#ffffff']
+        : tier === 4
+          ? [rarityColor, '#ffd166', '#ff9f1c', '#ffffff']
+          : [rarityColor, '#ffd166', '#ffffff'];
+
     confetti({
-      particleCount: 160,
-      spread: 90,
+      particleCount: tier >= 4 ? 115 : tier === 3 ? 80 : tier === 2 ? 65 : 45,
+      spread: 80 + tier * 6,
+      startVelocity: 38 + tier * 4,
       origin: { y: 0.55 },
-      colors: [
-        this.revealResult?.item?.rarity?.borderColor || '',
-        '#ffd166',
-        '#ff4b3e',
-        '#ffffff',
-      ],
+      colors,
     });
+
+    if (tier >= 3) {
+      this.scheduleTimer(() => {
+        confetti({
+          particleCount: tier >= 4 ? 60 : 35,
+          angle: 60,
+          spread: 60,
+          origin: { x: 0.08, y: 0.65 },
+          colors,
+        });
+        confetti({
+          particleCount: tier >= 4 ? 60 : 35,
+          angle: 120,
+          spread: 60,
+          origin: { x: 0.92, y: 0.65 },
+          colors,
+        });
+      }, 160);
+    }
+
+    if (tier >= 5) {
+      this.scheduleTimer(() => {
+        confetti({
+          particleCount: 85,
+          spread: 130,
+          startVelocity: 28,
+          origin: { x: 0.5, y: 0.12 },
+          colors,
+        });
+      }, 420);
+    }
   }
 
   openAnother(): void {
+    this.clearUnboxingTimers();
     this.revealResult = null;
     this.packStage = 'IDLE';
     this.tearProgress = 0;
+    this.tearDirection = 'ltr';
+    this.lastTearTickBucket = -1;
     this.isCardFlipped = false;
-    this.cardTiltX = 0;
-    this.cardTiltY = 0;
+    this.showFlashBurst = false;
+    this.arenaShakeLevel = 'none';
+    this.ambientParticles = [];
+    this.onCardMouseLeave();
+    this.onPackMouseLeave();
   }
 
   openUnboxingModal(key: BlindBoxKey): void {
+    this.clearUnboxingTimers();
     this.soundService.playKeyClick();
     this.hapticService.light();
     this.activeKeyToOpen = key;
     this.revealResult = null;
     this.packStage = 'IDLE';
     this.tearProgress = 0;
+    this.tearDirection = 'ltr';
+    this.lastTearTickBucket = -1;
     this.isTearing = false;
     this.isCardFlipped = false;
-    this.cardTiltX = 0;
-    this.cardTiltY = 0;
+    this.showFlashBurst = false;
+    this.arenaShakeLevel = 'none';
+    this.ambientParticles = [];
+    this.onCardMouseLeave();
+    this.onPackMouseLeave();
     this.showUnboxingDialog = true;
   }
 
   closeUnboxing(): void {
+    this.clearUnboxingTimers();
     this.showUnboxingDialog = false;
     this.revealResult = null;
     this.packStage = 'IDLE';
     this.tearProgress = 0;
+    this.isTearing = false;
     this.isCardFlipped = false;
+    this.showFlashBurst = false;
+    this.arenaShakeLevel = 'none';
+    this.ambientParticles = [];
   }
 
   inspectCard(card: PokedexCard): void {
@@ -708,13 +871,15 @@ export class PokedexComponent implements OnInit {
     this.showDetailDialog = true;
   }
 
-  startTear(event: MouseEvent | TouchEvent, packEl: HTMLElement): void {
+  startTear(event: MouseEvent | TouchEvent, _packEl: HTMLElement): void {
     if (this.packStage !== 'IDLE') return;
+    if ('touches' in event) event.preventDefault();
     this.isTearing = true;
     this.packStage = 'TEARING';
+    this.lastTearTickBucket = -1;
     this.tearStartX =
       'touches' in event ? event.touches[0].clientX : event.clientX;
-    this.soundService.playSealBreak();
+    this.soundService.playTearTick(0);
     this.hapticService.light();
   }
 
@@ -731,20 +896,29 @@ export class PokedexComponent implements OnInit {
 
   moveTear(event: MouseEvent | TouchEvent, packEl: HTMLElement): void {
     if (!this.isTearing || this.packStage !== 'TEARING') return;
+    if ('touches' in event) event.preventDefault();
     const currentX =
       'touches' in event ? event.touches[0].clientX : event.clientX;
     const rect = packEl.getBoundingClientRect();
 
-    const distanceTorn = currentX - this.tearStartX;
-    const tearWidth = rect.width * 0.85;
+    const deltaX = currentX - this.tearStartX;
+    this.tearDirection = deltaX < 0 ? 'rtl' : 'ltr';
+    const distanceTorn = Math.abs(deltaX);
+    const tearWidth = rect.width * 0.78;
     const progress = Math.min(
       100,
       Math.max(0, (distanceTorn / tearWidth) * 100)
     );
 
     this.tearProgress = progress;
+    const bucket = Math.floor(progress / 15);
+    if (bucket > this.lastTearTickBucket) {
+      this.lastTearTickBucket = bucket;
+      this.soundService.playTearTick(progress);
+      this.hapticService.light();
+    }
 
-    if (this.tearProgress >= 95) {
+    if (this.tearProgress >= 92) {
       this.isTearing = false;
       this.tearProgress = 100;
       this.finalizeRipping();
@@ -754,11 +928,12 @@ export class PokedexComponent implements OnInit {
   endTear(): void {
     if (!this.isTearing) return;
     this.isTearing = false;
-    if (this.tearProgress >= 70) {
+    if (this.tearProgress >= 65) {
       this.tearProgress = 100;
       this.finalizeRipping();
     } else {
       this.tearProgress = 0;
+      this.lastTearTickBucket = -1;
       this.packStage = 'IDLE';
     }
   }
@@ -766,6 +941,7 @@ export class PokedexComponent implements OnInit {
   quickRip(): void {
     if (this.packStage !== 'IDLE' && this.packStage !== 'TEARING') return;
     this.isTearing = false;
+    this.tearDirection = 'ltr';
     this.tearProgress = 100;
     this.finalizeRipping();
   }
@@ -773,34 +949,46 @@ export class PokedexComponent implements OnInit {
   private finalizeRipping(): void {
     if (!this.activeKeyToOpen?.blindBox?.id) return;
     this.packStage = 'EXTRACTING';
+    const startedAt = Date.now();
 
     this.soundService.playSealBreak();
+    this.soundService.playChargingRumble();
     this.hapticService.heavy();
 
     this.blindBoxService.openBox(this.activeKeyToOpen.blindBox.id).subscribe({
       next: (res) => {
         this.revealResult = res;
+        this.ambientParticles = this.buildAmbientParticles(
+          getRevealTierMeta(resolveRevealTier(res?.item)).particleCount
+        );
+        const elapsed = Date.now() - startedAt;
+        const remainingChargeMs = Math.max(0, 1050 - elapsed);
 
-        setTimeout(() => {
+        this.scheduleTimer(() => {
+          this.triggerFlashBurst();
+          this.triggerArenaShake('medium');
           this.soundService.playBurstExplosion();
-          this.hapticService.medium();
+          this.hapticService.heavy();
 
+          const glowColor = res?.item?.rarity?.borderColor || '#ffd166';
           confetti({
-            particleCount: 50,
-            spread: 100,
-            origin: { y: 0.45 },
-            colors: ['#ffd166', '#ffffff', '#ff4b3e'],
+            particleCount: 75,
+            spread: 115,
+            startVelocity: 46,
+            origin: { y: 0.48 },
+            colors: [glowColor, '#ffd166', '#ffffff'],
           });
 
           this.packStage = 'SUSPENSE';
           this.loadInitialData();
           this.loadCollections();
           this.loadPokedex();
-        }, 600);
+        }, remainingChargeMs);
       },
       error: (err) => {
         this.packStage = 'IDLE';
         this.tearProgress = 0;
+        this.lastTearTickBucket = -1;
         this.messageService.add({
           severity: 'error',
           summary: 'Erreur',
@@ -808,6 +996,48 @@ export class PokedexComponent implements OnInit {
         });
       },
     });
+  }
+
+  private buildAmbientParticles(count: number) {
+    return Array.from({ length: count }, (_, idx) => ({
+      left: Math.round(((idx * 37) % 92) + 4),
+      delay: Number((((idx * 0.27) % 2.4)).toFixed(2)),
+      duration: Number((2.2 + ((idx * 0.43) % 2.1)).toFixed(2)),
+      size: 4 + (idx % 5) * 2,
+      drift: ((idx % 2 === 0 ? 1 : -1) * (12 + (idx % 4) * 8)),
+    }));
+  }
+
+  private triggerArenaShake(level: 'medium' | 'heavy' | 'mythic'): void {
+    this.arenaShakeLevel = 'none';
+    this.scheduleTimer(() => {
+      this.arenaShakeLevel = level;
+      this.scheduleTimer(() => {
+        this.arenaShakeLevel = 'none';
+      }, level === 'mythic' ? 750 : 550);
+    }, 10);
+  }
+
+  private triggerFlashBurst(): void {
+    this.showFlashBurst = false;
+    this.scheduleTimer(() => {
+      this.showFlashBurst = true;
+      this.scheduleTimer(() => {
+        this.showFlashBurst = false;
+      }, 550);
+    }, 10);
+  }
+
+  private scheduleTimer(fn: () => void, ms: number): void {
+    const id = setTimeout(fn, ms);
+    this.unboxingTimers.push(id);
+  }
+
+  private clearUnboxingTimers(): void {
+    for (const id of this.unboxingTimers) {
+      clearTimeout(id);
+    }
+    this.unboxingTimers = [];
   }
 
   toggleSelectDuplicate(card: PokedexCard): void {

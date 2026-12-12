@@ -435,161 +435,323 @@
               }
             </div>
 
-            <!-- ================= VRAIE DÉCHIRURE DE BOOSTER TCG ================ -->
+            <!-- ================= CINÉMATIQUE D'OUVERTURE DE BOOSTER TCG ================ -->
             <p-dialog [(visible)]="showUnboxingDialog"
               [modal]="true"
               [dismissableMask]="packStage === 'IDLE' || packStage === 'REVEALED'"
               [closable]="packStage === 'IDLE' || packStage === 'REVEALED'"
               styleClass="dark-modal unbox-modal"
-              [style]="{width: '95vw', maxWidth: '440px'}"
+              [style]="{width: '96vw', maxWidth: '520px'}"
               [showHeader]="false">
 
-              <!-- Bouton de fermeture -->
-              @if (packStage === 'IDLE' || packStage === 'REVEALED') {
-                <button type="button"
-                  class="modal-close-btn"
-                  (click)="closeUnboxing()"
-                  aria-label="Fermer">
-                  <i class="pi pi-times"></i>
-                </button>
-              }
+              <div class="tcg-rip-arena"
+                [ngClass]="[
+                  (packStage === 'SUSPENSE' || packStage === 'REVEALED') ? ('tier-' + revealTier) : 'tier-1',
+                  arenaShakeLevel !== 'none' ? ('shake-' + arenaShakeLevel) : ''
+                ]"
+                [style.--stage-glow]="activeStageGlow">
+                <!-- Arrière-plan cosmique, étoiles, rayons & vignette de rareté -->
+                <div class="arena-nebula" [class.intense]="packStage === 'EXTRACTING' || packStage === 'REVEALED'"></div>
+                <div class="arena-starfield"></div>
+                @if ((packStage === 'SUSPENSE' || packStage === 'REVEALED') && revealTier >= 4) {
+                  <div class="tier-vignette" [class.mythic]="revealTier === 5"></div>
+                }
+                @if (packStage === 'EXTRACTING' || packStage === 'SUSPENSE' || packStage === 'REVEALED') {
+                  <div class="arena-light-rays" [class.burst]="packStage === 'REVEALED'"></div>
+                  @if ((packStage === 'SUSPENSE' || packStage === 'REVEALED') && revealTier >= 4) {
+                    <div class="arena-light-rays secondary" [class.burst]="packStage === 'REVEALED'"></div>
+                  }
+                }
+                @if ((packStage === 'SUSPENSE' || packStage === 'REVEALED') && ambientParticles.length > 0) {
+                  <div class="ambient-embers-layer">
+                    @for (p of ambientParticles; track $index) {
+                      <span class="ambient-ember"
+                        [style.left.%]="p.left"
+                        [style.width.px]="p.size"
+                        [style.height.px]="p.size"
+                        [style.--ember-drift]="p.drift + 'px'"
+                        [style.animationDelay]="p.delay + 's'"
+                        [style.animationDuration]="p.duration + 's'">
+                      </span>
+                    }
+                  </div>
+                }
+                @if (showFlashBurst) {
+                  <div class="flash-burst-overlay" [class.mythic]="(packStage === 'SUSPENSE' || packStage === 'REVEALED') && revealTier === 5"></div>
+                }
 
-              <div class="tcg-rip-arena">
-                <!-- Nébuleuse Cosmique arrière-plan -->
-                <div class="arena-nebula"></div>
+                <!-- HUD Supérieur -->
+                <div class="arena-hud">
+                  <div class="arena-key-pill" [style.--pill-color]="activeKeyToOpen?.color || '#ffd166'">
+                    <i [class]="activeKeyToOpen?.icon || 'fa-solid fa-key'"></i>
+                    <span>{{ activeKeyToOpen?.name || 'Clé' }}</span>
+                    <span class="pill-qty">x{{ activeKeyRemainingCount }}</span>
+                  </div>
 
-                <!-- ================= SCÈNE 1 : LE PACK EN COURS DE DÉCHIRURE ================= -->
+                  <div class="arena-hud-actions">
+                    <button type="button"
+                      class="arena-icon-btn"
+                      (click)="soundService.toggleMute()"
+                      [attr.aria-label]="soundService.isMuted ? 'Activer le son' : 'Couper le son'">
+                      <i [class]="soundService.isMuted ? 'pi pi-volume-off' : 'pi pi-volume-up'"></i>
+                    </button>
+                    @if (packStage === 'IDLE' || packStage === 'REVEALED') {
+                      <button type="button"
+                        class="arena-icon-btn close"
+                        (click)="closeUnboxing()"
+                        aria-label="Fermer">
+                        <i class="pi pi-times"></i>
+                      </button>
+                    }
+                  </div>
+                </div>
+
+                <!-- ================= ACTE 1 & 2 : BOOSTER FOIL + EXTRACTION ================= -->
                 @if (packStage === 'IDLE' || packStage === 'TEARING' || packStage === 'EXTRACTING') {
-                  <div
-                    class="rip-stage">
+                  <div class="rip-stage">
+                    <!-- Aura & piédestal runique Hearthstone -->
+                    <div class="pack-energy-halo" [class.charging]="packStage === 'TEARING' || packStage === 'EXTRACTING'"></div>
+                    <div class="runic-pedestal" [class.charging]="packStage === 'TEARING' || packStage === 'EXTRACTING'">
+                      <div class="pedestal-ring outer"></div>
+                      <div class="pedestal-ring inner"></div>
+                    </div>
+
+                    @if (packStage === 'EXTRACTING') {
+                      <div class="extraction-singularity">
+                        <div class="singularity-core"></div>
+                        <div class="singularity-ring ring-1"></div>
+                        <div class="singularity-ring ring-2"></div>
+                        <div class="singularity-ring ring-3"></div>
+                      </div>
+                    }
+
                     <div #packElement
                       class="foil-booster-pack"
-                      [class.extracting]="packStage === 'EXTRACTING'">
+                      [class.tearing]="packStage === 'TEARING'"
+                      [class.shaking]="tearProgress > 45 && packStage === 'TEARING'"
+                      [class.extracting]="packStage === 'EXTRACTING'"
+                      [style.--tear-pct]="tearProgress + '%'"
+                      [style.transform]="packStage === 'IDLE'
+                        ? ('perspective(1000px) rotateX(' + packTiltX + 'deg) rotateY(' + packTiltY + 'deg)')
+                        : ''"
+                      (mousemove)="onPackMouseMove($event, packElement)"
+                      (mouseleave)="onPackMouseLeave()">
+
+                      <!-- Carte dormante à l'intérieur -->
                       <div class="inner-peek-card"
-                        [style.transform]="packStage === 'EXTRACTING' ? 'translateY(-160px) scale(1.05)' : 'translateY(0)'">
+                        [style.transform]="packStage === 'EXTRACTING'
+                          ? 'translateY(-140px) scale(1.06)'
+                          : (tearProgress > 0 ? 'translateY(-' + (tearProgress * 0.25) + 'px)' : 'translateY(0)')">
                         <div class="card-back-pattern-mini">
-                          <i class="pi pi-sparkles text-amber-300 animate-pulse text-2xl"></i>
+                          <i class="pi pi-sparkles text-amber-300 animate-pulse text-3xl"></i>
                         </div>
                       </div>
+
+                      <!-- Capuchon métallique supérieur -->
                       <div class="foil-top-cap"
                         [class.torn-off]="packStage === 'EXTRACTING'"
-             [style.transform]="packStage !== 'EXTRACTING' && tearProgress > 0 
-               ? ('rotateZ(-' + (tearProgress * 0.22) + 'deg) translateY(-' + (tearProgress * 0.25) + 'px) rotateX(' + (tearProgress * 0.3) + 'deg)') 
-               : ''">
+                        [style.borderColor]="activeKeyToOpen?.color || '#ffd166'"
+                        [style.transform]="packStage !== 'EXTRACTING' && tearProgress > 0
+                          ? ('rotateZ(' + ((tearDirection === 'rtl' ? 1 : -1) * tearProgress * 0.26) + 'deg) translateY(-' + (tearProgress * 0.34) + 'px) rotateX(' + (tearProgress * 0.38) + 'deg)')
+                          : ''">
                         <div class="metallic-crimp top"></div>
                         @if (tearProgress > 0) {
                           <div class="jagged-foil-edge top-edge"></div>
                         }
                       </div>
+
+                      <!-- Zone interactive de déchirure -->
                       <div class="pack-tear-zone"
                         (mousedown)="startTear($event, packElement)"
                         (mousemove)="moveTear($event, packElement)"
                         (mouseup)="endTear()"
+                        (mouseleave)="endTear()"
                         (touchstart)="startTear($event, packElement)"
                         (touchmove)="moveTear($event, packElement)"
                         (touchend)="endTear()"
+                        (touchcancel)="endTear()"
                         (dblclick)="quickRip()">
-                        @if (tearProgress === 0) {
+                        @if (tearProgress === 0 && packStage === 'IDLE') {
                           <div class="tear-guideline">
-                            <i class="fa-solid fa-scissors guideline-icon animate-pulse"></i>
+                            <i class="fa-solid fa-scissors guideline-icon"></i>
                             <span>Glissez pour déchirer</span>
+                            <i class="fa-solid fa-angles-right swipe-chevron"></i>
                           </div>
                         }
                         @if (tearProgress > 0) {
-                          <div class="active-tear-slit" [style.width.%]="tearProgress">
+                          <div class="active-tear-slit"
+                            [class.rtl]="tearDirection === 'rtl'"
+                            [style.width.%]="tearProgress">
                             <span class="tear-spark-emitter"></span>
                           </div>
+                          <div class="tear-energy-leak" [style.opacity]="tearProgress / 100"></div>
                         }
                       </div>
+
+                      <!-- Corps du booster avec reflet holographique & fissures de mana -->
                       <div class="foil-bottom-body" [style.borderColor]="activeKeyToOpen?.color || '#ffd166'">
+                        @if (packStage === 'EXTRACTING') {
+                          <div class="pack-mana-cracks"></div>
+                        }
+                        <div class="pack-holo-sheen"
+                          [style.background]="'radial-gradient(circle at ' + packGlareX + '% ' + packGlareY + '%, rgba(255,255,255,0.28) 0%, rgba(255,255,255,0.06) 35%, transparent 65%)'">
+                        </div>
                         @if (tearProgress > 0) {
                           <div class="jagged-foil-edge bottom-edge"></div>
                         }
                         <div class="booster-artwork">
                           <div class="booster-emblem"
                             [style.borderColor]="activeKeyToOpen?.color || '#ff4b3e'"
-                            [style.boxShadow]="'0 0 25px ' + (activeKeyToOpen?.color || '#ff4b3e') + '90'">
+                            [style.boxShadow]="'0 0 30px ' + (activeKeyToOpen?.color || '#ff4b3e') + '95'">
                             <i [class]="activeKeyToOpen?.icon || 'fa-solid fa-scroll'" [style.color]="activeKeyToOpen?.color || '#ffd166'"></i>
                           </div>
                           <h3 class="booster-name">{{ activeKeyToOpen?.blindBox?.name || 'Sceau Mystérieux' }}</h3>
                           <span class="booster-collection">{{ activeKeyToOpen?.blindBox?.collection?.name || 'Registre des Ombres' }}</span>
+                          <span class="booster-tier-tag">ÉDITION SCÉLLÉE</span>
                         </div>
                         <div class="metallic-crimp bottom"></div>
                       </div>
                     </div>
+
                     <div class="rip-hint">
                       @if (packStage === 'IDLE') {
-                        <p><i class="fa-solid fa-arrow-right-long mr-1"></i> Balayez le haut du paquet pour le fendre</p>
+                        <p class="rip-instruction">
+                          <i class="fa-solid fa-hand-pointer mr-1.5"></i>
+                          Glissez le haut du paquet ou utilisez l'ouverture rapide
+                        </p>
+                        <button type="button" class="quick-rip-btn" (click)="quickRip()">
+                          <i class="pi pi-bolt"></i>
+                          <span>Ouvrir d'un coup</span>
+                        </button>
                       }
                       @if (packStage === 'TEARING') {
-                        <p class="tearing-text">Déchirure en cours : <strong>{{ tearProgress | number:'1.0-0' }}%</strong></p>
+                        <div class="tear-progress-wrap">
+                          <div class="tear-progress-bar">
+                            <div class="tear-progress-fill" [style.width.%]="tearProgress"></div>
+                          </div>
+                          <p class="tearing-text">Rupture du sceau : <strong>{{ tearProgress | number:'1.0-0' }}%</strong></p>
+                        </div>
                       }
                       @if (packStage === 'EXTRACTING') {
-                        <p class="burst-text"><i class="pi pi-spin pi-spinner mr-1"></i> Révélation...</p>
+                        <p class="burst-text"><i class="pi pi-spin pi-sparkles mr-1.5"></i> Libération du sceau...</p>
                       }
                     </div>
                   </div>
                 }
 
-                <!-- ================= SCÈNE 2 : SUSPENSE 3D ================= -->
+                <!-- ================= ACTE 3 & 4 : SUSPENSE 3D & RÉVÉLATION ================= -->
                 @if (packStage === 'SUSPENSE' || packStage === 'REVEALED') {
-                  <div class="reveal-stage animate-fadein">
-                    @if (revealResult) {
-                      <div class="reveal-banner">
-                        @if (revealResult.isNew || $any(revealResult).new) {
-                          <span class="reveal-flag new">
-                            <i class="pi pi-sparkles mr-1"></i> Nouveau au registre !
+                  <div class="reveal-stage">
+                    <!-- Bannière affichée UNIQUEMENT après retournement (aucun spoiler avant le flip!) -->
+                    <div class="reveal-banner-slot">
+                      @if (isCardFlipped && revealResult) {
+                        <div class="reveal-banner animate-pop-in">
+                          <span class="tier-crest" [ngClass]="'crest-' + revealTierMeta.code">
+                            {{ revealTierMeta.label }}
                           </span>
-                        }
-                        @if (!(revealResult.isNew || $any(revealResult).new)) {
-                          <span class="reveal-flag dup">
-                            Déjà répertorié &bull; x{{ revealResult.count }}
-                          </span>
-                        }
-                      </div>
-                    }
-                    <div #cardContainer
-                      class="floating-card-scene"
-                      [class.flipped]="isCardFlipped"
-                      (mousemove)="onCardMouseMove($event, cardContainer)"
-                      (mouseleave)="onCardMouseLeave()"
-                      (click)="flipRevealedCard()">
-                      <div class="card-inner-3d"
-             [style.transform]="isCardFlipped 
-               ? 'rotateY(180deg)' 
-               : 'perspective(900px) rotateX(' + cardTiltX + 'deg) rotateY(' + cardTiltY + 'deg)'">
-                        <div class="card-face card-back"
-                          [style.--rarity-glow]="revealResult?.item?.rarity?.borderColor || '#ffd166'">
-                          <div class="card-back-frame">
-                            <div class="mystery-seal-core">
-                              <i class="pi pi-sparkles seal-glyph"></i>
-                            </div>
-                            <span class="tap-reveal-prompt">Touchez pour retourner</span>
-                          </div>
+                          @if (revealResult.isNew || $any(revealResult).new) {
+                            <span class="reveal-flag new">
+                              <i class="pi pi-sparkles mr-1"></i> Nouveau au registre !
+                            </span>
+                          }
+                          @if (!(revealResult.isNew || $any(revealResult).new)) {
+                            <span class="reveal-flag dup">
+                              Déjà répertorié &bull; x{{ revealResult.count }}
+                            </span>
+                          }
                         </div>
-                        @if (revealResult) {
-                          <div
-                            class="card-face card-front s-card reveal-card"
-                            [style.borderColor]="revealResult?.item?.rarity?.borderColor"
-                            [ngClass]="getCardEffectClasses(revealResult.item)">
-                            <span class="s-card-number">N&deg;{{ (revealResult.item.itemNumber || 1).toString().padStart(3, '0') }}</span>
-                            <div class="s-card-art">
-                              <img [src]="revealResult.item.imageUrl || 'assets/placeholder.jpg'" [alt]="revealResult.item.name">
-                              <span class="s-card-badge" [style.backgroundColor]="revealResult?.item?.rarity?.badgeColor">
-                                {{ revealResult?.item?.rarity?.name }}
-                              </span>
-                              <div class="s-card-fade"></div>
+                      } @else {
+                        <div class="suspense-teaser" [class.epic-plus]="revealTier >= 3">
+                          <i class="pi pi-sparkles mr-1"></i> {{ revealTierMeta.suspenseHint }}
+                        </div>
+                      }
+                    </div>
+
+                    <div class="card-stage-wrapper">
+                      <!-- Anneaux orbitaux & ondes de choc progressives par rareté -->
+                      <div class="suspense-orbit-ring outer"
+                        [class.hovering]="isHoveringSuspenseCard"
+                        [class.revealed]="isCardFlipped"></div>
+                      <div class="suspense-orbit-ring inner"
+                        [class.hovering]="isHoveringSuspenseCard"
+                        [class.revealed]="isCardFlipped"></div>
+                      @if (isCardFlipped) {
+                        <div class="reveal-shockwave wave-1"></div>
+                        @if (revealTier >= 2) {
+                          <div class="reveal-shockwave wave-2"></div>
+                        }
+                        @if (revealTier >= 4) {
+                          <div class="reveal-shockwave wave-3"></div>
+                        }
+                        @if (revealTier >= 5) {
+                          <div class="reveal-shockwave wave-4"></div>
+                        }
+                      }
+
+                      <div #cardContainer
+                        class="floating-card-scene"
+                        [class.flipped]="isCardFlipped"
+                        [class.high-tier]="isHighTierReveal"
+                        [class.hovering-tease]="isHoveringSuspenseCard && !isCardFlipped"
+                        (mouseenter)="onCardHoverEnter()"
+                        (mousemove)="onCardMouseMove($event, cardContainer)"
+                        (mouseleave)="onCardMouseLeave()"
+                        (touchstart)="onCardHoverEnter()"
+                        (touchmove)="onCardMouseMove($event, cardContainer)"
+                        (touchend)="onCardMouseLeave()"
+                        (click)="flipRevealedCard()">
+                        <div class="card-inner-3d"
+                          [style.transform]="isCardFlipped
+                            ? ('perspective(1200px) rotateY(180deg) rotateX(' + (-cardTiltX * 0.7) + 'deg) rotateY(' + (-cardTiltY * 0.7) + 'deg)')
+                            : ('perspective(1200px) rotateX(' + cardTiltX + 'deg) rotateY(' + cardTiltY + 'deg)')">
+
+                          <!-- DOS DE CARTE SUSPENSE -->
+                          <div class="card-face card-back"
+                            [style.--rarity-glow]="revealResult?.item?.rarity?.borderColor || '#ffd166'">
+                            <div class="card-specular-glare"
+                              [style.background]="'radial-gradient(circle at ' + cardGlareX + '% ' + cardGlareY + '%, rgba(255,255,255,0.28) 0%, transparent 55%)'">
                             </div>
-                            <div class="s-card-name">
-                              <h3>{{ revealResult.item.name }}</h3>
-                              <p>{{ revealResult.item.subtitle || 'Shinobi' }}</p>
+                            <div class="card-back-frame">
+                              <div class="mystery-seal-orbit"></div>
+                              <div class="mystery-seal-core">
+                                <i class="pi pi-sparkles seal-glyph"></i>
+                              </div>
+                              <span class="tap-reveal-prompt">Touchez pour révéler</span>
                             </div>
                           </div>
-                        }
+
+                          <!-- FACE AVANT RÉVÉLÉE -->
+                          @if (revealResult) {
+                            <div
+                              class="card-face card-front s-card reveal-card"
+                              [style.borderColor]="revealResult?.item?.rarity?.borderColor"
+                              [ngClass]="getCardEffectClasses(revealResult.item)">
+                              <div class="card-specular-glare front-glare"
+                                [style.background]="'radial-gradient(circle at ' + (100 - cardGlareX) + '% ' + cardGlareY + '%, rgba(255,255,255,0.26) 0%, transparent 52%)'">
+                              </div>
+                              <span class="s-card-number">N&deg;{{ (revealResult.item.itemNumber || 1).toString().padStart(3, '0') }}</span>
+                              <div class="s-card-art">
+                                <img [src]="revealResult.item.imageUrl || 'assets/placeholder.jpg'" [alt]="revealResult.item.name">
+                                <span class="s-card-badge" [style.backgroundColor]="revealResult?.item?.rarity?.badgeColor">
+                                  {{ revealResult?.item?.rarity?.name }}
+                                </span>
+                                <div class="s-card-fade"></div>
+                              </div>
+                              <div class="s-card-name">
+                                <h3>{{ revealResult.item.name }}</h3>
+                                <p>{{ revealResult.item.subtitle || 'Shinobi' }}</p>
+                              </div>
+                            </div>
+                          }
+                        </div>
                       </div>
                     </div>
+
                     @if (isCardFlipped) {
-                      <div class="reveal-actions">
+                      @if (revealResult?.item?.description) {
+                        <p class="reveal-lore animate-fade-up">{{ revealResult?.item?.description }}</p>
+                      }
+                      <div class="reveal-actions animate-fade-up">
                         @if (revealResult && revealResult.remainingKeys > 0) {
                           <p-button
                             label="Ouvrir un autre ({{ revealResult.remainingKeys }} restantes)"

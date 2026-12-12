@@ -26,65 +26,227 @@
             [cdkDropListData]="day"
             [cdkDropListSortingDisabled]="true"
             (cdkDropListDropped)="onDrop($event)">
-            @if (getMealForDay(day.isoDate); as currentMeal) {
-              <div
-                cdkDrag
-                [cdkDragData]="currentMeal"
-                [cdkDragDisabled]="!enableCardModification"
-                [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
-                (cdkDragStarted)="onDragStarted()"
-                (cdkDragEnded)="onDragEnded()"
-                class="h-full w-full cursor-grab active:cursor-grabbing">
-                <div *cdkDragPlaceholder class="opacity-70 border-2 border-dashed border-primary-300 dark:border-primary-700 rounded-3xl h-full w-full min-h-[180px] bg-primary-50/50 dark:bg-primary-900/10 flex flex-col items-center justify-center">
-                  <i class="pi pi-arrow-right-arrow-left text-3xl text-primary-400 dark:text-primary-500 mb-2 opacity-50"></i>
-                  <span class="text-[10px] font-bold text-primary-500 uppercase tracking-widest opacity-70">Échange en cours</span>
-                </div>
-                <div *cdkDragPreview class="shadow-2xl rounded-3xl opacity-95 scale-105 rotate-2 transition-all cursor-grabbing pointer-events-none">
+            @if (getMealsForDay(day.isoDate); as dayMeals) {
+              @if (dayMeals.length === 1) {
+                <div
+                  cdkDrag
+                  [cdkDragData]="dayMeals[0]"
+                  [cdkDragDisabled]="!enableCardModification"
+                  [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
+                  (cdkDragStarted)="onDragStarted()"
+                  (cdkDragEnded)="onDragEnded()"
+                  class="h-full w-full cursor-grab active:cursor-grabbing">
+                  <div *cdkDragPlaceholder class="opacity-70 border-2 border-dashed border-primary-300 dark:border-primary-700 rounded-3xl h-full w-full min-h-[180px] bg-primary-50/50 dark:bg-primary-900/10 flex flex-col items-center justify-center">
+                    <i class="pi pi-arrow-right-arrow-left text-3xl text-primary-400 dark:text-primary-500 mb-2 opacity-50"></i>
+                    <span class="text-[10px] font-bold text-primary-500 uppercase tracking-widest opacity-70">Déplacement en cours</span>
+                  </div>
+                  <div *cdkDragPreview class="shadow-2xl rounded-3xl opacity-95 scale-105 rotate-2 transition-all cursor-grabbing pointer-events-none">
+                    <app-meal-card
+                      [id]="day.isToday ? 'today' : day.id"
+                      [title]="day.formattedDate"
+                      [isBirthday]="day.isBirthday"
+                      [borderHighlightClass]="getBorderClass(day)"
+                      [meal]="dayMeals[0]">
+                    </app-meal-card>
+                  </div>
                   <app-meal-card
                     [id]="day.isToday ? 'today' : day.id"
+                    [customTemplate]="customTemplate"
+                    [noMealPlanned]="noMealPlanned"
+                    (click)="selectDay(day)"
+                    (removeMealClick)="confirmRemoveMeal($event, dayMeals[0])"
                     [title]="day.formattedDate"
                     [isBirthday]="day.isBirthday"
                     [borderHighlightClass]="getBorderClass(day)"
-                    [meal]="currentMeal">
+                    [meal]="dayMeals[0]">
                   </app-meal-card>
                 </div>
-                <app-meal-card
+              } @else if (dayMeals.length > 1) {
+                <div
                   [id]="day.isToday ? 'today' : day.id"
-                  [customTemplate]="customTemplate"
-                  [noMealPlanned]="noMealPlanned"
                   (click)="selectDay(day)"
-                  (removeMealClick)="confirmRemoveMeal($event, currentMeal)"
-                  [title]="day.formattedDate"
-                  [isBirthday]="day.isBirthday"
-                  [borderHighlightClass]="getBorderClass(day)"
-                  [meal]="currentMeal">
-                </app-meal-card>
-              </div>
-            } @else {
-              <div class="h-full w-full">
-                <app-meal-card
-                  [id]="day.isToday ? 'today' : day.id"
-                  [customTemplate]="customTemplate"
-                  [noMealPlanned]="noMealPlanned"
-                  (click)="selectDay(day)"
-                  [title]="day.formattedDate"
-                  [isBirthday]="day.isBirthday"
-                  [borderHighlightClass]="getBorderClass(day)"
-                  [meal]="undefined">
-                </app-meal-card>
-              </div>
+                  [ngClass]="getBorderClass(day)"
+                  class="h-full flex flex-col bg-white/95 dark:bg-surface-900/90 rounded-3xl shadow-sm hover:shadow-xl dark:hover:shadow-[0_12px_35px_rgba(0,0,0,0.45)] transition-all duration-300 ease-out border border-surface-200/70 dark:border-surface-800 overflow-hidden">
+
+                  <!-- Day Header -->
+                  <div class="px-4 py-3 bg-gradient-to-r from-surface-50/90 to-indigo-50/40 dark:from-surface-900/80 dark:to-indigo-950/30 border-b border-surface-200/60 dark:border-surface-800 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="text-xs uppercase tracking-widest font-black text-surface-500 dark:text-surface-400 truncate">
+                        {{ day.formattedDate }}
+                      </span>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-primary-100 text-primary-700 dark:bg-primary-900/40 dark:text-primary-300 flex-shrink-0">
+                        {{ dayMeals.length }} plats
+                      </span>
+                    </div>
+                    @if (enableCardModification) {
+                      <p-button type="button" icon="pi pi-plus"
+                        (click)="assignMeal(day.date, undefined); $event.stopPropagation()"
+                        aria-label="Ajouter un plat"
+                        pTooltip="Ajouter un plat" tooltipPosition="left"
+                        [rounded]="true" [text]="true" size="small"
+                        styleClass="!w-7 !h-7 !p-0 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-primary-950/40">
+                      </p-button>
+                    }
+                  </div>
+
+                  <!-- Multi-dish Stack -->
+                  <div class="p-3 flex-grow flex flex-col gap-2.5 justify-between">
+                    <div class="flex flex-col gap-2">
+                      @for (dish of dayMeals; track dish.id) {
+                        <div
+                          cdkDrag
+                          [cdkDragData]="dish"
+                          [cdkDragDisabled]="!enableCardModification"
+                          [cdkDragStartDelay]="{ touch: 250, mouse: 0 }"
+                          (cdkDragStarted)="onDragStarted()"
+                          (cdkDragEnded)="onDragEnded()"
+                          class="group/dish flex items-center gap-2.5 p-2 rounded-2xl bg-surface-50/80 dark:bg-surface-800/50 border border-surface-200/70 dark:border-surface-700/70 hover:border-primary-300 dark:hover:border-primary-700 transition-colors"
+                          [class.cursor-grab]="enableCardModification"
+                          [class.active:cursor-grabbing]="enableCardModification">
+                          <div *cdkDragPlaceholder class="opacity-70 border-2 border-dashed border-primary-300 dark:border-primary-700 rounded-2xl h-16 w-full bg-primary-50/50 dark:bg-primary-900/10"></div>
+                          <div *cdkDragPreview class="shadow-2xl rounded-3xl opacity-95 scale-105 rotate-2 pointer-events-none">
+                            <app-meal-card
+                              [title]="day.formattedDate"
+                              [meal]="dish">
+                            </app-meal-card>
+                          </div>
+
+                          <!-- Dish Thumbnail -->
+                          <div
+                            (click)="openRecipeView(dish, $event)"
+                            class="relative w-12 h-12 rounded-xl overflow-hidden flex-shrink-0 bg-surface-100 dark:bg-surface-700 border border-surface-200/60 dark:border-surface-600/50"
+                            [class.cursor-pointer]="enableCardModification">
+                            @if (dish.recipe.imageUrl) {
+                              <img
+                                [src]="dish.recipe.imageUrl | thumbUrl:200"
+                                [alt]="dish.recipe.name"
+                                loading="lazy"
+                                decoding="async"
+                                class="w-full h-full object-cover">
+                            } @else {
+                              <div class="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary-50 to-pink-50 dark:from-surface-700 dark:to-surface-800 text-primary-400">
+                                <i class="fa-solid fa-utensils text-sm opacity-75"></i>
+                              </div>
+                            }
+                            @if (dish.isThawingNeeded) {
+                              <div
+                                class="absolute top-1 left-1 w-4 h-4 rounded-full text-white flex items-center justify-center shadow ring-1 ring-white dark:ring-surface-800"
+                                [ngClass]="dish.isThawed ? 'bg-emerald-500' : 'bg-blue-500'"
+                                [pTooltip]="dish.isThawed ? 'Décongélation confirmée ✓' : 'Décongélation requise la veille'"
+                                tooltipPosition="top">
+                                <i class="pi text-[8px]" [ngClass]="dish.isThawed ? 'pi-check' : 'pi-snowflake'"></i>
+                              </div>
+                            }
+                          </div>
+
+                          <!-- Dish Info -->
+                          <div class="flex-1 min-w-0 text-left">
+                            @if (dish.recipe.category) {
+                              <span class="inline-block text-[9px] font-extrabold uppercase tracking-wider text-primary-600 dark:text-primary-400 bg-primary-50 dark:bg-primary-900/30 px-1.5 py-0.5 rounded mb-0.5">
+                                {{ dish.recipe.category }}
+                              </span>
+                            }
+                            <div
+                              (click)="openRecipeView(dish, $event)"
+                              class="text-xs sm:text-sm font-bold text-surface-900 dark:text-surface-100 leading-tight line-clamp-2"
+                              [class.cursor-pointer]="enableCardModification"
+                              [class.hover:text-primary-600]="enableCardModification"
+                              [pTooltip]="dish.recipe.name"
+                              tooltipPosition="top">
+                              {{ dish.recipe.name || 'Recette inconnue' }}
+                            </div>
+                            @if (dish.assignedUser || (dish.location && dish.location !== 'Maison')) {
+                              <div class="flex items-center gap-2 mt-1 text-[11px] text-surface-500 dark:text-surface-400">
+                                @if (dish.assignedUser; as assignee) {
+                                  <span class="inline-flex items-center gap-1 min-w-0 truncate">
+                                    <img [src]="assignee.imageUrl ? (assignee.imageUrl | thumbUrl:100) : 'assets/placeholder.jpg'"
+                                      [alt]="assignee.name || 'Chef'"
+                                      onError="this.src='assets/placeholder.jpg'"
+                                      class="w-4 h-4 rounded-full object-cover ring-1 ring-white dark:ring-surface-700 flex-shrink-0" />
+                                    <span class="truncate">{{ assignee.name }}</span>
+                                  </span>
+                                }
+                                @if (dish.location && dish.location !== 'Maison') {
+                                  <span class="inline-flex items-center gap-0.5 truncate">
+                                    <i class="pi pi-map-marker text-[9px] text-primary-500"></i>
+                                    {{ dish.location }}
+                                  </span>
+                                }
+                              </div>
+                            }
+                          </div>
+
+                          <!-- Per-dish Actions -->
+                          @if (enableCardModification) {
+                            <div class="flex flex-col sm:flex-row items-center gap-0.5 flex-shrink-0">
+                              <p-button type="button" icon="pi pi-arrow-right-arrow-left"
+                                (click)="moveMeal(day.date, dish); $event.stopPropagation()"
+                                aria-label="Déplacer ce plat"
+                                [pTooltip]="'meals.move'|translate" tooltipPosition="top"
+                                [rounded]="true" [text]="true" size="small"
+                                styleClass="!w-7 !h-7 !p-0 text-surface-400 hover:text-primary-600 dark:hover:text-primary-400">
+                              </p-button>
+                              <p-button type="button" icon="pi pi-pencil"
+                                (click)="assignMeal(day.date, dish); $event.stopPropagation()"
+                                aria-label="Modifier ce plat"
+                                [pTooltip]="'meals.modify'|translate" tooltipPosition="top"
+                                [rounded]="true" [text]="true" size="small"
+                                styleClass="!w-7 !h-7 !p-0 text-surface-400 hover:text-primary-600 dark:hover:text-primary-400">
+                              </p-button>
+                              <p-button type="button" icon="pi pi-trash"
+                                (click)="confirmRemoveMeal($event, dish); $event.stopPropagation()"
+                                aria-label="Supprimer ce plat"
+                                [pTooltip]="'meals.delete'|translate" tooltipPosition="top"
+                                [rounded]="true" [text]="true" size="small"
+                                styleClass="!w-7 !h-7 !p-0 text-surface-400 hover:!text-rose-500">
+                              </p-button>
+                            </div>
+                          }
+                        </div>
+                      }
+                    </div>
+
+                    @if (enableCardModification) {
+                      <button
+                        type="button"
+                        (click)="assignMeal(day.date, undefined); $event.stopPropagation()"
+                        class="w-full py-2 px-3 rounded-xl border border-dashed border-surface-300 dark:border-surface-700 text-xs font-bold text-surface-500 dark:text-surface-400 hover:text-primary-600 dark:hover:text-primary-400 hover:border-primary-300 dark:hover:border-primary-700 hover:bg-primary-50/40 dark:hover:bg-primary-950/20 transition-all flex items-center justify-center gap-1.5 cursor-pointer">
+                        <i class="pi pi-plus text-[11px]"></i>
+                        <span>Ajouter un plat</span>
+                      </button>
+                    }
+                  </div>
+                </div>
+              } @else {
+                <div class="h-full w-full">
+                  <app-meal-card
+                    [id]="day.isToday ? 'today' : day.id"
+                    [customTemplate]="customTemplate"
+                    [noMealPlanned]="noMealPlanned"
+                    (click)="selectDay(day)"
+                    [title]="day.formattedDate"
+                    [isBirthday]="day.isBirthday"
+                    [borderHighlightClass]="getBorderClass(day)"
+                    [meal]="undefined">
+                  </app-meal-card>
+                </div>
+              }
             }
           </div>
           <ng-template #customTemplate>
             @if (enableCardModification) {
               <div class="w-full flex items-center justify-center gap-2 mt-4 pt-3 border-t border-surface-100 dark:border-surface-700/60">
                 <p-button type="button" icon="pi pi-arrow-right-arrow-left"
-                  (click)="moveMeal(day.date, getMealForDay(day.isoDate))" aria-label="Déplacer le repas"
+                  (click)="moveMeal(day.date, getMealForDay(day.isoDate)); $event.stopPropagation()" aria-label="Déplacer le repas"
                   [pTooltip]="'meals.move'|translate" tooltipPosition="top" [rounded]="true" [text]="true" styleClass="text-surface-400 dark:text-surface-500 hover:text-primary-600 dark:hover:text-primary-400 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors">
                 </p-button>
                 <p-button type="button" icon="pi pi-pencil"
-                  (click)="assignMeal(day.date, getMealForDay(day.isoDate))" aria-label="Modifier le repas"
+                  (click)="assignMeal(day.date, getMealForDay(day.isoDate)); $event.stopPropagation()" aria-label="Modifier le repas"
                   [pTooltip]="'meals.modify'|translate" tooltipPosition="top" [rounded]="true" [text]="true" styleClass="text-surface-400 dark:text-surface-500 hover:text-primary-600 dark:hover:text-primary-400 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors">
+                </p-button>
+                <p-button type="button" icon="pi pi-plus"
+                  (click)="assignMeal(day.date, undefined); $event.stopPropagation()" aria-label="Ajouter un plat"
+                  pTooltip="Ajouter un plat" tooltipPosition="top" [rounded]="true" [text]="true" styleClass="text-surface-400 dark:text-surface-500 hover:text-primary-600 dark:hover:text-primary-400 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors">
                 </p-button>
               </div>
             }

@@ -22,8 +22,8 @@ public interface MealRepository extends JpaRepository<Meal, Long> {
 
     long countByHouseholdId(Long householdId);
 
-    @Query("SELECT m FROM Meal m WHERE m.date = :date AND m.household.id = :householdId")
-    Optional<Meal> findByDateAndHouseholdId(@Param("date") Date date, @Param("householdId") Long householdId);
+    @Query("SELECT m FROM Meal m WHERE m.date = :date AND m.household.id = :householdId ORDER BY m.id ASC")
+    List<Meal> findByDateAndHouseholdIdOrderByIdAsc(@Param("date") Date date, @Param("householdId") Long householdId);
 
     @Query("DELETE FROM Meal m WHERE m.id = :mealId AND m.household.id = :householdId")
     void deleteByMealIdAndHouseholdId(Long mealId, Long householdId);

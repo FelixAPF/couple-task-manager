@@ -23,6 +23,7 @@ import { DialogService, DynamicDialogRef } from 'primeng/dynamicdialog';
 import { AssignMealComponent } from '../assign-meal/assign-meal.component';
 import { Recipe } from '../../model/recipes';
 import { MealCardComponent } from '../meal-card/meal-card.component';
+import { RecipeDialogComponent } from '../recipe-dialog/recipe-dialog.component';
 import { MoveMealComponent } from '../move-meal/move-meal.component';
 import { HouseholdService } from '../../service/household.service';
 import { HouseholdMember } from '../../model/household';
@@ -77,7 +78,7 @@ export class MealsListComponent implements OnInit {
 
   isDraggingCard: boolean = false;
 
-  private mealsMap = new Map<string, Meal>();
+  private mealsMap = new Map<string, Meal[]>();
   private currentStartDate: Date | null = null;
   private currentEndDate: Date | null = null;
 
@@ -161,7 +162,9 @@ export class MealsListComponent implements OnInit {
             const mealDate = new Date(meal.date);
             const mealIsoDate = this.datePipe.transform(mealDate, 'yyyy-MM-dd');
             if (mealIsoDate) {
-              this.mealsMap.set(mealIsoDate, meal);
+              const dayMeals = this.mealsMap.get(mealIsoDate) || [];
+              dayMeals.push(meal);
+              this.mealsMap.set(mealIsoDate, dayMeals);
             }
           });
 
@@ -184,8 +187,43 @@ export class MealsListComponent implements OnInit {
       });
   }
 
+  getMealsForDay(isoDate: string): Meal[] {
+    return this.mealsMap.get(isoDate) || [];
+  }
+
   getMealForDay(isoDate: string): Meal | undefined {
-    return this.mealsMap.get(isoDate);
+    const meals = this.getMealsForDay(isoDate);
+    return meals.length > 0 ? meals[0] : undefined;
+  }
+
+  openRecipeView(meal: Meal, event?: Event): void {
+    if (event) {
+      event.stopPropagation();
+    }
+    if (!this.enableCardModification || !meal?.recipe) return;
+
+    this.dialogService.open(RecipeDialogComponent, {
+      dismissableMask: true,
+      width: '92vw',
+      style: {
+        'max-width': '600px',
+        'max-height': '85dvh',
+        margin: 'auto',
+      },
+      modal: true,
+      showHeader: false,
+      contentStyle: {
+        'max-height': '85dvh',
+        height: '85dvh',
+        overflow: 'hidden',
+        padding: '0',
+        'border-radius': '1.5rem',
+      },
+      baseZIndex: 10000,
+      data: {
+        recipe: meal.recipe,
+      },
+    });
   }
 
   getBorderClass(day: WeekDayContext): string {
@@ -404,7 +442,16 @@ export class MealsListComponent implements OnInit {
           'yyyy-MM-dd',
           'UTC'
         );
-        this.mealsMap.delete(mealIsoDate!);
+        if (mealIsoDate) {
+          const remaining = (this.mealsMap.get(mealIsoDate) || []).filter(
+            (m) => m.id !== meal.id
+          );
+          if (remaining.length > 0) {
+            this.mealsMap.set(mealIsoDate, remaining);
+          } else {
+            this.mealsMap.delete(mealIsoDate);
+          }
+        }
       },
       error: (err) => {
         console.error('Error deleting meal:', err);
@@ -439,25 +486,37 @@ export class MealsListComponent implements OnInit {
 
     if (!sourceMeal || !targetDay || !sourceDay) return;
 
-    const targetMeal = this.getMealForDay(targetDay.isoDate);
+    const sourceMeals = [...this.getMealsForDay(sourceDay.isoDate)];
+    const targetMeals = [...this.getMealsForDay(targetDay.isoDate)];
+    const shouldSwapSingleDay = sourceMeals.length === 1 && targetMeals.length === 1;
+    const swapTargetMeal = shouldSwapSingleDay ? targetMeals[0] : undefined;
 
-    this.mealsMap.delete(sourceDay.isoDate);
-    if (targetMeal) {
-      this.mealsMap.set(sourceDay.isoDate, {
-        ...targetMeal,
+    const updatedSourceMeals = sourceMeals.filter((m) => m.id !== sourceMeal.id);
+    if (swapTargetMeal) {
+      updatedSourceMeals.push({
+        ...swapTargetMeal,
         date: new Date(sourceDay.date),
       });
     }
-    this.mealsMap.set(targetDay.isoDate, {
+    if (updatedSourceMeals.length > 0) {
+      this.mealsMap.set(sourceDay.isoDate, updatedSourceMeals);
+    } else {
+      this.mealsMap.delete(sourceDay.isoDate);
+    }
+
+    const updatedTargetMeals = swapTargetMeal
+      ? []
+      : targetMeals.filter((m) => m.id !== sourceMeal.id);
+    updatedTargetMeals.push({
       ...sourceMeal,
       date: new Date(targetDay.date),
     });
+    this.mealsMap.set(targetDay.isoDate, updatedTargetMeals);
 
     const requestDate = new Date(targetDay.date);
-    const formattedDateString = requestDate.toISOString().split('T')[0];
 
-    if (targetMeal) {
-      this.mealService.swapMeal(sourceMeal, requestDate).subscribe({
+    if (swapTargetMeal) {
+      this.mealService.swapMeals(sourceMeal, swapTargetMeal).subscribe({
         next: () => {
           this.messageService.add({
             severity: 'success',

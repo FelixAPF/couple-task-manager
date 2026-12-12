@@ -21,6 +21,8 @@ import { Meal } from '../../../model/meals';
 import { MealService } from '../../../service/meal.service';
 import { Subscription } from 'rxjs';
 import { MealCardComponent } from '../../../meal-planning/meal-card/meal-card.component';
+import { RecipeDialogComponent } from '../../../meal-planning/recipe-dialog/recipe-dialog.component';
+import { DialogService } from 'primeng/dynamicdialog';
 import { DatePipe, CommonModule } from '@angular/common';
 import { BalloonContainerComponent } from '../../../container/balloon-container/balloon-container.component';
 import { HouseholdService } from '../../../service/household.service';
@@ -65,7 +67,8 @@ export class DashboardComponent {
   isTodayBirthday: boolean = false;
   hideCompletedTasks: boolean = false;
   collapseCompletedTasks: string = '0';
-  todayMeal: Meal | undefined;
+  todayMeals: Meal[] = [];
+  private dialogService = inject(DialogService);
   subscription: Subscription = new Subscription();
 
   // --- Voyages & Compte à rebours ---
@@ -217,11 +220,37 @@ export class DashboardComponent {
   retrieveTodayMeal(): void {
     this.subscription.add(
       this.mealService
-        .getMealByDate(this.todayNormalizedDate)
-        .subscribe((meal) => {
-          this.todayMeal = meal;
+        .getMealsByDate(this.todayNormalizedDate)
+        .subscribe((meals) => {
+          this.todayMeals = meals || [];
         })
     );
+  }
+
+  openRecipeDialog(meal: Meal): void {
+    if (!meal?.recipe) return;
+    this.dialogService.open(RecipeDialogComponent, {
+      dismissableMask: true,
+      width: '92vw',
+      style: {
+        'max-width': '600px',
+        'max-height': '85dvh',
+        margin: 'auto',
+      },
+      modal: true,
+      showHeader: false,
+      contentStyle: {
+        'max-height': '85dvh',
+        height: '85dvh',
+        overflow: 'hidden',
+        padding: '0',
+        'border-radius': '1.5rem',
+      },
+      baseZIndex: 10000,
+      data: {
+        recipe: meal.recipe,
+      },
+    });
   }
 
   saveHideStorage(arg0: string, arg1: boolean) {

@@ -28,6 +28,11 @@ public class MealController extends GenericController<Meal, MealDto, MealService
         return this.service.retrieveDtoByDate(date, (CTMUser) userDetails);
     }
 
+    @GetMapping("/by-date/{date}/all")
+    public List<MealDto> retrieveMealsByDate(@PathVariable("date") Date date, @AuthenticationPrincipal UserDetails userDetails){
+        return this.service.retrieveListDtoByDate(date, (CTMUser) userDetails);
+    }
+
     @PutMapping("/{id}/move")
     public MealDto moveMealToNewDate(@PathVariable("id") Long id, @RequestBody Date newDate, @AuthenticationPrincipal UserDetails userDetails){
         return this.service.moveMealToNewDate(id, newDate, (CTMUser) userDetails);
@@ -36,6 +41,11 @@ public class MealController extends GenericController<Meal, MealDto, MealService
     @PutMapping("/{id}/swap")
     public MealDto swapMealToNewDate(@PathVariable("id") Long id, @RequestBody Date newDate, @AuthenticationPrincipal UserDetails userDetails){
         return this.service.swapMealToNewDate(id, newDate, (CTMUser) userDetails);
+    }
+
+    @PutMapping("/{id}/swap-with/{targetId}")
+    public MealDto swapMeals(@PathVariable("id") Long id, @PathVariable("targetId") Long targetId, @AuthenticationPrincipal UserDetails userDetails){
+        return this.service.swapMeals(id, targetId, (CTMUser) userDetails);
     }
 
     @PostMapping("/{id}/assign/{userId}")

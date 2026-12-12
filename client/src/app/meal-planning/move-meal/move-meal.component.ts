@@ -44,7 +44,8 @@ export class MoveMealComponent implements OnInit, AfterViewInit, OnDestroy {
   // --- End Container ---
 
   selectedDate: Date | null = null; // Date selected by the dynamic component
-  selectedMeal: Meal | null = null; // Meal selected by the dynamic component
+  selectedMeals: Meal[] = []; // Meals already planned on the selected day
+  selectedMeal: Meal | null = null; // Specific meal to swap with on the selected day
   providedMeal: Meal | null = null;
 
   // Inject services and config
@@ -110,9 +111,11 @@ export class MoveMealComponent implements OnInit, AfterViewInit, OnDestroy {
     // FIX: The emitted 'day' object does not contain the meal.
     // We must fetch it directly from the MealsListComponent instance!
     if (day && day.isoDate && this.mealListComponentRef) {
-      this.selectedMeal =
-        this.mealListComponentRef.instance.getMealForDay(day.isoDate) || null;
+      this.selectedMeals =
+        this.mealListComponentRef.instance.getMealsForDay(day.isoDate);
+      this.selectedMeal = this.selectedMeals[0] || null;
     } else {
+      this.selectedMeals = [];
       this.selectedMeal = null;
     }
 
@@ -163,9 +166,9 @@ export class MoveMealComponent implements OnInit, AfterViewInit, OnDestroy {
   }
 
   swapMeal() {
-    if (this.providedMeal && this.selectedDate) {
+    if (this.providedMeal && this.selectedMeal) {
       this.mealService
-        .swapMeal(this.providedMeal, this.selectedDate)
+        .swapMeals(this.providedMeal, this.selectedMeal)
         .subscribe({
           next: (result) => {
             // CRITICAL: Close the dialog and pass the result back to the parent
@@ -174,6 +177,17 @@ export class MoveMealComponent implements OnInit, AfterViewInit, OnDestroy {
           error: (err) => {
             console.error('Error swapping meals:', err);
             // Optional: You can also use this.messageService here to show a toast error
+          },
+        });
+    } else if (this.providedMeal && this.selectedDate) {
+      this.mealService
+        .swapMeal(this.providedMeal, this.selectedDate)
+        .subscribe({
+          next: (result) => {
+            this.ref.close(result);
+          },
+          error: (err) => {
+            console.error('Error swapping meals:', err);
           },
         });
     }

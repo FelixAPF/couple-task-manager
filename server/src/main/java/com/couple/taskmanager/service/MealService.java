@@ -128,7 +128,8 @@ public class MealService implements IGenericService<Meal, MealDto> {
             // FIX: UPSERT LOGIC
             // Before, it was trying to create new meals even if one existed, causing a crash.
             // Now, it finds the existing meal and silently overwrites it.
-            Meal existingMeal = repository.findByDateAndHouseholdId(normalizedDate, user.getHousehold().getId()).orElse(null);
+            List<Meal> existingMeals = repository.findByDateAndHouseholdIdOrderByIdAsc(normalizedDate, user.getHousehold().getId());
+            Meal existingMeal = existingMeals.isEmpty() ? null : existingMeals.get(0);
 
             if (existingMeal != null) {
                 Long previousRecipeId = existingMeal.getRecipe() != null ? existingMeal.getRecipe().getId() : null;
@@ -160,7 +161,12 @@ public class MealService implements IGenericService<Meal, MealDto> {
     public List<MealDto> retrieveByDateRange(long startDateMillis, long endDateMillis, CTMUser user) {
         Date startDate = normalizeDate(new Date(startDateMillis));
         Date endDate = normalizeDate(new Date(endDateMillis));
-        return StreamUtils.mapToList(repository.findByDateBetweenAndHouseholdId(startDate, endDate, user.getHousehold().getId()), MealDto::new);
+        return repository.findByDateBetweenAndHouseholdId(startDate, endDate, user.getHousehold().getId())
+                .stream()
+                .sorted(java.util.Comparator.comparing(Meal::getDate, java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder()))
+                        .thenComparing(Meal::getId, java.util.Comparator.nullsLast(java.util.Comparator.naturalOrder())))
+                .map(MealDto::new)
+                .toList();
     }
 
     public MealDto retrieveDtoByDate(Date date, CTMUser user) {
@@ -169,20 +175,23 @@ public class MealService implements IGenericService<Meal, MealDto> {
         return new MealDto(meal);
     }
 
+    public List<MealDto> retrieveListDtoByDate(Date date, CTMUser user) {
+        return StreamUtils.mapToList(
+                repository.findByDateAndHouseholdIdOrderByIdAsc(normalizeDate(date), user.getHousehold().getId()),
+                MealDto::new
+        );
+    }
+
     private Meal retrieveByDate(Date date, CTMUser user) {
-        return repository.findByDateAndHouseholdId(normalizeDate(date), user.getHousehold().getId()).orElse(null);
+        List<Meal> meals = repository.findByDateAndHouseholdIdOrderByIdAsc(normalizeDate(date), user.getHousehold().getId());
+        return meals.isEmpty() ? null : meals.get(0);
     }
 
     public MealDto moveMealToNewDate(Long id, Date newDate, CTMUser user) {
         Date normalizedNewDate = normalizeDate(newDate);
-        Meal currentMeal = retrieveByDate(normalizedNewDate, user);
         Meal meal = repository.findById(id).orElseThrow(()-> new NoSuchElementException("Meal with id " + id + " not found."));
-        if(meal == null) throw new NoSuchElementException();
-        if(currentMeal != null){
-            if (!meal.getHousehold().getId().equals(user.getHousehold().getId()) || !currentMeal.getHousehold().getId().equals(user.getHousehold().getId())) {
-                throw new IllegalArgumentException("This meal is not part of your household");
-            }
-            repository.delete(currentMeal);
+        if (!meal.getHousehold().getId().equals(user.getHousehold().getId())) {
+            throw new IllegalArgumentException("This meal is not part of your household");
         }
 
         meal.setDate(normalizedNewDate);
@@ -192,7 +201,16 @@ public class MealService implements IGenericService<Meal, MealDto> {
     public MealDto swapMealToNewDate(Long id, Date newDate, CTMUser user) {
         Date normalizedNewDate = normalizeDate(newDate);
         Meal meal1 = repository.findById(id).orElseThrow(()-> new NoSuchElementException("Meal with id " + id + " not found."));
-        Meal meal2 = repository.findByDateAndHouseholdId(normalizedNewDate, user.getHousehold().getId()).orElseThrow(NoSuchElementException::new);
+        Meal meal2 = retrieveByDate(normalizedNewDate, user);
+        if (meal2 == null) {
+            return moveMealToNewDate(id, newDate, user);
+        }
+        return swapMeals(meal1.getId(), meal2.getId(), user);
+    }
+
+    public MealDto swapMeals(Long id, Long targetMealId, CTMUser user) {
+        Meal meal1 = repository.findById(id).orElseThrow(()-> new NoSuchElementException("Meal with id " + id + " not found."));
+        Meal meal2 = repository.findById(targetMealId).orElseThrow(()-> new NoSuchElementException("Meal with id " + targetMealId + " not found."));
         if (!meal1.getHousehold().getId().equals(user.getHousehold().getId()) || !meal2.getHousehold().getId().equals(user.getHousehold().getId()) ) {
             throw new IllegalArgumentException("This meal is not part of your household");
         }

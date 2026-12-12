@@ -205,13 +205,90 @@
 
     <!-- Meal of the Day -->
     <div class="lg:col-span-6">
-      <app-meal-card
-        [title]="'dashboard.meal-of-the-day' | translate"
-        [isBirthday]="isTodayBirthday"
-        [noMealPlanned]="noMealPlanned"
-        [meal]="todayMeal"
-        class="h-full block">
-      </app-meal-card>
+      @if (todayMeals.length <= 1) {
+        <app-meal-card
+          [title]="'dashboard.meal-of-the-day' | translate"
+          [isBirthday]="isTodayBirthday"
+          [noMealPlanned]="noMealPlanned"
+          [meal]="todayMeals[0]"
+          class="h-full block">
+        </app-meal-card>
+      } @else {
+        <div class="h-full flex flex-col bg-white/95 dark:bg-surface-900/90 rounded-3xl shadow-sm border border-surface-200/70 dark:border-surface-800 overflow-hidden">
+          <div class="px-5 py-3.5 bg-gradient-to-r from-surface-50/90 to-indigo-50/40 dark:from-surface-900/80 dark:to-indigo-950/30 border-b border-surface-200/60 dark:border-surface-800 flex items-center justify-between gap-2">
+            <span class="text-xs uppercase tracking-widest font-black text-surface-500 dark:text-surface-400">
+              {{ 'dashboard.meal-of-the-day' | translate }}
+            </span>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-primary-100 text-primary-700 dark:bg-primary-900/40 dark:text-primary-300">
+              {{ todayMeals.length }} plats
+            </span>
+          </div>
+
+          <div class="p-4 flex-grow flex flex-col gap-3 justify-center">
+            @for (dish of todayMeals; track dish.id) {
+              <div
+                (click)="openRecipeDialog(dish)"
+                class="flex items-center gap-3.5 p-3 rounded-2xl bg-surface-50/80 dark:bg-surface-800/50 border border-surface-200/70 dark:border-surface-700/70 hover:border-primary-300 dark:hover:border-primary-700 hover:shadow-md transition-all cursor-pointer group/dashdish">
+                <div class="relative w-16 h-16 rounded-xl overflow-hidden flex-shrink-0 bg-surface-100 dark:bg-surface-700 border border-surface-200/60 dark:border-surface-600/50">
+                  @if (dish.recipe.imageUrl) {
+                    <img
+                      [src]="dish.recipe.imageUrl | thumbUrl:200"
+                      [alt]="dish.recipe.name"
+                      loading="lazy"
+                      decoding="async"
+                      class="w-full h-full object-cover group-hover/dashdish:scale-105 transition-transform duration-300">
+                  } @else {
+                    <div class="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary-50 to-pink-50 dark:from-surface-700 dark:to-surface-800 text-primary-400">
+                      <i class="fa-solid fa-utensils text-lg opacity-75"></i>
+                    </div>
+                  }
+                  @if (dish.isThawingNeeded) {
+                    <div
+                      class="absolute top-1 left-1 w-5 h-5 rounded-full text-white flex items-center justify-center shadow ring-1 ring-white dark:ring-surface-800"
+                      [ngClass]="dish.isThawed ? 'bg-emerald-500' : 'bg-blue-500'"
+                      [pTooltip]="dish.isThawed ? 'Décongélation confirmée ✓' : 'Décongélation requise'"
+                      tooltipPosition="top">
+                      <i class="pi text-[9px]" [ngClass]="dish.isThawed ? 'pi-check' : 'pi-snowflake'"></i>
+                    </div>
+                  }
+                </div>
+
+                <div class="flex-1 min-w-0">
+                  @if (dish.recipe.category) {
+                    <span class="inline-block text-[10px] font-extrabold uppercase tracking-wider text-primary-600 dark:text-primary-400 bg-primary-50 dark:bg-primary-900/30 px-2 py-0.5 rounded-md mb-1">
+                      {{ dish.recipe.category }}
+                    </span>
+                  }
+                  <h4 class="text-sm sm:text-base font-bold text-surface-900 dark:text-surface-100 m-0 truncate group-hover/dashdish:text-primary-600 dark:group-hover/dashdish:text-primary-400 transition-colors">
+                    {{ dish.recipe.name || 'Recette inconnue' }}
+                  </h4>
+                  @if (dish.assignedUser || (dish.location && dish.location !== 'Maison')) {
+                    <div class="flex items-center gap-3 mt-1 text-xs text-surface-500 dark:text-surface-400">
+                      @if (dish.assignedUser; as assignee) {
+                        <span class="inline-flex items-center gap-1.5 truncate">
+                          <img [src]="assignee.imageUrl ? (assignee.imageUrl | thumbUrl:100) : 'assets/placeholder.jpg'"
+                            [alt]="assignee.name || 'Chef'"
+                            onError="this.src='assets/placeholder.jpg'"
+                            class="w-5 h-5 rounded-full object-cover ring-1 ring-white dark:ring-surface-700" />
+                          <span class="truncate">{{ assignee.name }}</span>
+                        </span>
+                      }
+                      @if (dish.location && dish.location !== 'Maison') {
+                        <span class="inline-flex items-center gap-1 truncate">
+                          <i class="pi pi-map-marker text-[10px] text-primary-500"></i>
+                          {{ dish.location }}
+                        </span>
+                      }
+                    </div>
+                  }
+                </div>
+
+                <i class="pi pi-chevron-right text-xs text-surface-400 group-hover/dashdish:translate-x-0.5 transition-transform"></i>
+              </div>
+            }
+          </div>
+        </div>
+      }
 
       <ng-template #noMealPlanned>
         <div

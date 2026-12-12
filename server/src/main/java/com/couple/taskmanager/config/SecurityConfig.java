@@ -12,13 +12,11 @@ import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationProvider;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
-import org.springframework.security.authorization.AuthorizationDecision;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -28,8 +26,6 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.util.Arrays;
 import java.util.List;
 
@@ -52,9 +48,6 @@ public class SecurityConfig {
     @Value("${app.cors.allowed-origins}")
     private List<String> allowedOrigins;
 
-    @Value("${app.version.deploy-key:}")
-    private String versionDeployKey;
-
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http.cors(cors -> cors.configurationSource(corsConfigurationSource()))
@@ -63,11 +56,6 @@ public class SecurityConfig {
                 .authorizeHttpRequests(request -> request
                         .requestMatchers("/auth/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/version/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/version/**").access((authentication, context) ->
-                                new AuthorizationDecision(isVersionUpdateAuthorized(
-                                        authentication.get(),
-                                        context.getRequest().getHeader("X-Deploy-Key"),
-                                        versionDeployKey)))
                         .requestMatchers("/image/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/files/**").permitAll()
                         .anyRequest().authenticated())
@@ -76,21 +64,6 @@ public class SecurityConfig {
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
-    }
-
-    static boolean isVersionUpdateAuthorized(Authentication authentication, String headerKey, String configuredDeployKey) {
-        String expectedKey = configuredDeployKey == null ? "" : configuredDeployKey.trim();
-        String providedKey = headerKey == null ? "" : headerKey.trim();
-        boolean validDeployKey = !expectedKey.isEmpty()
-                && !providedKey.isEmpty()
-                && MessageDigest.isEqual(
-                        expectedKey.getBytes(StandardCharsets.UTF_8),
-                        providedKey.getBytes(StandardCharsets.UTF_8));
-        boolean isAdmin = authentication != null
-                && authentication.isAuthenticated()
-                && authentication.getAuthorities().stream()
-                        .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()) || "ADMIN".equals(a.getAuthority()));
-        return validDeployKey || isAdmin;
     }
 
     @Bean

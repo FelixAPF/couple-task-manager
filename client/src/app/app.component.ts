@@ -34,6 +34,7 @@ import * as ClientVersion from '../../version.json';
 import { HouseholdService } from './service/household.service';
 import { PushNotificationService } from './service/push.notification.service';
 import { AuthService } from './service/auth.service';
+import { isNewerVersion } from './utils/version.utils';
 
 @Component({
   selector: 'app-root',
@@ -103,9 +104,7 @@ export class AppComponent implements OnInit, OnDestroy {
     this.subscription.add(
       this.versionService.retrieveVersion().subscribe((version) => {
         if (!this.platform.ANDROID) return;
-        const serverVersion = parseFloat(version).toFixed(4);
-        const clientVersion = parseFloat(ClientVersion.version).toFixed(4);
-        if (serverVersion > clientVersion) {
+        if (isNewerVersion(version, ClientVersion.version)) {
           this.outdatedVersion = true;
           this.showUpdateDialog = true;
         }

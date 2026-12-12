@@ -55,4 +55,12 @@ export class MealService {
   saveMultipleMeals(meals: Meal[]): Observable<Meal[]> {
     return this.http.post<Meal[]>(`${this.baseUrl}/bulk`, meals);
   }
+
+  getPendingThawMeals(): Observable<Meal[]> {
+    return this.http.get<Meal[]>(`${this.baseUrl}/pending-thaw`);
+  }
+
+  markMealAsThawed(mealId: number): Observable<Meal> {
+    return this.http.post<Meal>(`${this.baseUrl}/${mealId}/mark-thawed`, {});
+  }
 }

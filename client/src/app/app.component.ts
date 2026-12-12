@@ -34,6 +34,8 @@ import * as ClientVersion from '../../version.json';
 import { HouseholdService } from './service/household.service';
 import { PushNotificationService } from './service/push.notification.service';
 import { AuthService } from './service/auth.service';
+import { MealService } from './service/meal.service';
+import { Meal } from './model/meals';
 import { isNewerVersion } from './utils/version.utils';
 
 @Component({
@@ -56,7 +58,11 @@ export class AppComponent implements OnInit, OnDestroy {
   outdatedVersion: boolean = false;
   acknowledgeUpdate: boolean = false;
   showUpdateDialog: boolean = false;
+  showThawDialog: boolean = false;
+  pendingThawMeals: Meal[] = [];
+  markingThawMealId: number | null = null;
   isAuthRoute: boolean = false;
+  private isAuthenticated = false;
 
   private readonly AUTH_ROUTES = ['/login', '/register', '/privacy-policy', '/server-error'];
 
@@ -72,6 +78,7 @@ export class AppComponent implements OnInit, OnDestroy {
     private versionService: VersionControlService,
     private pushNotificationService: PushNotificationService,
     private householdService: HouseholdService,
+    private mealService: MealService,
     private authService: AuthService // <-- add this
   ) {
     translate.setDefaultLang('fr');
@@ -85,6 +92,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   backButtonListener: PluginListenerHandle;
+  private appStateListener?: PluginListenerHandle;
 
   public async openAppStore(): Promise<void> {
     await AppUpdate.openAppStore();
@@ -116,17 +124,31 @@ export class AppComponent implements OnInit, OnDestroy {
       this.setStatusBarStyle();
     }
 
-    // ✅ ONLY load household after user is confirmed authenticated
+    // ✅ ONLY load household & pending thaw reminders after user is confirmed authenticated
     this.subscription.add(
-      this.authService.isLoggedIn$
-        .pipe(
-          filter((isLoggedIn) => isLoggedIn),
-          switchMap(() => this.householdService.retrieveHousehold())
-        )
-        .subscribe((household) => {
+      this.authService.isLoggedIn$.subscribe((isLoggedIn) => {
+        this.isAuthenticated = isLoggedIn;
+        if (!isLoggedIn) {
+          this.pendingThawMeals = [];
+          this.showThawDialog = false;
+          return;
+        }
+        this.householdService.retrieveHousehold().subscribe((household) => {
           this.householdService.setHousehold(household);
-        })
+        });
+        this.refreshPendingThawMeals();
+      })
     );
+
+    if (this.platform.ANDROID) {
+      App.addListener('appStateChange', ({ isActive }) => {
+        if (isActive && this.isAuthenticated) {
+          this.zone.run(() => this.refreshPendingThawMeals());
+        }
+      }).then((listener) => {
+        this.appStateListener = listener;
+      });
+    }
 
     this.subscription.add(
       this.loadingService.loadingSub
@@ -189,9 +211,56 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.subscription.unsubscribe();
     if (this.backButtonListener) {
       this.backButtonListener.remove();
     }
+    if (this.appStateListener) {
+      this.appStateListener.remove();
+    }
+  }
+
+  refreshPendingThawMeals(): void {
+    this.mealService.getPendingThawMeals().subscribe({
+      next: (meals) => {
+        this.pendingThawMeals = meals || [];
+        this.showThawDialog = this.pendingThawMeals.length > 0;
+      },
+      error: () => {},
+    });
+  }
+
+  closeThawDialog(): void {
+    this.showThawDialog = false;
+  }
+
+  markMealAsThawed(meal: Meal): void {
+    if (!meal?.id || this.markingThawMealId === meal.id) return;
+    this.markingThawMealId = meal.id;
+    this.mealService.markMealAsThawed(meal.id).subscribe({
+      next: () => {
+        this.markingThawMealId = null;
+        this.pendingThawMeals = this.pendingThawMeals.filter(
+          (m) => m.id !== meal.id
+        );
+        if (this.pendingThawMeals.length === 0) {
+          this.showThawDialog = false;
+        }
+      },
+      error: () => {
+        this.markingThawMealId = null;
+      },
+    });
+  }
+
+  isMealToday(dateValue: Date | string): boolean {
+    const mealDate = new Date(dateValue);
+    const today = new Date();
+    return (
+      mealDate.getFullYear() === today.getFullYear() &&
+      mealDate.getMonth() === today.getMonth() &&
+      mealDate.getDate() === today.getDate()
+    );
   }
 
   @HostListener('window:resize', ['$event'])

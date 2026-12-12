@@ -4,12 +4,15 @@ import com.couple.taskmanager.model.CTMUser;
 import com.couple.taskmanager.model.Meal;
 import com.couple.taskmanager.repository.MealRepository;
 import com.couple.taskmanager.service.FirebaseMessagingService;
-import com.couple.taskmanager.utils.DateUtils;
+import com.couple.taskmanager.service.MealService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Calendar;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.Date;
 import java.util.List;
 
@@ -19,25 +22,33 @@ public class ThawingReminderJob {
     @Autowired
     private MealRepository mealRepository;
     @Autowired
+    private MealService mealService;
+    @Autowired
     private FirebaseMessagingService notificationService;
 
-    // Runs every day at 7 PM server time
-    @Scheduled(cron = "0 0 19 * * *", zone = "America/Toronto")
+    // Starts alerting for tomorrow's meals at 5:00 PM Toronto time and repeats hourly until marked thawed
+    @Scheduled(cron = "0 0 * * * *", zone = "America/Toronto")
+    @Transactional(readOnly = true)
     public void checkThawingNeeded() {
-        Calendar cal = Calendar.getInstance();
-        cal.add(Calendar.DAY_OF_YEAR, 1);
-        Date tomorrowStart = DateUtils.getStartOfDay(cal.getTime());
-        Date tomorrowEnd = DateUtils.getEndOfDay(cal.getTime());
+        ZonedDateTime nowToronto = ZonedDateTime.now(MealService.TORONTO_ZONE);
+        Date[] bounds = mealService.getActiveThawWindowBounds(nowToronto);
+        LocalDate torontoToday = nowToronto.toLocalDate();
 
-        List<Meal> meals = mealRepository.findByDateBetweenAndIsThawingNeededTrue(tomorrowStart, tomorrowEnd);
+        List<Meal> meals = mealRepository.findPendingThawMealsBetween(bounds[0], bounds[1]);
 
         for (Meal meal : meals) {
-            String recipeName = meal.getRecipe() != null ? meal.getRecipe().getName() : "Unknown Meal";
+            String recipeName = meal.getRecipe() != null ? meal.getRecipe().getName() : "Repas inconnu";
+            LocalDate mealLocalDate = meal.getDate() != null
+                    ? meal.getDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate()
+                    : torontoToday.plusDays(1);
+            boolean isForToday = !mealLocalDate.isAfter(torontoToday);
+
             String title = "Décongélation requise ❄️";
-            String message = "Pour demain: " + recipeName;
+            String message = isForToday
+                    ? "Pour aujourd'hui : " + recipeName + " (confirmez dès que c'est sorti !)"
+                    : "Pour demain : " + recipeName;
 
             if (meal.getAssignedUser() != null) {
-                // Notify Assignee with "MEAL" type navigation
                 notificationService.sendNotificationWithNavigation(
                         meal.getAssignedUser(),
                         title,
@@ -45,19 +56,15 @@ public class ThawingReminderJob {
                         "MEAL",
                         meal.getId()
                 );
-            } else {
-                // Notify Household
-                List<CTMUser> users = meal.getHousehold().getUsers();
-                if (users != null) {
-                    for (CTMUser user : users) {
-                        notificationService.sendNotificationWithNavigation(
-                                user,
-                                title,
-                                message,
-                                "MEAL",
-                                meal.getId()
-                        );
-                    }
+            } else if (meal.getHousehold() != null && meal.getHousehold().getUsers() != null) {
+                for (CTMUser user : meal.getHousehold().getUsers()) {
+                    notificationService.sendNotificationWithNavigation(
+                            user,
+                            title,
+                            message,
+                            "MEAL",
+                            meal.getId()
+                    );
                 }
             }
         }

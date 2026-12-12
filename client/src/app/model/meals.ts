@@ -8,4 +8,5 @@ export interface Meal {
     location: string;
     assignedUser?: HouseholdMember;
     isThawingNeeded?: boolean;
+    isThawed?: boolean;
 }

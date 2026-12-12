@@ -25,6 +25,9 @@ public class Meal {
     @Column(columnDefinition = "boolean default false")
     private Boolean isThawingNeeded = false;
 
+    @Column(columnDefinition = "boolean default false")
+    private Boolean isThawed = false;
+
     private Date date;
     private String location;
 

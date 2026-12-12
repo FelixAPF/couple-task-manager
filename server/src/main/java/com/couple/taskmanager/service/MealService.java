@@ -13,6 +13,9 @@ import org.springframework.expression.AccessException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.List;
@@ -21,6 +24,8 @@ import java.util.Optional;
 
 @Service
 public class MealService implements IGenericService<Meal, MealDto> {
+    public static final ZoneId TORONTO_ZONE = ZoneId.of("America/Toronto");
+    public static final int THAW_REMINDER_START_HOUR = 17;
     @Autowired
     MealRepository repository;
     @Autowired
@@ -64,6 +69,11 @@ public class MealService implements IGenericService<Meal, MealDto> {
         meal.setId(id);
         meal.setHousehold(existing.getHousehold());
         meal.setDate(normalizeDate(meal.getDate()));
+        if (!Boolean.TRUE.equals(meal.getIsThawingNeeded())) {
+            meal.setIsThawed(false);
+        } else if (meal.getIsThawed() == null) {
+            meal.setIsThawed(Boolean.TRUE.equals(existing.getIsThawed()));
+        }
         return new MealDto(repository.save(meal));
     }
 
@@ -91,6 +101,7 @@ public class MealService implements IGenericService<Meal, MealDto> {
         newMeal.setDate(normalizeDate(meal.getDate()));
         newMeal.setLocation(meal.getLocation());
         newMeal.setIsThawingNeeded(meal.getIsThawingNeeded());
+        newMeal.setIsThawed(Boolean.TRUE.equals(meal.getIsThawed()));
         newMeal.setRecipe(byId.orElse(recipe));
 
         if (meal.getAssignedUser() != null && meal.getAssignedUser().getId() != null) {
@@ -120,9 +131,17 @@ public class MealService implements IGenericService<Meal, MealDto> {
             Meal existingMeal = repository.findByDateAndHouseholdId(normalizedDate, user.getHousehold().getId()).orElse(null);
 
             if (existingMeal != null) {
-                existingMeal.setRecipe(byId.orElse(recipe));
+                Long previousRecipeId = existingMeal.getRecipe() != null ? existingMeal.getRecipe().getId() : null;
+                Recipe resolvedRecipe = byId.orElse(recipe);
+                Long nextRecipeId = resolvedRecipe != null ? resolvedRecipe.getId() : null;
+                boolean recipeChanged = previousRecipeId != null ? !previousRecipeId.equals(nextRecipeId) : nextRecipeId != null;
+
+                existingMeal.setRecipe(resolvedRecipe);
                 existingMeal.setLocation(meal.getLocation());
                 existingMeal.setIsThawingNeeded(meal.getIsThawingNeeded());
+                if (!Boolean.TRUE.equals(meal.getIsThawingNeeded()) || recipeChanged) {
+                    existingMeal.setIsThawed(false);
+                }
 
                 if (meal.getAssignedUser() != null && meal.getAssignedUser().getId() != null) {
                     CTMUser assignedUser = userRepository.findById(meal.getAssignedUser().getId()).orElse(null);
@@ -198,5 +217,55 @@ public class MealService implements IGenericService<Meal, MealDto> {
 
         meal.setAssignedUser(assignedUser);
         repository.save(meal);
+    }
+
+    /**
+     * Returns [startDate, endDate] covering meals eligible for thawing reminders at the given Toronto time:
+     * starting at 17:00 the evening before (includes today + tomorrow) and continuing until the end of the meal day.
+     */
+    public Date[] getActiveThawWindowBounds(ZonedDateTime nowToronto) {
+        LocalDate torontoToday = nowToronto.toLocalDate();
+        LocalDate endLocalDate = nowToronto.getHour() >= THAW_REMINDER_START_HOUR
+                ? torontoToday.plusDays(1)
+                : torontoToday;
+
+        ZoneId serverZone = ZoneId.systemDefault();
+        Date startDate = Date.from(torontoToday.atStartOfDay(serverZone).toInstant());
+        Date endDate = Date.from(endLocalDate.atTime(23, 59, 59, 999_000_000).atZone(serverZone).toInstant());
+        return new Date[]{startDate, endDate};
+    }
+
+    public List<MealDto> getPendingThawMeals(CTMUser user) {
+        return getPendingThawMeals(user, ZonedDateTime.now(TORONTO_ZONE));
+    }
+
+    public List<MealDto> getPendingThawMeals(CTMUser user, ZonedDateTime nowToronto) {
+        if (user == null || user.getHousehold() == null) {
+            return List.of();
+        }
+        Date[] bounds = getActiveThawWindowBounds(nowToronto);
+        return StreamUtils.ofNullable(
+                        repository.findPendingThawMealsForHouseholdBetween(user.getHousehold().getId(), bounds[0], bounds[1]))
+                .filter(meal -> isTargetCookOrUnassigned(meal, user))
+                .map(MealDto::new)
+                .toList();
+    }
+
+    public MealDto markMealAsThawed(Long mealId, CTMUser user) {
+        Meal meal = repository.findById(mealId)
+                .orElseThrow(() -> new NoSuchElementException("Meal with id " + mealId + " not found."));
+        if (user == null || user.getHousehold() == null
+                || !meal.getHousehold().getId().equals(user.getHousehold().getId())) {
+            throw new AccessDeniedException("This meal is not part of your household");
+        }
+        if (!isTargetCookOrUnassigned(meal, user)) {
+            throw new AccessDeniedException("Only the assigned cook can mark this meal as thawed");
+        }
+        meal.setIsThawed(true);
+        return new MealDto(repository.save(meal));
+    }
+
+    private boolean isTargetCookOrUnassigned(Meal meal, CTMUser user) {
+        return meal.getAssignedUser() == null || meal.getAssignedUser().getId().equals(user.getId());
     }
 }

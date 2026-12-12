@@ -83,13 +83,14 @@
                 <i class="pi pi-eye text-[11px]"></i> Voir
               </span>
             </div>
-            <!-- Thawing Required Badge (Top-Left) -->
+            <!-- Thawing Required / Thawed Badge (Top-Left) -->
             @if (meal.isThawingNeeded) {
               <div
-                class="absolute top-2 left-2 z-20 flex items-center justify-center w-7 h-7 bg-blue-500 text-white rounded-full shadow-md ring-2 ring-white dark:ring-surface-800 transition-transform duration-200 hover:scale-110"
-                pTooltip="Décongélation requise la veille"
+                class="absolute top-2 left-2 z-20 flex items-center justify-center w-7 h-7 text-white rounded-full shadow-md ring-2 ring-white dark:ring-surface-800 transition-transform duration-200 hover:scale-110"
+                [ngClass]="meal.isThawed ? 'bg-emerald-500' : 'bg-blue-500'"
+                [pTooltip]="meal.isThawed ? 'Décongélation confirmée ✓' : 'Décongélation requise la veille'"
                 tooltipPosition="top">
-                <i class="pi pi-snowflake text-xs"></i>
+                <i class="pi text-xs" [ngClass]="meal.isThawed ? 'pi-check' : 'pi-snowflake'"></i>
               </div>
             }
             <!-- Chef / Assignee Avatar Badge (Bottom-Right) -->

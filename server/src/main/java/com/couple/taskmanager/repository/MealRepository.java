@@ -30,4 +30,13 @@ public interface MealRepository extends JpaRepository<Meal, Long> {
 
     @Query("SELECT m FROM Meal m WHERE m.date BETWEEN :tomorrowStart AND :tomorrowEnd AND m.isThawingNeeded = true")
     List<Meal> findByDateBetweenAndIsThawingNeededTrue(Date tomorrowStart, Date tomorrowEnd);
+
+    @Query("SELECT m FROM Meal m WHERE m.date BETWEEN :startDate AND :endDate AND m.isThawingNeeded = true AND (m.isThawed IS NULL OR m.isThawed = false)")
+    List<Meal> findPendingThawMealsBetween(@Param("startDate") Date startDate, @Param("endDate") Date endDate);
+
+    @Query("SELECT m FROM Meal m WHERE m.household.id = :householdId AND m.date BETWEEN :startDate AND :endDate AND m.isThawingNeeded = true AND (m.isThawed IS NULL OR m.isThawed = false) ORDER BY m.date ASC")
+    List<Meal> findPendingThawMealsForHouseholdBetween(
+            @Param("householdId") Long householdId,
+            @Param("startDate") Date startDate,
+            @Param("endDate") Date endDate);
 }

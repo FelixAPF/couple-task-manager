@@ -19,6 +19,7 @@ public class MealDto {
     private RecipeDto recipe;
     private HouseholdMemberDto assignedUser;
     private Boolean isThawingNeeded;
+    private Boolean isThawed;
 
     public MealDto(Meal meal){
         this.id = meal.getId();
@@ -26,6 +27,7 @@ public class MealDto {
         this.date = meal.getDate();
         this.recipe = new RecipeDto(meal.getRecipe());
         this.isThawingNeeded = meal.getIsThawingNeeded();
+        this.isThawed = Boolean.TRUE.equals(meal.getIsThawed());
 
         CTMUser user = meal.getAssignedUser();
         if (user != null) {

@@ -54,4 +54,14 @@ public class MealController extends GenericController<Meal, MealDto, MealService
     public List<MealDto> bulkSave(@RequestBody List<Meal> meals, @AuthenticationPrincipal UserDetails userDetails){
         return this.service.createBulk(meals, (CTMUser) userDetails);
     }
+
+    @GetMapping("/pending-thaw")
+    public List<MealDto> getPendingThawMeals(@AuthenticationPrincipal UserDetails userDetails) {
+        return this.service.getPendingThawMeals((CTMUser) userDetails);
+    }
+
+    @PostMapping("/{id}/mark-thawed")
+    public MealDto markMealAsThawed(@PathVariable("id") Long id, @AuthenticationPrincipal UserDetails userDetails) {
+        return this.service.markMealAsThawed(id, (CTMUser) userDetails);
+    }
 }

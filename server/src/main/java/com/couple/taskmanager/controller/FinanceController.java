@@ -1,7 +1,10 @@
 package com.couple.taskmanager.controller;
 
 import com.couple.taskmanager.model.CTMUser;
+import com.couple.taskmanager.model.dto.finance.ApplyCommonExpensePresetResponse;
 import com.couple.taskmanager.model.dto.finance.ApplyPersonalExpensePresetResponse;
+import com.couple.taskmanager.model.dto.finance.CommonExpensePresetDto;
+import com.couple.taskmanager.model.dto.finance.CommonExpensePresetRequest;
 import com.couple.taskmanager.model.dto.finance.CreatePendingTransferRequest;
 import com.couple.taskmanager.model.dto.finance.FinanceMemberDto;
 import com.couple.taskmanager.model.dto.finance.PendingTransferDto;
@@ -67,6 +70,48 @@ public class FinanceController {
     public ResponseEntity<Void> deleteCommonExpense(@PathVariable String id, @AuthenticationPrincipal UserDetails userDetails) {
         CTMUser user = (CTMUser) userDetails;
         financeService.deleteCommonExpense(id, user.getHousehold());
+        return ResponseEntity.ok().build();
+    }
+
+    // --- Common (Household) Expense Presets ---
+
+    @GetMapping("/common-expense-presets")
+    public ResponseEntity<List<CommonExpensePresetDto>> getCommonExpensePresets(@AuthenticationPrincipal UserDetails userDetails) {
+        CTMUser user = (CTMUser) userDetails;
+        return ResponseEntity.ok(financeService.getCommonExpensePresets(user));
+    }
+
+    @PostMapping("/common-expense-presets")
+    public ResponseEntity<CommonExpensePresetDto> createCommonExpensePreset(
+            @RequestBody CommonExpensePresetRequest request,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        CTMUser user = (CTMUser) userDetails;
+        return ResponseEntity.ok(financeService.createCommonExpensePreset(request, user));
+    }
+
+    @PutMapping("/common-expense-presets/{id}")
+    public ResponseEntity<CommonExpensePresetDto> updateCommonExpensePreset(
+            @PathVariable String id,
+            @RequestBody CommonExpensePresetRequest request,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        CTMUser user = (CTMUser) userDetails;
+        return ResponseEntity.ok(financeService.updateCommonExpensePreset(id, request, user));
+    }
+
+    @PostMapping("/common-expense-presets/{id}/apply")
+    public ResponseEntity<ApplyCommonExpensePresetResponse> applyCommonExpensePreset(
+            @PathVariable String id,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        CTMUser user = (CTMUser) userDetails;
+        return ResponseEntity.ok(financeService.applyCommonExpensePreset(id, user));
+    }
+
+    @DeleteMapping("/common-expense-presets/{id}")
+    public ResponseEntity<Void> deleteCommonExpensePreset(
+            @PathVariable String id,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        CTMUser user = (CTMUser) userDetails;
+        financeService.deleteCommonExpensePreset(id, user);
         return ResponseEntity.ok().build();
     }
 

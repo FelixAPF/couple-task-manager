@@ -29,6 +29,7 @@ import java.util.stream.Collectors;
 public class FinanceService {
 
     private final CommonExpenseRepository commonExpenseRepository;
+    private final CommonExpensePresetRepository commonExpensePresetRepository;
     private final BankAccountRepository bankAccountRepository;
     private final SubAccountRepository subAccountRepository;
     private final PersonalExpenseRepository personalExpenseRepository;
@@ -446,6 +447,199 @@ public class FinanceService {
     private String normalizeColor(String color) {
         if (color == null || color.trim().isEmpty()) return "#6366f1";
         return color.trim();
+    }
+
+    // --- Common (Household) Expense Presets ---
+
+    @Transactional(readOnly = true)
+    public List<CommonExpensePresetDto> getCommonExpensePresets(CTMUser user) {
+        Household household = requireUserHousehold(user);
+        return commonExpensePresetRepository.findByHouseholdIdOrderByCreatedAtAsc(household.getId())
+                .stream()
+                .map(this::toCommonPresetDto)
+                .collect(Collectors.toList());
+    }
+
+    @Transactional
+    public CommonExpensePresetDto createCommonExpensePreset(CommonExpensePresetRequest req, CTMUser user) {
+        Household household = requireUserHousehold(user);
+        if (req == null || req.getName() == null || req.getName().trim().isEmpty()) {
+            throw new IllegalArgumentException("Le nom du preset est requis");
+        }
+
+        deactivateAllCommonPresets(household.getId());
+
+        CommonExpensePreset preset = new CommonExpensePreset();
+        preset.setHousehold(household);
+        preset.setName(req.getName().trim());
+        preset.setEmoji(req.getEmoji() != null && !req.getEmoji().trim().isEmpty() ? req.getEmoji().trim() : "🏡");
+        preset.setColor(req.getColor() != null && !req.getColor().trim().isEmpty() ? req.getColor().trim() : "#10b981");
+        preset.setDescription(req.getDescription() != null ? req.getDescription().trim() : null);
+        preset.setIsActive(true);
+
+        if (req.getItems() != null && !req.getItems().isEmpty()) {
+            populateCommonPresetFromDtoItems(preset, req.getItems());
+        } else {
+            List<CommonExpense> currentExpenses = commonExpenseRepository.findByHouseholdIdOrderByOrderIndexAsc(household.getId());
+            snapshotCurrentCommonExpensesToPreset(preset, currentExpenses);
+        }
+
+        return toCommonPresetDto(commonExpensePresetRepository.save(preset));
+    }
+
+    @Transactional
+    public CommonExpensePresetDto updateCommonExpensePreset(String id, CommonExpensePresetRequest req, CTMUser user) {
+        Household household = requireUserHousehold(user);
+        CommonExpensePreset preset = commonExpensePresetRepository.findById(id)
+                .orElseThrow(NoSuchElementException::new);
+        if (!preset.getHousehold().getId().equals(household.getId())) {
+            throw new AccessDeniedException("Unauthorized access to household expense preset");
+        }
+        if (req.getName() != null) {
+            String trimmed = req.getName().trim();
+            if (trimmed.isEmpty()) {
+                throw new IllegalArgumentException("Le nom du preset est requis");
+            }
+            preset.setName(trimmed);
+        }
+        if (req.getEmoji() != null) {
+            preset.setEmoji(req.getEmoji().trim().isEmpty() ? "🏡" : req.getEmoji().trim());
+        }
+        if (req.getColor() != null) {
+            preset.setColor(req.getColor().trim().isEmpty() ? "#10b981" : req.getColor().trim());
+        }
+        if (req.getDescription() != null) {
+            preset.setDescription(req.getDescription().trim());
+        }
+        if (Boolean.TRUE.equals(req.getOverwriteWithCurrent())) {
+            preset.getItems().clear();
+            List<CommonExpense> currentExpenses = commonExpenseRepository.findByHouseholdIdOrderByOrderIndexAsc(household.getId());
+            snapshotCurrentCommonExpensesToPreset(preset, currentExpenses);
+        } else if (req.getItems() != null) {
+            preset.getItems().clear();
+            populateCommonPresetFromDtoItems(preset, req.getItems());
+        }
+
+        return toCommonPresetDto(commonExpensePresetRepository.save(preset));
+    }
+
+    @Transactional
+    public ApplyCommonExpensePresetResponse applyCommonExpensePreset(String id, CTMUser user) {
+        Household household = requireUserHousehold(user);
+        CommonExpensePreset preset = commonExpensePresetRepository.findById(id)
+                .orElseThrow(NoSuchElementException::new);
+        if (!preset.getHousehold().getId().equals(household.getId())) {
+            throw new AccessDeniedException("Unauthorized access to household expense preset");
+        }
+
+        deactivateAllCommonPresets(household.getId());
+        preset.setIsActive(true);
+        commonExpensePresetRepository.save(preset);
+
+        List<CommonExpense> existing = commonExpenseRepository.findByHouseholdId(household.getId());
+        if (!existing.isEmpty()) {
+            commonExpenseRepository.deleteAll(existing);
+            commonExpenseRepository.flush();
+        }
+
+        List<CommonExpense> clonedExpenses = new ArrayList<>();
+        List<CommonExpensePresetItem> items = preset.getItems() != null ? preset.getItems() : List.of();
+        for (int i = 0; i < items.size(); i++) {
+            CommonExpensePresetItem item = items.get(i);
+            CommonExpense exp = new CommonExpense();
+            exp.setHousehold(household);
+            exp.setName(item.getName());
+            exp.setAmount(item.getAmount());
+            exp.setSplitType(item.getSplitType() != null ? item.getSplitType() : "EQUAL");
+            exp.setTargetFund(item.getTargetFund() != null ? item.getTargetFund() : TargetFund.NONE);
+            exp.setColor(item.getColor() != null ? item.getColor() : "#10b981");
+            exp.setOrderIndex(item.getOrderIndex() != null ? item.getOrderIndex() : i);
+            clonedExpenses.add(exp);
+        }
+
+        List<CommonExpense> saved = commonExpenseRepository.saveAll(clonedExpenses);
+        return new ApplyCommonExpensePresetResponse(preset.getId(), saved);
+    }
+
+    @Transactional
+    public void deleteCommonExpensePreset(String id, CTMUser user) {
+        Household household = requireUserHousehold(user);
+        CommonExpensePreset preset = commonExpensePresetRepository.findById(id)
+                .orElseThrow(NoSuchElementException::new);
+        if (!preset.getHousehold().getId().equals(household.getId())) {
+            throw new AccessDeniedException("Unauthorized access to household expense preset");
+        }
+        commonExpensePresetRepository.delete(preset);
+    }
+
+    private Household requireUserHousehold(CTMUser user) {
+        if (user == null || user.getHousehold() == null) {
+            throw new AccessDeniedException("User does not belong to a household");
+        }
+        return user.getHousehold();
+    }
+
+    private void deactivateAllCommonPresets(Long householdId) {
+        List<CommonExpensePreset> all = commonExpensePresetRepository.findByHouseholdIdOrderByCreatedAtAsc(householdId);
+        for (CommonExpensePreset p : all) {
+            if (Boolean.TRUE.equals(p.getIsActive())) {
+                p.setIsActive(false);
+                commonExpensePresetRepository.save(p);
+            }
+        }
+    }
+
+    private void snapshotCurrentCommonExpensesToPreset(CommonExpensePreset preset, List<CommonExpense> expenses) {
+        for (int i = 0; i < expenses.size(); i++) {
+            CommonExpense src = expenses.get(i);
+            CommonExpensePresetItem item = new CommonExpensePresetItem();
+            item.setPreset(preset);
+            item.setName(src.getName());
+            item.setAmount(src.getAmount() != null ? src.getAmount() : 0.0);
+            item.setSplitType(src.getSplitType() != null ? src.getSplitType() : "EQUAL");
+            item.setTargetFund(src.getTargetFund() != null ? src.getTargetFund() : TargetFund.NONE);
+            item.setColor(src.getColor() != null ? src.getColor() : "#10b981");
+            item.setOrderIndex(src.getOrderIndex() != null ? src.getOrderIndex() : i);
+            preset.getItems().add(item);
+        }
+    }
+
+    private void populateCommonPresetFromDtoItems(CommonExpensePreset preset, List<CommonExpensePresetItemDto> items) {
+        for (int i = 0; i < items.size(); i++) {
+            CommonExpensePresetItemDto src = items.get(i);
+            CommonExpensePresetItem item = new CommonExpensePresetItem();
+            item.setPreset(preset);
+            item.setName(src.getName() != null ? src.getName() : "Dépense commune");
+            item.setAmount(src.getAmount() != null ? src.getAmount() : 0.0);
+            item.setSplitType(src.getSplitType() != null ? src.getSplitType() : "EQUAL");
+            item.setTargetFund(src.getTargetFund() != null ? src.getTargetFund() : TargetFund.NONE);
+            item.setColor(src.getColor() != null ? src.getColor() : "#10b981");
+            item.setOrderIndex(src.getOrderIndex() != null ? src.getOrderIndex() : i);
+            preset.getItems().add(item);
+        }
+    }
+
+    private CommonExpensePresetDto toCommonPresetDto(CommonExpensePreset preset) {
+        CommonExpensePresetDto dto = new CommonExpensePresetDto();
+        dto.setId(preset.getId());
+        dto.setName(preset.getName());
+        dto.setEmoji(preset.getEmoji() != null && !preset.getEmoji().isEmpty() ? preset.getEmoji() : "🏡");
+        dto.setColor(preset.getColor() != null && !preset.getColor().isEmpty() ? preset.getColor() : "#10b981");
+        dto.setDescription(preset.getDescription());
+        dto.setIsActive(Boolean.TRUE.equals(preset.getIsActive()));
+        List<CommonExpensePresetItemDto> itemDtos = (preset.getItems() != null ? preset.getItems() : List.<CommonExpensePresetItem>of())
+                .stream()
+                .map(CommonExpensePresetItemDto::new)
+                .collect(Collectors.toList());
+        dto.setItems(itemDtos);
+        dto.setItemCount(itemDtos.size());
+        double totalMonthly = itemDtos.stream()
+                .mapToDouble(item -> item.getAmount() != null ? item.getAmount() : 0.0)
+                .sum();
+        dto.setTotalMonthly(Math.round(totalMonthly * 100.0) / 100.0);
+        dto.setCreatedAt(preset.getCreatedAt());
+        dto.setUpdatedAt(preset.getUpdatedAt());
+        return dto;
     }
 
     public PaycheckConfig getPaycheckConfig(CTMUser user) {

@@ -301,7 +301,15 @@
               <i class="pi pi-home text-lg"></i>
             </div>
             <div>
-              <h3 class="font-bold text-base text-surface-900 dark:text-surface-100 m-0">{{ 'finance.household-expenses' | translate }}</h3>
+              <div class="flex items-center gap-2 flex-wrap">
+                <h3 class="font-bold text-base text-surface-900 dark:text-surface-100 m-0">{{ 'finance.household-expenses' | translate }}</h3>
+                @if (activeCommonPreset(); as preset) {
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/50">
+                    <span>{{ preset.emoji }}</span>
+                    <span>{{ preset.name }}</span>
+                  </span>
+                }
+              </div>
               <span class="text-xs text-surface-400">{{ financeService.commonExpenses().length }} {{ 'finance.expenses' | translate }}</span>
             </div>
           </div>

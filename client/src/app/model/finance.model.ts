@@ -105,6 +105,44 @@ export interface ApplyPersonalExpensePresetResponse {
   expenses: PersonalExpense[];
 }
 
+export interface CommonExpensePresetItem {
+  id?: string;
+  name: string;
+  amount: number;
+  splitType: string;
+  targetFund?: 'GROCERY' | 'HOUSEHOLD' | 'ELECTRICITY' | 'NONE';
+  color?: string;
+  orderIndex?: number;
+}
+
+export interface CommonExpensePreset {
+  id: string;
+  name: string;
+  emoji: string;
+  color: string;
+  description?: string;
+  isActive: boolean;
+  itemCount: number;
+  totalMonthly: number;
+  items: CommonExpensePresetItem[];
+  createdAt?: Date | string;
+  updatedAt?: Date | string;
+}
+
+export interface CommonExpensePresetRequest {
+  name?: string;
+  emoji?: string;
+  color?: string;
+  description?: string;
+  overwriteWithCurrent?: boolean;
+  items?: CommonExpensePresetItem[];
+}
+
+export interface ApplyCommonExpensePresetResponse {
+  appliedPresetId: string;
+  expenses: CommonExpense[];
+}
+
 export interface GroceryFund {
   id?: string;
   householdId?: string;

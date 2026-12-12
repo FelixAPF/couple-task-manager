@@ -69,6 +69,10 @@ export class FinanceDashboardComponent implements OnInit {
     this.financeService.personalExpensePresets().find((p) => p.isActive) || null
   );
 
+  activeCommonPreset = computed(() =>
+    this.financeService.commonExpensePresets().find((p) => p.isActive) || null
+  );
+
   showSetupDialog: boolean = false;
   setupDialogMessage: string = '';
   setupConfirmLabel: string = '';

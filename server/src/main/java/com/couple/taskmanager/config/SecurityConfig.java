@@ -18,6 +18,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -62,19 +63,11 @@ public class SecurityConfig {
                 .authorizeHttpRequests(request -> request
                         .requestMatchers("/auth/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/version/**").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/version/**").access((authentication, context) -> {
-                            String headerKey = context.getRequest().getHeader("X-Deploy-Key");
-                            boolean validDeployKey = versionDeployKey != null
-                                    && !versionDeployKey.isBlank()
-                                    && headerKey != null
-                                    && MessageDigest.isEqual(
-                                            versionDeployKey.getBytes(StandardCharsets.UTF_8),
-                                            headerKey.getBytes(StandardCharsets.UTF_8));
-                            boolean isAdmin = authentication.get().isAuthenticated()
-                                    && authentication.get().getAuthorities().stream()
-                                            .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
-                            return new AuthorizationDecision(validDeployKey || isAdmin);
-                        })
+                        .requestMatchers(HttpMethod.POST, "/version/**").access((authentication, context) ->
+                                new AuthorizationDecision(isVersionUpdateAuthorized(
+                                        authentication.get(),
+                                        context.getRequest().getHeader("X-Deploy-Key"),
+                                        versionDeployKey)))
                         .requestMatchers("/image/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/files/**").permitAll()
                         .anyRequest().authenticated())
@@ -83,6 +76,21 @@ public class SecurityConfig {
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
 
         return http.build();
+    }
+
+    static boolean isVersionUpdateAuthorized(Authentication authentication, String headerKey, String configuredDeployKey) {
+        String expectedKey = configuredDeployKey == null ? "" : configuredDeployKey.trim();
+        String providedKey = headerKey == null ? "" : headerKey.trim();
+        boolean validDeployKey = !expectedKey.isEmpty()
+                && !providedKey.isEmpty()
+                && MessageDigest.isEqual(
+                        expectedKey.getBytes(StandardCharsets.UTF_8),
+                        providedKey.getBytes(StandardCharsets.UTF_8));
+        boolean isAdmin = authentication != null
+                && authentication.isAuthenticated()
+                && authentication.getAuthorities().stream()
+                        .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()) || "ADMIN".equals(a.getAuthority()));
+        return validDeployKey || isAdmin;
     }
 
     @Bean

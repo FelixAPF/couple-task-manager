@@ -26,6 +26,7 @@ import { ConfirmationService, MessageService } from 'primeng/api';
 import { BlindBoxService } from '../../service/blind-box.service';
 import { FileService } from '../../service/file-upload.service';
 import { HouseholdService } from '../../service/household.service';
+import { AdminService } from '../../service/admin.service';
 import {
   BlindBoxRarity,
   BlindBoxItem,
@@ -33,7 +34,6 @@ import {
   BlindBoxCollection,
   CardEffectType,
 } from '../../model/blind-box.model';
-import { HouseholdMember } from '../../model/household';
 import { SoundService } from '../../service/sound.service';
 import { Subscription } from 'rxjs';
 
@@ -66,6 +66,7 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
   private blindBoxService = inject(BlindBoxService);
   private fileService = inject(FileService);
   private householdService = inject(HouseholdService);
+  private adminService = inject(AdminService);
   private soundService = inject(SoundService);
   private messageService = inject(MessageService);
   private confirmationService = inject(ConfirmationService);
@@ -79,7 +80,7 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
   draggedItem: BlindBoxItem | null = null;
   hoveredRarityId: number | null = null;
   keys: BlindBoxKey[] = [];
-  householdMembers: HouseholdMember[] = [];
+  householdMembers: { id: number; name: string }[] = [];
   partnerInspectionEnabled = false;
   showPreviewDialog = false;
   previewItem: BlindBoxItem | null = null;
@@ -380,10 +381,23 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
       .subscribe((enabled) => (this.partnerInspectionEnabled = enabled));
     this.loadCollections();
 
-    this.householdService.retrieveHousehold().subscribe((hh) => {
-      if (hh?.members) {
-        this.householdMembers = hh.members;
-      }
+    this.adminService.getUsers().subscribe({
+      next: (users) => {
+        this.householdMembers = (users || []).map((u) => ({
+          id: u.id,
+          name: `${u.name || u.email}${u.householdName ? ' (' + u.householdName + ')' : ''}`,
+        }));
+      },
+      error: () => {
+        this.householdService.retrieveHousehold().subscribe((hh) => {
+          if (hh?.members) {
+            this.householdMembers = hh.members.map((m) => ({
+              id: m.id,
+              name: m.name || m.email,
+            }));
+          }
+        });
+      },
     });
   }
 

@@ -17,6 +17,8 @@ public interface ShoppingItemRepository extends JpaRepository<ShoppingItem, Long
 
     Optional<ShoppingItem> findByIdAndHouseholdId(Long id, Long householdId);
     List<ShoppingItem> findAllByHouseholdId(Long householdId);
+    long countByHouseholdId(Long householdId);
+    long countByBoughtFalse();
     boolean existsByIdAndHouseholdId(Long id, Long householdId);
     @Modifying
     @Transactional

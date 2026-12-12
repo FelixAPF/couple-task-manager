@@ -1,28 +1,95 @@
 package com.couple.taskmanager.controller;
 
+import com.couple.taskmanager.model.CTMUser;
 import com.couple.taskmanager.model.dto.AdminMetricDto;
+import com.couple.taskmanager.model.dto.admin.*;
 import com.couple.taskmanager.service.AdminService;
+import com.couple.taskmanager.service.BlindBoxService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/admin")
+@PreAuthorize("hasRole('ADMIN')")
 public class AdminController {
 
     private final AdminService adminService;
+    private final BlindBoxService blindBoxService;
 
-    public AdminController(AdminService adminService) {
+    public AdminController(AdminService adminService, BlindBoxService blindBoxService) {
         this.adminService = adminService;
+        this.blindBoxService = blindBoxService;
     }
 
-    @PreAuthorize("hasRole('ADMIN')")
     @GetMapping("/metrics")
     public ResponseEntity<List<AdminMetricDto>> getMetrics() {
         return ResponseEntity.ok(adminService.getHouseholdMetrics());
+    }
+
+    @GetMapping("/overview")
+    public ResponseEntity<AdminOverviewDto> getOverview() {
+        return ResponseEntity.ok(adminService.getOverview());
+    }
+
+    @GetMapping("/households")
+    public ResponseEntity<List<AdminHouseholdDto>> getHouseholds() {
+        return ResponseEntity.ok(adminService.getHouseholds());
+    }
+
+    @PatchMapping("/households/{id}/modules")
+    public ResponseEntity<AdminHouseholdDto> updateHouseholdModules(
+            @PathVariable Long id,
+            @RequestBody AdminHouseholdModulesRequest request) {
+        return ResponseEntity.ok(adminService.updateHouseholdModules(id, request));
+    }
+
+    @PostMapping("/households/{id}/regenerate-join-key")
+    public ResponseEntity<AdminHouseholdDto> regenerateHouseholdJoinKey(@PathVariable Long id) {
+        return ResponseEntity.ok(adminService.regenerateHouseholdJoinKey(id));
+    }
+
+    @GetMapping("/users")
+    public ResponseEntity<List<AdminUserDto>> getUsers() {
+        return ResponseEntity.ok(adminService.getUsers());
+    }
+
+    @PatchMapping("/users/{id}/role")
+    public ResponseEntity<AdminUserDto> updateUserRole(
+            @PathVariable Long id,
+            @RequestBody AdminRoleUpdateRequest request,
+            @AuthenticationPrincipal CTMUser actor) {
+        return ResponseEntity.ok(adminService.updateUserRole(id, request.getRole(), actor));
+    }
+
+    @PostMapping("/users/{id}/reward-points")
+    public ResponseEntity<AdminUserDto> adjustRewardPoints(
+            @PathVariable Long id,
+            @RequestBody AdminRewardPointsRequest request) {
+        return ResponseEntity.ok(adminService.adjustUserRewardPoints(id, request.getDelta()));
+    }
+
+    @DeleteMapping("/users/{id}/sessions")
+    public ResponseEntity<AdminActionResultDto> revokeUserSessions(@PathVariable Long id) {
+        return ResponseEntity.ok(adminService.revokeUserSessions(id));
+    }
+
+    @PostMapping("/notifications/broadcast")
+    public ResponseEntity<AdminActionResultDto> sendBroadcast(@RequestBody AdminBroadcastRequest request) {
+        return ResponseEntity.ok(adminService.sendBroadcastNotification(request));
+    }
+
+    @PostMapping("/maintenance/cleanup-tokens")
+    public ResponseEntity<AdminActionResultDto> cleanupExpiredTokens() {
+        return ResponseEntity.ok(adminService.cleanupExpiredTokens());
+    }
+
+    @PutMapping("/settings/partner-inspection")
+    public ResponseEntity<Void> togglePartnerInspection(@RequestParam boolean enabled) {
+        blindBoxService.setPartnerInspectionAllowed(enabled);
+        return ResponseEntity.ok().build();
     }
 }

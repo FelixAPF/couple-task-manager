@@ -85,7 +85,7 @@ public class BlindBoxAdminController {
     }
 
     @PostMapping("/keys/{id}/activate")
-    public ResponseEntity<Void> changeActivateStatus(@PathVariable Long id, Boolean activateValue){
+    public ResponseEntity<Void> changeActivateStatus(@PathVariable Long id) {
         blindBoxService.changeActivationKeyStatus(id);
         return ResponseEntity.ok().build();
     }
@@ -98,9 +98,13 @@ public class BlindBoxAdminController {
 
 
     @PostMapping("/grant-key")
-    public ResponseEntity<Void> grantKey(@RequestParam Long userId, @RequestParam Long keyId, @RequestParam int quantity, @AuthenticationPrincipal AuthenticationPrincipal principal) {
+    public ResponseEntity<Void> grantKey(
+            @RequestParam Long userId,
+            @RequestParam Long keyId,
+            @RequestParam int quantity,
+            @AuthenticationPrincipal CTMUser principal) {
         blindBoxService.grantKeyToUser(userId, keyId, quantity);
-        blindBoxService.notifyUserOfAddedKey(userId, keyId, quantity, (CTMUser) principal);
+        blindBoxService.notifyUserOfAddedKey(userId, keyId, quantity, principal);
         return ResponseEntity.ok().build();
     }
 

@@ -13,6 +13,7 @@ public interface DeviceTokenRepository extends JpaRepository<DeviceToken, Long> 
     List<DeviceToken> findAllByUser(CTMUser user);
     List<DeviceToken> findAllByUserIn(List<CTMUser> users);
     Optional<DeviceToken> findByToken(String token);
+    long countByUserId(Long userId);
 
     @Modifying
     @Transactional

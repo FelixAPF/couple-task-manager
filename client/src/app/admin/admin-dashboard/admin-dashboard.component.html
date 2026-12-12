@@ -1,80 +1,569 @@
-<div class="p-6 h-full flex flex-col">
-  <div class="flex justify-between items-center mb-6">
-    <h1 class="text-3xl font-bold text-gray-800 dark:text-white m-0">{{'admin.dashboard'|translate}}</h1>
-    <p-button label="Gérer les Blind Boxes & Collections" icon="pi pi-gift" routerLink="/admin/blind-boxes" [rounded]="true" severity="warn" styleClass="font-bold shadow-md"></p-button>
+<p-toast></p-toast>
+<p-confirmdialog></p-confirmdialog>
+
+<div class="max-w-7xl mx-auto px-3 sm:px-6 py-5 space-y-6">
+  <!-- Header -->
+  <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-3xl p-5 shadow-sm">
+    <div>
+      <div class="flex items-center gap-2.5">
+        <span class="w-10 h-10 rounded-2xl bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+          <i class="pi pi-shield text-lg"></i>
+        </span>
+        <div>
+          <h1 class="text-2xl sm:text-3xl font-extrabold text-surface-900 dark:text-surface-50 m-0">
+            {{ 'admin.dashboard' | translate }}
+          </h1>
+          <p class="text-xs sm:text-sm text-surface-500 dark:text-surface-400 m-0">
+            Gestion des foyers, utilisateurs, notifications et état du serveur
+            @if (overview?.appVersion) {
+              <span class="ml-1.5 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/50 dark:text-emerald-300">
+                v{{ overview?.appVersion }}
+              </span>
+            }
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2.5">
+      <p-button
+        label="Actualiser"
+        icon="pi pi-refresh"
+        [outlined]="true"
+        [rounded]="true"
+        [loading]="loading"
+        (click)="loadAll()">
+      </p-button>
+      <p-button
+        label="Blind Boxes & Pokédex"
+        icon="pi pi-gift"
+        routerLink="/admin/blind-boxes"
+        [rounded]="true"
+        severity="warn"
+        styleClass="font-bold shadow-sm">
+      </p-button>
+    </div>
   </div>
 
-  <div class="card bg-white dark:bg-gray-800 shadow-xl rounded-lg p-6 flex-grow overflow-hidden flex flex-col">
-    @if (metrics.length === 0) {
-      <div class="text-center py-10 text-gray-500 flex-grow flex items-center justify-center">
-        Loading metrics or no households available...
-      </div>
-    }
+  <!-- Navigation Tabs -->
+  <div class="flex flex-wrap gap-2 bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-2xl p-2 shadow-sm">
+    <button
+      type="button"
+      (click)="activeTab = 'overview'"
+      class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer border-0"
+      [ngClass]="activeTab === 'overview'
+        ? 'bg-indigo-600 text-white shadow-sm'
+        : 'bg-transparent text-surface-600 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800'">
+      <i class="pi pi-chart-bar"></i>
+      <span>Vue d'ensemble</span>
+    </button>
 
-    @if (metrics.length > 0) {
-      <div class="flex-grow">
-        <p-table
-          [value]="metrics"
-          dataKey="householdName"
-          rowExpandMode="single"
-          (onRowExpand)="onRowExpand($event)"
-          [paginator]="true"
-          [rows]="25"
-          [showCurrentPageReport]="true"
-          currentPageReportTemplate="Showing {first} to {last} of {totalRecords} entries"
-          [rowsPerPageOptions]="[10, 25, 50]"
-          styleClass="p-datatable-lg custom-mobile-table">
-          <ng-template #header>
-            <tr>
-              <th style="width: 3rem"></th>
-              <th pSortableColumn="householdName" class="text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-900 border-b dark:border-gray-700 font-semibold py-4">
-                Household Name <p-sorticon field="householdName"></p-sorticon>
-              </th>
-              <th pSortableColumn="numberOfUsers" class="text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-900 border-b dark:border-gray-700 font-semibold py-4 w-1/4 hidden md:table-cell">
-                Users <p-sorticon field="numberOfUsers"></p-sorticon>
-              </th>
-              <th pSortableColumn="numberOfRecipes" class="text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-900 border-b dark:border-gray-700 font-semibold py-4 w-1/4 hidden md:table-cell">
-                Recipes <p-sorticon field="numberOfRecipes"></p-sorticon>
-              </th>
-            </tr>
-          </ng-template>
-          <ng-template #body let-metric let-expanded="expanded">
-            <tr class="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors duration-200 cursor-pointer">
-              <td class="border-b dark:border-gray-700 py-4">
-                <p-button type="button" [pRowToggler]="metric" [icon]="expanded ? 'pi pi-chevron-down' : 'pi pi-chevron-right'" [text]="true" [rounded]="true"></p-button>
-              </td>
-              <td class="border-b dark:border-gray-700 py-4">
-                <span class="md:hidden font-bold text-gray-500 dark:text-gray-400 block mb-1">Household</span>
-                <span class="text-gray-800 dark:text-gray-200 font-medium">{{ metric.householdName }}</span>
-              </td>
-              <td class="border-b dark:border-gray-700 py-4 hidden md:table-cell">
-                <span class="inline-flex items-center justify-center px-3 py-1 rounded-full text-sm font-bold bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200 shadow-sm min-w-[3rem]">
-                  {{ metric.numberOfUsers }}
-                </span>
-              </td>
-              <td class="border-b dark:border-gray-700 py-4 hidden md:table-cell">
-                <span class="inline-flex items-center justify-center px-3 py-1 rounded-full text-sm font-bold bg-pink-100 text-pink-800 dark:bg-pink-900 dark:text-pink-200 shadow-sm min-w-[3rem]">
-                  {{ metric.numberOfRecipes }}
-                </span>
-              </td>
-            </tr>
-          </ng-template>
-          <ng-template #rowexpansion let-metric>
-            <tr>
-              <td colspan="4" class="p-4 bg-gray-50 dark:bg-gray-900/50">
-                <div class="p-4 border rounded-lg border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-inner">
-                  <h5 class="text-lg font-semibold mb-4 text-center text-gray-700 dark:text-gray-300">
-                    Stats for {{ metric.householdName }}
-                  </h5>
-                  <div class="h-64 relative">
-                    <p-chart type="bar" [data]="expandedChartData" [options]="chartOptions"></p-chart>
+    <button
+      type="button"
+      (click)="activeTab = 'households'"
+      class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer border-0"
+      [ngClass]="activeTab === 'households'
+        ? 'bg-indigo-600 text-white shadow-sm'
+        : 'bg-transparent text-surface-600 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800'">
+      <i class="pi pi-home"></i>
+      <span>Foyers ({{ households.length }})</span>
+    </button>
+
+    <button
+      type="button"
+      (click)="activeTab = 'users'"
+      class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer border-0"
+      [ngClass]="activeTab === 'users'
+        ? 'bg-indigo-600 text-white shadow-sm'
+        : 'bg-transparent text-surface-600 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800'">
+      <i class="pi pi-users"></i>
+      <span>Utilisateurs ({{ users.length }})</span>
+    </button>
+
+    <button
+      type="button"
+      (click)="activeTab = 'system'"
+      class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer border-0"
+      [ngClass]="activeTab === 'system'
+        ? 'bg-indigo-600 text-white shadow-sm'
+        : 'bg-transparent text-surface-600 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800'">
+      <i class="pi pi-bell"></i>
+      <span>Notifications & Système</span>
+    </button>
+  </div>
+
+  <!-- TAB 1: OVERVIEW -->
+  @if (activeTab === 'overview' && overview) {
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+      <div class="stat-card">
+        <span class="stat-label">Foyers</span>
+        <span class="stat-value text-indigo-600 dark:text-indigo-400">{{ overview.totalHouseholds }}</span>
+        <span class="stat-sub">{{ overview.totalUsers }} utilisateurs · {{ overview.totalAdmins }} admin(s)</span>
+      </div>
+
+      <div class="stat-card">
+        <span class="stat-label">Recettes & Repas</span>
+        <span class="stat-value text-pink-600 dark:text-pink-400">{{ overview.totalRecipes }}</span>
+        <span class="stat-sub">{{ overview.totalMeals }} repas planifiés</span>
+      </div>
+
+      <div class="stat-card">
+        <span class="stat-label">Tâches & Épicerie</span>
+        <span class="stat-value text-amber-600 dark:text-amber-400">{{ overview.totalTasks }}</span>
+        <span class="stat-sub">{{ overview.pendingShoppingItems }} / {{ overview.totalShoppingItems }} items à acheter</span>
+      </div>
+
+      <div class="stat-card">
+        <span class="stat-label">Sessions & Push</span>
+        <span class="stat-value text-emerald-600 dark:text-emerald-400">{{ overview.activeRefreshSessions }}</span>
+        <span class="stat-sub">{{ overview.registeredPushDevices }} appareil(s) push</span>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <!-- Activity Chart -->
+      <div class="lg:col-span-2 bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-3xl p-5 shadow-sm">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="text-lg font-bold text-surface-900 dark:text-surface-50 m-0">
+            Activité par foyer
+          </h2>
+          <span class="text-xs text-surface-400">Top 10 foyers</span>
+        </div>
+        <div class="h-72 relative">
+          @if (activityChartData) {
+            <p-chart type="bar" [data]="activityChartData" [options]="chartOptions"></p-chart>
+          }
+        </div>
+      </div>
+
+      <!-- System Health & Counters -->
+      <div class="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-3xl p-5 shadow-sm space-y-4">
+        <h2 class="text-lg font-bold text-surface-900 dark:text-surface-50 m-0">
+          Santé & Modules globaux
+        </h2>
+
+        <div class="space-y-2.5 text-sm">
+          <div class="flex items-center justify-between py-2 border-b border-surface-100 dark:border-surface-800">
+            <span class="text-surface-600 dark:text-surface-300">Version serveur</span>
+            <span class="font-bold text-surface-900 dark:text-surface-50">v{{ overview.appVersion || 'N/A' }}</span>
+          </div>
+          <div class="flex items-center justify-between py-2 border-b border-surface-100 dark:border-surface-800">
+            <span class="text-surface-600 dark:text-surface-300">Firebase Push</span>
+            <p-tag
+              [value]="overview.firebaseConfigured ? 'Actif' : 'Inactif'"
+              [severity]="overview.firebaseConfigured ? 'success' : 'danger'">
+            </p-tag>
+          </div>
+          <div class="flex items-center justify-between py-2 border-b border-surface-100 dark:border-surface-800">
+            <span class="text-surface-600 dark:text-surface-300">Gemini AI</span>
+            <p-tag
+              [value]="overview.geminiConfigured ? 'Configuré' : 'Absent'"
+              [severity]="overview.geminiConfigured ? 'success' : 'warn'">
+            </p-tag>
+          </div>
+          <div class="flex items-center justify-between py-2 border-b border-surface-100 dark:border-surface-800">
+            <span class="text-surface-600 dark:text-surface-300">Lettres / Reçus / Blind Box</span>
+            <span class="font-semibold text-surface-900 dark:text-surface-50">
+              {{ overview.totalLetters }} / {{ overview.totalReceipts }} / {{ overview.totalBlindBoxUnlocks }}
+            </span>
+          </div>
+          <div class="flex items-center justify-between pt-2">
+            <div>
+              <div class="font-semibold text-surface-800 dark:text-surface-100">Inspection Pokédex partenaire</div>
+              <div class="text-xs text-surface-400">Autoriser à voir les cartes du partenaire</div>
+            </div>
+            <p-toggleswitch
+              [ngModel]="overview.partnerInspectionAllowed"
+              (ngModelChange)="onTogglePartnerInspection($event)">
+            </p-toggleswitch>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- TAB 2: HOUSEHOLDS -->
+  @if (activeTab === 'households') {
+    <div class="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-3xl p-5 shadow-sm space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h2 class="text-lg font-bold text-surface-900 dark:text-surface-50 m-0">
+          Foyers & Modules activés
+        </h2>
+        <input
+          type="text"
+          pInputText
+          [(ngModel)]="householdSearch"
+          placeholder="Rechercher un foyer, membre ou clé..."
+          class="w-full sm:w-80" />
+      </div>
+
+      <div class="space-y-3">
+        @for (h of filteredHouseholds; track h.id) {
+          <div class="border border-surface-200 dark:border-surface-800 rounded-2xl overflow-hidden">
+            <div
+              class="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3 bg-surface-50/60 dark:bg-surface-800/40 cursor-pointer"
+              (click)="toggleHouseholdExpand(h.id)">
+              <div class="flex items-center gap-3">
+                <i
+                  class="pi text-surface-400"
+                  [ngClass]="expandedHouseholdId === h.id ? 'pi-chevron-down' : 'pi-chevron-right'">
+                </i>
+                <div>
+                  <div class="font-bold text-surface-900 dark:text-surface-50 text-base">
+                    {{ h.name || 'Sans nom' }}
+                    <span class="text-xs font-normal text-surface-400 ml-1">#{{ h.id }}</span>
+                  </div>
+                  <div class="text-xs text-surface-500 dark:text-surface-400 flex flex-wrap gap-2 mt-0.5">
+                    <span>{{ h.usersCount }} membres</span>
+                    <span>· {{ h.recipesCount }} recettes</span>
+                    <span>· {{ h.tasksCount }} tâches</span>
+                    <span>· {{ h.mealsCount }} repas</span>
+                    <span>· {{ h.shoppingItemsCount }} épicerie</span>
                   </div>
                 </div>
-              </td>
-            </tr>
-          </ng-template>
-        </p-table>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2" (click)="$event.stopPropagation()">
+                <code class="text-xs px-2.5 py-1 rounded-lg bg-surface-100 dark:bg-surface-900 text-surface-600 dark:text-surface-300 font-mono">
+                  {{ h.householdJoinKey }}
+                </code>
+                <p-button
+                  icon="pi pi-copy"
+                  [text]="true"
+                  [rounded]="true"
+                  size="small"
+                  pTooltip="Copier la clé"
+                  (click)="copyJoinKey(h.householdJoinKey)">
+                </p-button>
+                <p-button
+                  icon="pi pi-refresh"
+                  [text]="true"
+                  [rounded]="true"
+                  size="small"
+                  severity="warn"
+                  pTooltip="Régénérer la clé d'invitation"
+                  (click)="regenerateJoinKey(h)">
+                </p-button>
+              </div>
+            </div>
+
+            @if (expandedHouseholdId === h.id) {
+              <div class="p-4 border-t border-surface-200 dark:border-surface-800 space-y-4 bg-white dark:bg-surface-900">
+                <div>
+                  <div class="text-xs font-bold uppercase tracking-wider text-surface-400 mb-2">
+                    Membres du foyer
+                  </div>
+                  <div class="flex flex-wrap gap-2">
+                    @for (m of h.members; track m.id) {
+                      <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface-100 dark:bg-surface-800 text-xs">
+                        <span class="font-semibold text-surface-800 dark:text-surface-100">{{ m.name || m.email }}</span>
+                        <span class="text-surface-400">({{ m.email }})</span>
+                        <p-tag [value]="m.role" [severity]="m.role === 'ADMIN' ? 'warn' : 'secondary'"></p-tag>
+                        <span class="font-bold text-indigo-600 dark:text-indigo-400">{{ m.rewardPoints }} pts</span>
+                      </div>
+                    }
+                  </div>
+                </div>
+
+                <div>
+                  <div class="text-xs font-bold uppercase tracking-wider text-surface-400 mb-2">
+                    Activation des modules
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                    @for (mod of moduleOptions; track mod.key) {
+                      <div class="flex items-center justify-between px-3 py-2.5 rounded-xl border border-surface-200 dark:border-surface-800">
+                        <span class="text-sm font-medium text-surface-700 dark:text-surface-200 flex items-center gap-2">
+                          <i [class]="mod.icon + ' text-indigo-500'"></i>
+                          {{ mod.label }}
+                        </span>
+                        <p-toggleswitch
+                          [ngModel]="h[mod.key]"
+                          (ngModelChange)="onToggleHouseholdModule(h, mod.key, $event)">
+                        </p-toggleswitch>
+                      </div>
+                    }
+                  </div>
+                </div>
+              </div>
+            }
+          </div>
+        } @empty {
+          <div class="text-center py-8 text-surface-400">Aucun foyer trouvé.</div>
+        }
       </div>
-    }
-  </div>
+    </div>
+  }
+
+  <!-- TAB 3: USERS -->
+  @if (activeTab === 'users') {
+    <div class="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-3xl p-5 shadow-sm space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <h2 class="text-lg font-bold text-surface-900 dark:text-surface-50 m-0">
+          Gestion des utilisateurs
+        </h2>
+        <div class="flex flex-wrap items-center gap-2">
+          <p-select
+            [(ngModel)]="userRoleFilter"
+            [options]="userRoleFilterOptions"
+            optionLabel="label"
+            optionValue="value">
+          </p-select>
+          <input
+            type="text"
+            pInputText
+            [(ngModel)]="userSearch"
+            placeholder="Nom, email ou foyer..."
+            class="w-full sm:w-64" />
+        </div>
+      </div>
+
+      <div class="space-y-3">
+        @for (u of filteredUsers; track u.id) {
+          <div class="border border-surface-200 dark:border-surface-800 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div class="flex items-start sm:items-center gap-3">
+              <div
+                class="w-11 h-11 rounded-2xl flex items-center justify-center font-bold text-white shrink-0 shadow-sm"
+                [style.background-color]="u.rewardColor || '#6366f1'">
+                {{ (u.name || u.email || '?').charAt(0).toUpperCase() }}
+              </div>
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-bold text-surface-900 dark:text-surface-50 truncate">
+                    {{ u.name || 'Sans nom' }}
+                  </span>
+                  <p-tag
+                    [value]="u.role"
+                    [severity]="u.role === 'ADMIN' ? 'warn' : 'info'">
+                  </p-tag>
+                  @if (u.email === currentUserEmail) {
+                    <span class="text-xs px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300 font-semibold">
+                      Vous
+                    </span>
+                  }
+                </div>
+                <div class="text-xs text-surface-500 dark:text-surface-400 truncate">
+                  {{ u.email }} · Foyer : <strong>{{ u.householdName || 'Aucun' }}</strong>
+                </div>
+                <div class="text-xs text-surface-400 mt-0.5">
+                  {{ u.activeSessionsCount }} session(s) · {{ u.pushDevicesCount }} appareil(s) push ·
+                  <strong class="text-indigo-600 dark:text-indigo-400">{{ u.rewardPoints }} pts</strong>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="flex items-center gap-1 bg-surface-50 dark:bg-surface-800 px-2 py-1 rounded-xl border border-surface-200 dark:border-surface-700">
+                <p-button
+                  icon="pi pi-minus"
+                  [text]="true"
+                  [rounded]="true"
+                  size="small"
+                  severity="secondary"
+                  pTooltip="Retirer des points"
+                  (click)="adjustPoints(u, -1)">
+                </p-button>
+                <input
+                  type="number"
+                  pInputText
+                  [(ngModel)]="pointsDeltaByUser[u.id]"
+                  min="1"
+                  class="w-14 text-center text-xs !py-1" />
+                <p-button
+                  icon="pi pi-plus"
+                  [text]="true"
+                  [rounded]="true"
+                  size="small"
+                  severity="success"
+                  pTooltip="Ajouter des points"
+                  (click)="adjustPoints(u, 1)">
+                </p-button>
+              </div>
+
+              <p-button
+                [label]="u.role === 'ADMIN' ? 'Rétrograder' : 'Promouvoir Admin'"
+                [icon]="u.role === 'ADMIN' ? 'pi pi-user' : 'pi pi-shield'"
+                [outlined]="true"
+                size="small"
+                [severity]="u.role === 'ADMIN' ? 'secondary' : 'warn'"
+                [disabled]="u.email === currentUserEmail && u.role === 'ADMIN'"
+                (click)="toggleUserRole(u)">
+              </p-button>
+
+              <p-button
+                icon="pi pi-sign-out"
+                label="Sessions"
+                [outlined]="true"
+                size="small"
+                severity="danger"
+                [disabled]="u.activeSessionsCount === 0"
+                pTooltip="Déconnecter tous les appareils"
+                (click)="revokeSessions(u)">
+              </p-button>
+            </div>
+          </div>
+        } @empty {
+          <div class="text-center py-8 text-surface-400">Aucun utilisateur trouvé.</div>
+        }
+      </div>
+    </div>
+  }
+
+  <!-- TAB 4: NOTIFICATIONS & SYSTEM -->
+  @if (activeTab === 'system') {
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <!-- Broadcast Push Notification -->
+      <div class="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-3xl p-5 shadow-sm space-y-4">
+        <div class="flex items-center gap-2.5">
+          <i class="pi pi-megaphone text-indigo-500 text-xl"></i>
+          <div>
+            <h2 class="text-lg font-bold text-surface-900 dark:text-surface-50 m-0">
+              Notification Push & In-App
+            </h2>
+            <p class="text-xs text-surface-400 m-0">
+              Envoyer une annonce ou tester les notifications Firebase
+            </p>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-surface-500 mb-1">Cible</label>
+              <p-select
+                [(ngModel)]="broadcast.scope"
+                [options]="broadcastScopes"
+                optionLabel="label"
+                optionValue="value"
+                styleClass="w-full"
+                (ngModelChange)="broadcast.targetId = null">
+              </p-select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-surface-500 mb-1">Type / Route</label>
+              <p-select
+                [(ngModel)]="broadcast.type"
+                [options]="notificationTypes"
+                optionLabel="label"
+                optionValue="value"
+                styleClass="w-full">
+              </p-select>
+            </div>
+          </div>
+
+          @if (broadcast.scope === 'HOUSEHOLD') {
+            <div>
+              <label class="block text-xs font-semibold text-surface-500 mb-1">Foyer cible</label>
+              <p-select
+                [(ngModel)]="broadcast.targetId"
+                [options]="householdSelectOptions"
+                optionLabel="label"
+                optionValue="value"
+                placeholder="Choisir un foyer"
+                styleClass="w-full">
+              </p-select>
+            </div>
+          }
+
+          @if (broadcast.scope === 'USER') {
+            <div>
+              <label class="block text-xs font-semibold text-surface-500 mb-1">Utilisateur cible</label>
+              <p-select
+                [(ngModel)]="broadcast.targetId"
+                [options]="userSelectOptions"
+                optionLabel="label"
+                optionValue="value"
+                placeholder="Choisir un utilisateur"
+                styleClass="w-full">
+              </p-select>
+            </div>
+          }
+
+          <div>
+            <label class="block text-xs font-semibold text-surface-500 mb-1">Titre</label>
+            <input
+              type="text"
+              pInputText
+              [(ngModel)]="broadcast.title"
+              placeholder="Ex: Nouvelle mise à jour disponible !"
+              class="w-full" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-semibold text-surface-500 mb-1">Message</label>
+            <textarea
+              pTextarea
+              [(ngModel)]="broadcast.message"
+              rows="3"
+              placeholder="Contenu de la notification..."
+              class="w-full">
+            </textarea>
+          </div>
+
+          <p-button
+            label="Envoyer la notification"
+            icon="pi pi-send"
+            [rounded]="true"
+            [loading]="sendingBroadcast"
+            (click)="sendBroadcast()"
+            styleClass="w-full font-bold">
+          </p-button>
+        </div>
+      </div>
+
+      <!-- Maintenance & Quick Actions -->
+      <div class="bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-3xl p-5 shadow-sm space-y-4">
+        <div class="flex items-center gap-2.5">
+          <i class="pi pi-wrench text-amber-500 text-xl"></i>
+          <div>
+            <h2 class="text-lg font-bold text-surface-900 dark:text-surface-50 m-0">
+              Maintenance & Outils
+            </h2>
+            <p class="text-xs text-surface-400 m-0">
+              Nettoyage de base de données et raccourcis d'administration
+            </p>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          <div class="p-4 rounded-2xl border border-surface-200 dark:border-surface-800 flex items-center justify-between gap-3">
+            <div>
+              <div class="font-semibold text-surface-900 dark:text-surface-50 text-sm">
+                Purger les sessions expirées
+              </div>
+              <div class="text-xs text-surface-400">
+                Supprime les refresh tokens expirés de la base de données.
+              </div>
+            </div>
+            <p-button
+              label="Purger"
+              icon="pi pi-trash"
+              severity="secondary"
+              [outlined]="true"
+              [rounded]="true"
+              [loading]="cleaningTokens"
+              (click)="cleanupTokens()">
+            </p-button>
+          </div>
+
+          <div class="p-4 rounded-2xl border border-surface-200 dark:border-surface-800 flex items-center justify-between gap-3">
+            <div>
+              <div class="font-semibold text-surface-900 dark:text-surface-50 text-sm">
+                Administration Blind Box & Raretés
+              </div>
+              <div class="text-xs text-surface-400">
+                Gérer les collections, cartes, effets visuels et attribuer des clés.
+              </div>
+            </div>
+            <p-button
+              label="Ouvrir"
+              icon="pi pi-arrow-right"
+              severity="warn"
+              [rounded]="true"
+              routerLink="/admin/blind-boxes">
+            </p-button>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
 </div>

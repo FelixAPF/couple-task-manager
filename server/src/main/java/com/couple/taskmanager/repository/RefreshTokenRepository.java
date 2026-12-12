@@ -14,7 +14,8 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
     Optional<RefreshToken> findByToken(String token);
     int deleteByUser(CTMUser user);
     void deleteByTokenAndUserId(String token, Long userId);
-    void deleteByExpiryDateBefore(Instant now);
+    int deleteByExpiryDateBefore(Instant now);
+    long countByUserId(Long userId);
 
     List<RefreshToken> findAllByUserOrderByCreatedAtAscIdAsc(CTMUser user);
     List<RefreshToken> findAllByUser(CTMUser user);

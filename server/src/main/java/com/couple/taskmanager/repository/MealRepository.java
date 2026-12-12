@@ -20,6 +20,8 @@ public interface MealRepository extends JpaRepository<Meal, Long> {
     @Query("SELECT m FROM Meal m WHERE m.household.id = :householdId")
     List<Meal> findAllByHouseholdId(Long householdId);
 
+    long countByHouseholdId(Long householdId);
+
     @Query("SELECT m FROM Meal m WHERE m.date = :date AND m.household.id = :householdId")
     Optional<Meal> findByDateAndHouseholdId(@Param("date") Date date, @Param("householdId") Long householdId);
 

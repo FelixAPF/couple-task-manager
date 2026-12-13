@@ -305,5 +305,20 @@ export const routes: Routes = [
       ),
     canActivate: [authGuard],
   },
+  {
+    path: 'games/spot-the-year',
+    loadComponent: () =>
+      import('./games/spot-the-year/spot-the-year.component').then(
+        (m) => m.SpotTheYearComponent
+      ),
+    canActivate: [authGuard],
+  },
+  {
+    path: 'spotify-callback',
+    loadComponent: () =>
+      import('./games/spot-the-year/spotify-callback.component').then(
+        (m) => m.SpotifyCallbackComponent
+      ),
+  },
   { path: '**', redirectTo: '/dashboard', pathMatch: 'full' },
 ];

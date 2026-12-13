@@ -37,6 +37,7 @@ import { AuthService } from './service/auth.service';
 import { MealService } from './service/meal.service';
 import { Meal } from './model/meals';
 import { isNewerVersion } from './utils/version.utils';
+import { SpotifyGameService } from './games/spot-the-year/spotify-game.service';
 
 @Component({
   selector: 'app-root',
@@ -64,7 +65,7 @@ export class AppComponent implements OnInit, OnDestroy {
   isAuthRoute: boolean = false;
   private isAuthenticated = false;
 
-  private readonly AUTH_ROUTES = ['/login', '/register', '/privacy-policy', '/server-error'];
+  private readonly AUTH_ROUTES = ['/login', '/register', '/privacy-policy', '/server-error', '/spotify-callback'];
 
   constructor(
     private translate: TranslateService,
@@ -79,7 +80,8 @@ export class AppComponent implements OnInit, OnDestroy {
     private pushNotificationService: PushNotificationService,
     private householdService: HouseholdService,
     private mealService: MealService,
-    private authService: AuthService // <-- add this
+    private authService: AuthService, // <-- add this
+    private spotifyGameService: SpotifyGameService
   ) {
     translate.setDefaultLang('fr');
     translate.addLangs(['fr', 'en']);
@@ -93,6 +95,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
   backButtonListener: PluginListenerHandle;
   private appStateListener?: PluginListenerHandle;
+  private appUrlOpenListener?: PluginListenerHandle;
 
   public async openAppStore(): Promise<void> {
     await AppUpdate.openAppStore();
@@ -147,6 +150,21 @@ export class AppComponent implements OnInit, OnDestroy {
         }
       }).then((listener) => {
         this.appStateListener = listener;
+      });
+
+      App.addListener('appUrlOpen', (event) => {
+        if (event?.url && this.spotifyGameService.isNativeCallbackUrl(event.url)) {
+          this.zone.run(() => {
+            void this.spotifyGameService
+              .handleNativeRedirect(event.url)
+              .catch((err) => console.error('Spotify native callback failed:', err))
+              .finally(() => {
+                void this.router.navigate(['/games/spot-the-year']);
+              });
+          });
+        }
+      }).then((listener) => {
+        this.appUrlOpenListener = listener;
       });
     }
 
@@ -217,6 +235,9 @@ export class AppComponent implements OnInit, OnDestroy {
     }
     if (this.appStateListener) {
       this.appStateListener.remove();
+    }
+    if (this.appUrlOpenListener) {
+      this.appUrlOpenListener.remove();
     }
   }
 

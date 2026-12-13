@@ -1,0 +1,73 @@
+.flip-scene {
+  perspective: 1200px;
+  width: 100%;
+  height: 440px;
+  cursor: pointer;
+}
+
+.flip-card {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.flip-card.is-flipped {
+  transform: rotateY(180deg);
+}
+
+.flip-face {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+.flip-back {
+  transform: rotateY(180deg);
+}
+
+@keyframes vinylSpin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.vinyl-spin {
+  animation: vinylSpin 3.5s linear infinite;
+}
+
+:host ::ng-deep .spot-device-select .p-select {
+  background: rgba(0, 0, 0, 0.22);
+  border-color: rgba(255, 255, 255, 0.22);
+  border-radius: 0.75rem;
+  color: #ffffff;
+}
+
+:host ::ng-deep .spot-device-select .p-select-label {
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding-top: 0.45rem;
+  padding-bottom: 0.45rem;
+}
+
+:host ::ng-deep .spot-device-select .p-select-dropdown {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+:host ::ng-deep .spot-card-dialog .p-dialog-header {
+  display: none;
+}
+
+:host ::ng-deep .spot-card-dialog {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}

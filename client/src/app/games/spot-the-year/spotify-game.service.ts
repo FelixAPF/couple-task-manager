@@ -36,6 +36,8 @@ export interface SpotifyDevice {
 export interface SpotifyTrackRaw {
   id: string;
   name: string;
+  preview_url?: string | null;
+  duration_ms?: number;
   artists: { name: string }[];
   album: {
     name?: string;
@@ -43,6 +45,18 @@ export interface SpotifyTrackRaw {
     images?: { url: string; height: number; width: number }[];
   };
   uri?: string;
+}
+
+export interface PlayableTrackInput {
+  id: string;
+  name: string;
+  artist: string;
+  spotifyUri: string;
+  previewUrl?: string | null;
+  durationMs?: number;
+  albumName?: string;
+  albumArtUrl?: string;
+  year?: string;
 }
 
 export interface SpotTheYearGameStateDto {
@@ -53,6 +67,8 @@ export interface SpotTheYearGameStateDto {
   scoreCount: number;
   streakCount: number;
 }
+
+export type ActivePlaybackEngine = 'sdk' | 'preview' | 'connect' | null;
 
 declare global {
   interface Window {
@@ -87,7 +103,7 @@ export class SpotifyGameService {
     'user-modify-playback-state',
   ];
 
-  // Reactive state signals
+  // Connection & Device state
   public connection = signal<SpotifyConnectionState>({
     connected: false,
     needsReconnect: false,
@@ -95,13 +111,28 @@ export class SpotifyGameService {
     expiresAt: 0,
   });
   public devices = signal<SpotifyDevice[]>([]);
-  public selectedDeviceId = signal<string | null>(null);
+  /** Default `'in-app'` keeps playback hidden directly inside CoupleTasks. */
+  public selectedDeviceId = signal<string>('in-app');
   public webPlayerDeviceId = signal<string | null>(null);
   public isLoadingConnection = signal<boolean>(false);
+
+  // Playback state signals
+  public isPlaying = signal<boolean>(false);
+  public playbackProgressMs = signal<number>(0);
+  public playbackDurationMs = signal<number>(0);
+  public activePlaybackEngine = signal<ActivePlaybackEngine>(null);
 
   private refreshInFlight: Promise<string | null> | null = null;
   private webPlayer: any = null;
   private sdkLoadPromise: Promise<void> | null = null;
+  private sdkInitPromise: Promise<string | null> | null = null;
+  private sdkUnavailable = false;
+  private htmlAudio: HTMLAudioElement | null = null;
+  private currentAudioUrl: string | null = null;
+  private previewCache = new Map<string, string | null>();
+  private progressTimer: ReturnType<typeof setInterval> | null = null;
+  private maskActive = true;
+  private activeTrackMeta: PlayableTrackInput | null = null;
 
   public getRedirectUri(): string {
     if (Capacitor.isNativePlatform()) {
@@ -118,9 +149,6 @@ export class SpotifyGameService {
     );
   }
 
-  /**
-   * Loads persisted Spotify connection from CoupleTasks backend (auto-refreshing if needed).
-   */
   public async loadPersistedConnection(): Promise<SpotifyConnectionState> {
     this.isLoadingConnection.set(true);
     try {
@@ -147,9 +175,6 @@ export class SpotifyGameService {
     }
   }
 
-  /**
-   * Returns a valid Spotify access token, automatically refreshing via backend if expiring soon.
-   */
   public async getValidAccessToken(forceRefresh = false): Promise<string | null> {
     const cur = this.connection();
     const bufferMs = 90_000;
@@ -189,9 +214,6 @@ export class SpotifyGameService {
     return this.refreshInFlight;
   }
 
-  /**
-   * Initiates Spotify OAuth2 PKCE flow (Capacitor Browser on mobile, direct redirect on web).
-   */
   public async startSpotifyLogin(): Promise<void> {
     const verifier = this.generateCodeVerifier();
     const challenge = await this.generateCodeChallenge(verifier);
@@ -221,9 +243,6 @@ export class SpotifyGameService {
     }
   }
 
-  /**
-   * Completes OAuth callback on Capacitor Android deep-link return.
-   */
   public async handleNativeRedirect(url: string): Promise<SpotifyConnectionState> {
     try {
       await Browser.close().catch(() => {});
@@ -238,9 +257,6 @@ export class SpotifyGameService {
     }
   }
 
-  /**
-   * Completes OAuth callback on Web (/spotify-callback?code=...).
-   */
   public async handleWebCallback(code: string): Promise<SpotifyConnectionState> {
     try {
       return await this.exchangeAndPersistCode(code);
@@ -302,11 +318,13 @@ export class SpotifyGameService {
       spotifyImageUrl: saved?.spotifyImageUrl ?? null,
       spotifyProduct: saved?.spotifyProduct ?? null,
     };
+    this.sdkUnavailable = false;
     this.ngZone.run(() => this.connection.set(state));
     return state;
   }
 
   public async disconnectSpotify(): Promise<void> {
+    await this.stopPlayback();
     this.disconnectWebPlayer();
     await firstValueFrom(this.http.delete(`${this.backendBaseUrl}/connection`));
     this.connection.set({
@@ -316,10 +334,10 @@ export class SpotifyGameService {
       expiresAt: 0,
     });
     this.devices.set([]);
-    this.selectedDeviceId.set(null);
+    this.selectedDeviceId.set('in-app');
   }
 
-  // --- Spotify Playlist & Track APIs ---
+  // --- Playlist & Track APIs ---
 
   public extractPlaylistId(playlistUrl: string): string | null {
     if (!playlistUrl || typeof playlistUrl !== 'string') return null;
@@ -346,7 +364,7 @@ export class SpotifyGameService {
   }
 
   public async getUserPlaylists(): Promise<SpotifyPlaylistSummary[]> {
-    const data = await this.spotifyGet(`${this.apiUrl}/me/playlists?limit=20`);
+    const data = await this.spotifyGet(`${this.apiUrl}/me/playlists?limit=24`);
     const items = Array.isArray(data?.items) ? data.items : [];
     return items
       .filter((p: any) => p?.id && p?.name)
@@ -369,7 +387,8 @@ export class SpotifyGameService {
 
   public async getAllPlaylistTracks(playlistId: string): Promise<SpotifyTrackRaw[]> {
     const allTracks: SpotifyTrackRaw[] = [];
-    let nextUrl: string | null = `${this.apiUrl}/playlists/${playlistId}/tracks?fields=items(track(id,name,uri,artists(name),album(name,images,release_date))),next,total&limit=50`;
+    let nextUrl: string | null =
+      `${this.apiUrl}/playlists/${playlistId}/tracks?fields=items(track(id,name,uri,preview_url,duration_ms,artists(name),album(name,images,release_date))),next,total&limit=50`;
 
     while (nextUrl) {
       const data = await this.spotifyGet(nextUrl);
@@ -385,23 +404,13 @@ export class SpotifyGameService {
     return allTracks;
   }
 
-  // --- Playback & Devices ---
+  // --- Hidden In-App Playback Engine (Web Playback SDK + HTML5 Audio Fallback) ---
 
   public async refreshDevices(): Promise<SpotifyDevice[]> {
     try {
       const data = await this.spotifyGet(`${this.apiUrl}/me/player/devices`);
       const list: SpotifyDevice[] = Array.isArray(data?.devices) ? data.devices : [];
       this.devices.set(list);
-
-      const currentSelected = this.selectedDeviceId();
-      if (!currentSelected || !list.some((d) => d.id === currentSelected)) {
-        const preferred =
-          list.find((d) => d.is_active) ||
-          list.find((d) => d.id === this.webPlayerDeviceId()) ||
-          list.find((d) => d.type === 'Smartphone') ||
-          list[0];
-        this.selectedDeviceId.set(preferred?.id || null);
-      }
       return list;
     } catch {
       return [];
@@ -409,64 +418,102 @@ export class SpotifyGameService {
   }
 
   public async ensureWebPlayerReady(): Promise<string | null> {
-    if (Capacitor.isNativePlatform()) return null;
+    if (this.sdkUnavailable) return null;
     if (this.webPlayerDeviceId()) return this.webPlayerDeviceId();
-    if (this.connection().spotifyProduct && this.connection().spotifyProduct !== 'premium') {
+
+    const product = (this.connection().spotifyProduct || '').toLowerCase();
+    if (product && product !== 'premium') {
+      this.sdkUnavailable = true;
       return null;
     }
 
-    try {
-      await this.loadWebPlaybackSdk();
-      if (!window.Spotify?.Player) return null;
+    if (this.sdkInitPromise) {
+      return this.sdkInitPromise;
+    }
 
-      if (this.webPlayer) {
-        this.webPlayer.disconnect();
-      }
+    this.sdkInitPromise = (async () => {
+      try {
+        await this.loadWebPlaybackSdk();
+        if (!window.Spotify?.Player) {
+          this.sdkUnavailable = true;
+          return null;
+        }
 
-      return await new Promise<string | null>((resolve) => {
-        const timeout = setTimeout(() => resolve(null), 5000);
-        this.webPlayer = new window.Spotify.Player({
-          name: 'CoupleTasks · Spot the Year',
-          getOAuthToken: async (cb: (token: string) => void) => {
-            const fresh = await this.getValidAccessToken();
-            if (fresh) cb(fresh);
-          },
-          volume: 0.75,
-        });
+        if (this.webPlayer) {
+          this.webPlayer.disconnect();
+        }
 
-        this.webPlayer.addListener('ready', ({ device_id }: { device_id: string }) => {
-          clearTimeout(timeout);
-          this.ngZone.run(() => {
-            this.webPlayerDeviceId.set(device_id);
-            if (!this.selectedDeviceId()) {
-              this.selectedDeviceId.set(device_id);
-            }
+        return await new Promise<string | null>((resolve) => {
+          const timeout = setTimeout(() => {
+            resolve(this.webPlayerDeviceId());
+          }, 5000);
+
+          this.webPlayer = new window.Spotify.Player({
+            name: 'CoupleTasks · Hitster (Dans l’app)',
+            getOAuthToken: async (cb: (token: string) => void) => {
+              const fresh = await this.getValidAccessToken();
+              if (fresh) cb(fresh);
+            },
+            volume: 0.85,
           });
-          resolve(device_id);
-        });
 
-        this.webPlayer.addListener('initialization_error', () => {
-          clearTimeout(timeout);
-          resolve(null);
-        });
-        this.webPlayer.addListener('account_error', () => {
-          clearTimeout(timeout);
-          resolve(null);
-        });
+          this.webPlayer.addListener('ready', ({ device_id }: { device_id: string }) => {
+            clearTimeout(timeout);
+            this.ngZone.run(() => {
+              this.webPlayerDeviceId.set(device_id);
+            });
+            resolve(device_id);
+          });
 
-        this.webPlayer.connect().then((ok: boolean) => {
-          if (!ok) {
+          this.webPlayer.addListener('not_ready', () => {
+            this.ngZone.run(() => this.webPlayerDeviceId.set(null));
+          });
+
+          this.webPlayer.addListener('player_state_changed', (state: any | null) => {
+            if (!state) return;
+            this.ngZone.run(() => {
+              if (this.activePlaybackEngine() === 'sdk') {
+                this.isPlaying.set(!state.paused);
+                this.playbackProgressMs.set(state.position ?? 0);
+                this.playbackDurationMs.set(state.duration ?? 0);
+              }
+            });
+            // Spotify SDK automatically updates MediaSession with real metadata:
+            // immediately re-mask while mystery card is hidden!
+            this.applyMediaSession();
+          });
+
+          const markUnavailable = () => {
+            clearTimeout(timeout);
+            this.sdkUnavailable = true;
+            this.webPlayerDeviceId.set(null);
+            resolve(null);
+          };
+
+          this.webPlayer.addListener('initialization_error', markUnavailable);
+          this.webPlayer.addListener('account_error', markUnavailable);
+          this.webPlayer.addListener('authentication_error', () => {
             clearTimeout(timeout);
             resolve(null);
-          }
+          });
+
+          this.webPlayer.connect().then((ok: boolean) => {
+            if (!ok) markUnavailable();
+          });
         });
-      });
-    } catch {
-      return null;
-    }
+      } catch {
+        this.sdkUnavailable = true;
+        return null;
+      } finally {
+        this.sdkInitPromise = null;
+      }
+    })();
+
+    return this.sdkInitPromise;
   }
 
   public disconnectWebPlayer(): void {
+    this.stopProgressTimer();
     if (this.webPlayer) {
       try {
         this.webPlayer.disconnect();
@@ -476,47 +523,332 @@ export class SpotifyGameService {
     }
   }
 
-  public async playTrack(spotifyUri: string, isResumeOnly = false): Promise<{ fallbackOpened: boolean }> {
-    let targetDeviceId = this.selectedDeviceId();
-    if (!targetDeviceId) {
-      const devices = await this.refreshDevices();
-      targetDeviceId = this.selectedDeviceId();
-      if (!targetDeviceId && !Capacitor.isNativePlatform()) {
-        targetDeviceId = await this.ensureWebPlayerReady();
-      } else if (!targetDeviceId && devices.length > 0) {
-        targetDeviceId = devices[0].id;
+  /**
+   * Pre-fetches the 30s audio preview URL in the background when a card is drawn
+   * so pressing Play is instantaneous even without Spotify Web Playback SDK.
+   */
+  public async prefetchTrackPreview(track: PlayableTrackInput): Promise<string | null> {
+    if (track.previewUrl) {
+      this.previewCache.set(track.id, track.previewUrl);
+      return track.previewUrl;
+    }
+    if (this.previewCache.has(track.id)) {
+      return this.previewCache.get(track.id) ?? null;
+    }
+    try {
+      const res = await firstValueFrom(
+        this.http.get<{ previewUrl: string | null; source: string | null }>(
+          `${this.backendBaseUrl}/track-preview`,
+          { params: { title: track.name, artist: track.artist } }
+        )
+      );
+      const url = res?.previewUrl || null;
+      this.previewCache.set(track.id, url);
+      return url;
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Plays a song strictly inside the app (SDK -> In-App Audio Preview) or on a
+   * user-chosen Spotify Connect speaker. Never launches the external Spotify app.
+   */
+  public async playTrack(
+    track: PlayableTrackInput,
+    options: { isResume?: boolean; hideMetadata?: boolean } = {}
+  ): Promise<{ engine: ActivePlaybackEngine }> {
+    this.activeTrackMeta = track;
+    this.maskActive = options.hideMetadata ?? true;
+
+    const selected = this.selectedDeviceId() || 'in-app';
+
+    // Important for mobile Chrome / Android WebView: unlock media elements synchronously during click gesture
+    this.unlockHtmlAudioGesture();
+    if (this.webPlayer && typeof this.webPlayer.activateElement === 'function') {
+      try {
+        await this.webPlayer.activateElement();
+      } catch {}
+    }
+
+    // 1. User explicitly chose an external Spotify Connect speaker
+    if (selected !== 'in-app') {
+      const connectOk = await this.trySpotifyPlayOnDevice(selected, track.spotifyUri, options.isResume);
+      if (connectOk) {
+        this.pauseHtmlAudioOnly();
+        this.activePlaybackEngine.set('connect');
+        this.isPlaying.set(true);
+        this.playbackDurationMs.set(track.durationMs ?? 0);
+        this.startConnectProgressTimer(options.isResume ? this.playbackProgressMs() : 0, track.durationMs ?? 180_000);
+        this.applyMediaSession();
+        return { engine: 'connect' };
+      }
+      // If external speaker wasn't awake, stay inside CoupleTasks and play in-app audio!
+    }
+
+    // 2. Try in-app Spotify Web Playback SDK (full track inside CoupleTasks, hidden)
+    const sdkDeviceId = await this.ensureWebPlayerReady();
+    if (sdkDeviceId) {
+      if (options.isResume && this.activePlaybackEngine() === 'sdk' && this.webPlayer) {
+        try {
+          await this.webPlayer.resume();
+          this.isPlaying.set(true);
+          this.startSdkProgressTimer();
+          this.applyMediaSession();
+          return { engine: 'sdk' };
+        } catch {}
+      }
+
+      const sdkOk = await this.trySpotifyPlayOnDevice(sdkDeviceId, track.spotifyUri, false);
+      if (sdkOk) {
+        this.pauseHtmlAudioOnly();
+        this.activePlaybackEngine.set('sdk');
+        this.isPlaying.set(true);
+        this.playbackDurationMs.set(track.durationMs ?? 0);
+        this.startSdkProgressTimer();
+        this.applyMediaSession();
+        return { engine: 'sdk' };
       }
     }
 
-    const query = targetDeviceId ? `?device_id=${encodeURIComponent(targetDeviceId)}` : '';
-    const body = isResumeOnly ? undefined : { uris: [spotifyUri] };
-
-    const res = await this.spotifyRequest('PUT', `${this.apiUrl}/me/player/play${query}`, body);
-    if (res.status >= 200 && res.status < 300) {
-      this.maskMediaSession();
-      return { fallbackOpened: false };
+    // 3. Universal Guaranteed Fallback: In-App Hidden HTML5 Audio Stream (Deezer / iTunes / Spotify preview)
+    const playedPreview = await this.playInAppPreviewAudio(track, Boolean(options.isResume));
+    if (playedPreview) {
+      this.activePlaybackEngine.set('preview');
+      this.isPlaying.set(true);
+      this.applyMediaSession();
+      return { engine: 'preview' };
     }
 
-    // Fallback: open track URI cleanly in native Spotify app / web player
-    window.location.href = spotifyUri;
-    return { fallbackOpened: true };
+    throw new Error(
+      "Aucun extrait audio disponible pour ce titre dans l'app et aucun lecteur Spotify actif."
+    );
   }
 
   public async pausePlayback(): Promise<void> {
-    const targetDeviceId = this.selectedDeviceId();
-    const query = targetDeviceId ? `?device_id=${encodeURIComponent(targetDeviceId)}` : '';
-    await this.spotifyRequest('PUT', `${this.apiUrl}/me/player/pause${query}`);
+    this.stopProgressTimer();
+    const engine = this.activePlaybackEngine();
+    this.isPlaying.set(false);
+
+    if (engine === 'preview') {
+      this.pauseHtmlAudioOnly();
+      return;
+    }
+
+    if (engine === 'sdk' && this.webPlayer) {
+      await this.webPlayer.pause().catch(() => {});
+      return;
+    }
+
+    if (engine === 'connect') {
+      const target = this.selectedDeviceId();
+      const query = target && target !== 'in-app' ? `?device_id=${encodeURIComponent(target)}` : '';
+      await this.spotifyRequest('PUT', `${this.apiUrl}/me/player/pause${query}`).catch(() => {});
+    }
   }
 
-  private maskMediaSession(): void {
-    if ('mediaSession' in navigator && typeof MediaMetadata !== 'undefined') {
-      navigator.mediaSession.metadata = new MediaMetadata({
-        title: 'À vous de deviner !',
-        artist: 'Spot the Year',
-        album: 'CoupleTasks',
-        artwork: [{ src: 'assets/app.png', sizes: '512x512', type: 'image/png' }],
-      });
+  public async stopPlayback(): Promise<void> {
+    await this.pausePlayback();
+    this.pauseHtmlAudioOnly();
+    if (this.htmlAudio) {
+      this.htmlAudio.currentTime = 0;
     }
+    this.playbackProgressMs.set(0);
+    this.playbackDurationMs.set(0);
+    this.activePlaybackEngine.set(null);
+    this.activeTrackMeta = null;
+    this.clearMediaSession();
+  }
+
+  public async seekTo(positionMs: number): Promise<void> {
+    const clamped = Math.max(0, positionMs);
+    const engine = this.activePlaybackEngine();
+    this.playbackProgressMs.set(clamped);
+
+    if (engine === 'preview' && this.htmlAudio) {
+      this.htmlAudio.currentTime = clamped / 1000;
+    } else if (engine === 'sdk' && this.webPlayer) {
+      await this.webPlayer.seek(clamped).catch(() => {});
+    }
+  }
+
+  public setMysteryMaskState(hideMetadata: boolean, track?: PlayableTrackInput | null): void {
+    this.maskActive = hideMetadata;
+    if (track) this.activeTrackMeta = track;
+    this.applyMediaSession();
+  }
+
+  private async trySpotifyPlayOnDevice(
+    deviceId: string,
+    spotifyUri: string,
+    isResume = false
+  ): Promise<boolean> {
+    try {
+      const query = `?device_id=${encodeURIComponent(deviceId)}`;
+      const body = isResume ? undefined : { uris: [spotifyUri] };
+      const res = await this.spotifyRequest('PUT', `${this.apiUrl}/me/player/play${query}`, body);
+      return res.status >= 200 && res.status < 300;
+    } catch {
+      return false;
+    }
+  }
+
+  private unlockHtmlAudioGesture(): void {
+    const audio = this.ensureHtmlAudio();
+    if (!audio.src) {
+      // Unlock audio playback context silently on mobile WebView
+      audio.muted = true;
+      audio.play().catch(() => {});
+      audio.pause();
+      audio.muted = false;
+    }
+  }
+
+  private ensureHtmlAudio(): HTMLAudioElement {
+    if (this.htmlAudio) return this.htmlAudio;
+
+    const audio = new Audio();
+    audio.preload = 'auto';
+
+    audio.addEventListener('loadedmetadata', () => {
+      this.ngZone.run(() => {
+        if (isFinite(audio.duration) && audio.duration > 0) {
+          this.playbackDurationMs.set(Math.round(audio.duration * 1000));
+        }
+      });
+    });
+
+    audio.addEventListener('timeupdate', () => {
+      this.ngZone.run(() => {
+        if (this.activePlaybackEngine() === 'preview') {
+          this.playbackProgressMs.set(Math.round(audio.currentTime * 1000));
+          if (isFinite(audio.duration) && audio.duration > 0) {
+            this.playbackDurationMs.set(Math.round(audio.duration * 1000));
+          }
+        }
+      });
+    });
+
+    audio.addEventListener('play', () => {
+      this.ngZone.run(() => {
+        if (this.activePlaybackEngine() === 'preview') {
+          this.isPlaying.set(true);
+        }
+      });
+      this.applyMediaSession();
+    });
+
+    audio.addEventListener('pause', () => {
+      this.ngZone.run(() => {
+        if (this.activePlaybackEngine() === 'preview') {
+          this.isPlaying.set(false);
+        }
+      });
+    });
+
+    audio.addEventListener('ended', () => {
+      this.ngZone.run(() => {
+        if (this.activePlaybackEngine() === 'preview') {
+          this.isPlaying.set(false);
+          this.playbackProgressMs.set(0);
+          audio.currentTime = 0;
+        }
+      });
+    });
+
+    this.htmlAudio = audio;
+    return audio;
+  }
+
+  private pauseHtmlAudioOnly(): void {
+    if (this.htmlAudio && !this.htmlAudio.paused) {
+      this.htmlAudio.pause();
+    }
+  }
+
+  private async playInAppPreviewAudio(track: PlayableTrackInput, isResume: boolean): Promise<boolean> {
+    const previewUrl = await this.prefetchTrackPreview(track);
+    if (!previewUrl) return false;
+
+    const audio = this.ensureHtmlAudio();
+    if (!isResume || this.currentAudioUrl !== previewUrl) {
+      audio.src = previewUrl;
+      this.currentAudioUrl = previewUrl;
+      this.playbackProgressMs.set(0);
+      this.playbackDurationMs.set(30_000);
+    }
+
+    audio.muted = false;
+    audio.volume = 0.9;
+    await audio.play();
+    return true;
+  }
+
+  private startSdkProgressTimer(): void {
+    this.stopProgressTimer();
+    this.progressTimer = setInterval(async () => {
+      if (!this.webPlayer || this.activePlaybackEngine() !== 'sdk') return;
+      try {
+        const state = await this.webPlayer.getCurrentState();
+        if (state) {
+          this.ngZone.run(() => {
+            this.isPlaying.set(!state.paused);
+            this.playbackProgressMs.set(state.position ?? 0);
+            this.playbackDurationMs.set(state.duration ?? 0);
+          });
+        }
+      } catch {}
+    }, 500);
+  }
+
+  private startConnectProgressTimer(startMs: number, durationMs: number): void {
+    this.stopProgressTimer();
+    this.playbackProgressMs.set(startMs);
+    this.progressTimer = setInterval(() => {
+      if (!this.isPlaying() || this.activePlaybackEngine() !== 'connect') return;
+      this.ngZone.run(() => {
+        const next = Math.min(durationMs, this.playbackProgressMs() + 500);
+        this.playbackProgressMs.set(next);
+      });
+    }, 500);
+  }
+
+  private stopProgressTimer(): void {
+    if (this.progressTimer) {
+      clearInterval(this.progressTimer);
+      this.progressTimer = null;
+    }
+  }
+
+  private applyMediaSession(): void {
+    if (!('mediaSession' in navigator) || typeof MediaMetadata === 'undefined') return;
+    try {
+      if (this.maskActive || !this.activeTrackMeta) {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: 'Piste Mystère — Hitster',
+          artist: 'Audio caché · À vous de deviner !',
+          album: 'CoupleTasks · Jeux',
+          artwork: [{ src: 'assets/icons/icon-512x512.png', sizes: '512x512', type: 'image/png' }],
+        });
+      } else {
+        const t = this.activeTrackMeta;
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: `${t.name}${t.year ? ' (' + t.year + ')' : ''}`,
+          artist: t.artist,
+          album: t.albumName || 'Hitster',
+          artwork: t.albumArtUrl
+            ? [{ src: t.albumArtUrl, sizes: '512x512', type: 'image/jpeg' }]
+            : [],
+        });
+      }
+    } catch {}
+  }
+
+  private clearMediaSession(): void {
+    if (!('mediaSession' in navigator)) return;
+    try {
+      navigator.mediaSession.metadata = null;
+    } catch {}
   }
 
   // --- Shared Household Game State API ---

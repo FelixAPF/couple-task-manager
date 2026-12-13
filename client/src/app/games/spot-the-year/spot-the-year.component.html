@@ -15,19 +15,18 @@
           </div>
           <div>
             <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 backdrop-blur-sm text-[11px] font-bold uppercase tracking-wider text-emerald-200 mb-1">
-              <i class="pi pi-sparkles text-[10px]"></i>
-              <span>Jeux du foyer</span>
+              <i class="pi pi-headphones text-[10px]"></i>
+              <span>Audio caché dans l’app</span>
             </div>
             <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight m-0">
-              Spot the Year
+              Hitster · Blind Test
             </h1>
             <p class="text-xs sm:text-sm text-indigo-100/90 m-0 mt-0.5">
-              Écoutez le morceau, devinez l’année de sortie et retournez la carte mystère.
+              Écoutez le morceau sans quitter CoupleTasks, placez-le sur votre frise et révélez l’année.
             </p>
           </div>
         </div>
 
-        <!-- Spotify Persistent Status Pill -->
         @if (connection().connected) {
           <div class="flex flex-wrap items-center gap-2">
             <div class="flex items-center gap-2.5 px-3 py-2 rounded-2xl bg-black/25 backdrop-blur-md border border-white/15">
@@ -41,10 +40,10 @@
               <div class="leading-tight">
                 <div class="text-xs font-bold text-white flex items-center gap-1.5">
                   <span>{{ connection().spotifyDisplayName || 'Spotify connecté' }}</span>
-                  <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block" title="Connexion persistante active"></span>
+                  <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
                 </div>
                 <div class="text-[10px] text-emerald-200/90 font-semibold uppercase tracking-wide">
-                  {{ connection().spotifyProduct === 'premium' ? 'Premium · Lecteur intégré' : 'Gratuit · Contrôle externe' }}
+                  {{ connection().spotifyProduct === 'premium' ? 'Premium · Lecteur intégré' : 'Gratuit · Aperçu intégré' }}
                 </div>
               </div>
               <button
@@ -60,38 +59,36 @@
         }
       </div>
 
-      <!-- Active Playback Device Picker (when connected) -->
+      <!-- Audio Output Mode + Auto-Play Toggle -->
       @if (connection().connected) {
-        <div class="relative z-10 mt-4 pt-4 border-t border-white/15 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <div class="flex items-center gap-2 text-xs text-indigo-100 font-semibold">
-            <i class="pi pi-volume-up text-emerald-300"></i>
-            <span>Appareil de lecture Spotify :</span>
-          </div>
+        <div class="relative z-10 mt-4 pt-4 border-t border-white/15 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="flex items-center gap-2 flex-1 sm:max-w-sm">
-            @if (deviceOptions().length > 0) {
-              <p-select
-                [options]="deviceOptions()"
-                [(ngModel)]="selectedDeviceIdModel"
-                optionLabel="label"
-                optionValue="value"
-                placeholder="Choisir un appareil"
-                class="w-full spot-device-select"
-                [style]="{ width: '100%' }">
-              </p-select>
-            } @else {
-              <div class="flex-1 px-3 py-1.5 rounded-xl bg-black/20 text-xs text-indigo-100 border border-white/15 truncate">
-                Aucun appareil actif détecté (ouverture Spotify directe)
-              </div>
-            }
+            <i class="pi pi-volume-up text-emerald-300 text-sm shrink-0"></i>
+            <p-select
+              [options]="deviceOptions()"
+              [(ngModel)]="selectedDeviceIdModel"
+              optionLabel="label"
+              optionValue="value"
+              class="w-full spot-device-select"
+              [style]="{ width: '100%' }">
+            </p-select>
             <button
               type="button"
               (click)="refreshDevices()"
-              pTooltip="Actualiser les appareils"
-              class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer border border-white/20 shrink-0">
+              pTooltip="Actualiser les enceintes"
+              class="w-9 h-9 rounded-xl bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition-colors cursor-pointer border border-white/20 shrink-0">
               <i class="pi pi-refresh text-xs"></i>
-              <span class="hidden sm:inline">Actualiser</span>
             </button>
           </div>
+
+          <button
+            type="button"
+            (click)="autoPlayOnDraw.set(!autoPlayOnDraw())"
+            class="px-3.5 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-colors cursor-pointer border border-white/20"
+            [ngClass]="autoPlayOnDraw() ? 'bg-emerald-500/25 text-emerald-100' : 'bg-black/20 text-indigo-100'">
+            <i class="pi" [ngClass]="autoPlayOnDraw() ? 'pi-check-circle text-emerald-300' : 'pi-circle'"></i>
+            <span>Lecture auto au tirage</span>
+          </button>
         </div>
       }
     </div>
@@ -117,32 +114,28 @@
 
           <div class="space-y-2">
             <h2 class="text-xl sm:text-2xl font-extrabold text-surface-900 dark:text-surface-50 m-0">
-              @if (connection().needsReconnect) {
-                Reconnecter votre compte Spotify
-              } @else {
-                Connectez Spotify pour jouer
-              }
+              {{ connection().needsReconnect ? 'Reconnecter votre compte Spotify' : 'Connectez Spotify pour jouer à Hitster' }}
             </h2>
             <p class="text-sm text-surface-600 dark:text-surface-400 m-0 leading-relaxed">
-              Votre jeton Spotify est chiffré et renouvelé automatiquement sur le serveur de CoupleTasks pour éviter les déconnexions répétées entre vos sessions.
+              Les musiques se lancent directement à l’aveugle à l’intérieur de CoupleTasks sans jamais basculer sur l’appli Spotify.
             </p>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-left pt-1">
             <div class="p-3.5 rounded-2xl bg-surface-50 dark:bg-surface-800/60 border border-surface-200/70 dark:border-surface-700/60">
-              <i class="pi pi-sync text-emerald-500 mb-1.5 block"></i>
-              <div class="font-bold text-xs text-surface-900 dark:text-surface-100">Session persistante</div>
-              <div class="text-[11px] text-surface-500 dark:text-surface-400 mt-0.5">Rafraîchissement automatique toutes les heures.</div>
+              <i class="pi pi-volume-up text-emerald-500 mb-1.5 block"></i>
+              <div class="font-bold text-xs text-surface-900 dark:text-surface-100">Lecture 100% intégrée</div>
+              <div class="text-[11px] text-surface-500 dark:text-surface-400 mt-0.5">Lecteur audio caché dans l’app + SDK Spotify.</div>
             </div>
             <div class="p-3.5 rounded-2xl bg-surface-50 dark:bg-surface-800/60 border border-surface-200/70 dark:border-surface-700/60">
-              <i class="pi pi-eye-slash text-indigo-500 mb-1.5 block"></i>
-              <div class="font-bold text-xs text-surface-900 dark:text-surface-100">Mode Anti-Spoiler</div>
-              <div class="text-[11px] text-surface-500 dark:text-surface-400 mt-0.5">Titre &amp; pochette masqués sur l’écran verrouillé.</div>
+              <i class="pi pi-sort-numeric-up text-indigo-500 mb-1.5 block"></i>
+              <div class="font-bold text-xs text-surface-900 dark:text-surface-100">Frise Chronologique</div>
+              <div class="text-[11px] text-surface-500 dark:text-surface-400 mt-0.5">Jouez à deux ou en équipe comme le vrai jeu.</div>
             </div>
             <div class="p-3.5 rounded-2xl bg-surface-50 dark:bg-surface-800/60 border border-surface-200/70 dark:border-surface-700/60">
-              <i class="pi pi-qrcode text-violet-500 mb-1.5 block"></i>
-              <div class="font-bold text-xs text-surface-900 dark:text-surface-100">QR Codes &amp; Parties</div>
-              <div class="text-[11px] text-surface-500 dark:text-surface-400 mt-0.5">Sauvegarde de la progression pour le foyer.</div>
+              <i class="pi pi-eye-slash text-violet-500 mb-1.5 block"></i>
+              <div class="font-bold text-xs text-surface-900 dark:text-surface-100">Zéro spoiler</div>
+              <div class="text-[11px] text-surface-500 dark:text-surface-400 mt-0.5">Titre, pochette et écran verrouillé masqués.</div>
             </div>
           </div>
 
@@ -201,7 +194,7 @@
                 {{ savedGameState()?.playlistName || 'Playlist Spotify' }}
               </h3>
               <p class="text-xs text-surface-600 dark:text-surface-300 m-0 mt-1">
-                {{ savedGameState()?.completedTrackIds?.length || 0 }} carte(s) jouée(s) · Score : {{ savedGameState()?.scoreCount || 0 }}
+                {{ savedGameState()?.completedTrackIds?.length || 0 }} carte(s) déjà tirée(s) · Score : {{ savedGameState()?.scoreCount || 0 }}
               </p>
             </div>
           </div>
@@ -211,7 +204,7 @@
               type="button"
               (click)="startFreshSavedGame()"
               class="px-4 py-2.5 rounded-xl bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 text-surface-700 dark:text-surface-200 text-xs font-bold hover:bg-surface-100 dark:hover:bg-surface-700 transition-colors cursor-pointer">
-              Nouvelle partie
+              Effacer
             </button>
             <button
               type="button"
@@ -229,17 +222,114 @@
         </div>
       }
 
-      <!-- PLAYLIST URL INPUT CARD -->
-      <div class="rounded-3xl bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 p-5 sm:p-6 shadow-sm space-y-4">
-        <div class="flex items-center justify-between gap-2">
+      <!-- GAME MODE + PLAYERS SETUP CARD -->
+      <div class="rounded-3xl bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 p-5 sm:p-6 shadow-sm space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 class="text-lg font-extrabold text-surface-900 dark:text-surface-50 m-0">
-              Charger une playlist Spotify
+              Configuration de la partie
             </h2>
             <p class="text-xs text-surface-500 dark:text-surface-400 m-0 mt-0.5">
-              Collez un lien de playlist publique/collaborative ou choisissez une de vos playlists ci-dessous.
+              Choisissez le mode Hitster avec frise chronologique ou un blind test libre.
             </p>
           </div>
+
+          <!-- Mode Switcher Pills -->
+          <div class="inline-flex p-1 rounded-2xl bg-surface-100 dark:bg-surface-800 border border-surface-200/70 dark:border-surface-700">
+            <button
+              type="button"
+              (click)="gameMode.set('hitster')"
+              class="px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer border-0 flex items-center gap-1.5"
+              [ngClass]="gameMode() === 'hitster' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-transparent text-surface-600 dark:text-surface-300'">
+              <i class="pi pi-sort-numeric-up text-[11px]"></i>
+              <span>Hitster · Frise</span>
+            </button>
+            <button
+              type="button"
+              (click)="gameMode.set('free')"
+              class="px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer border-0 flex items-center gap-1.5"
+              [ngClass]="gameMode() === 'free' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-transparent text-surface-600 dark:text-surface-300'">
+              <i class="pi pi-bolt text-[11px]"></i>
+              <span>Blind Test Libre</span>
+            </button>
+          </div>
+        </div>
+
+        @if (gameMode() === 'hitster') {
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-1 border-t border-surface-100 dark:border-surface-800">
+            <!-- Players List -->
+            <div class="md:col-span-2 space-y-2.5">
+              <div class="text-xs font-bold uppercase tracking-wider text-surface-500 dark:text-surface-400">
+                Joueurs ({{ setupPlayers().length }})
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                @for (p of setupPlayers(); track p.id) {
+                  <div class="inline-flex items-center gap-2 pl-2 pr-2.5 py-1.5 rounded-xl bg-surface-50 dark:bg-surface-800 border border-surface-200 dark:border-surface-700">
+                    <span class="w-5 h-5 rounded-lg bg-gradient-to-br text-white text-[10px] font-black flex items-center justify-center" [ngClass]="getPlayerGradient(p.colorIndex)">
+                      {{ p.name.charAt(0).toUpperCase() }}
+                    </span>
+                    <span class="text-xs font-bold text-surface-800 dark:text-surface-100">{{ p.name }}</span>
+                    @if (setupPlayers().length > 1) {
+                      <button
+                        type="button"
+                        (click)="removeSetupPlayer(p.id)"
+                        class="text-surface-400 hover:text-rose-500 bg-transparent border-0 cursor-pointer p-0 flex items-center">
+                        <i class="pi pi-times text-[10px]"></i>
+                      </button>
+                    }
+                  </div>
+                }
+              </div>
+
+              <div class="flex items-center gap-2 max-w-xs">
+                <input
+                  pInputText
+                  type="text"
+                  [(ngModel)]="newPlayerName"
+                  (keyup.enter)="addSetupPlayer()"
+                  placeholder="Ajouter un joueur..."
+                  class="flex-1 !py-2 !text-xs !rounded-xl" />
+                <button
+                  type="button"
+                  (click)="addSetupPlayer()"
+                  class="px-3 py-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 text-xs font-bold cursor-pointer border border-indigo-200/70 dark:border-indigo-800">
+                  <i class="pi pi-plus text-xs"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- Target Cards to Win -->
+            <div class="space-y-2">
+              <div class="text-xs font-bold uppercase tracking-wider text-surface-500 dark:text-surface-400">
+                Objectif de cartes
+              </div>
+              <div class="flex items-center gap-2">
+                @for (goal of [6, 8, 10]; track goal) {
+                  <button
+                    type="button"
+                    (click)="targetCardsToWin.set(goal)"
+                    class="flex-1 py-2.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer border"
+                    [ngClass]="targetCardsToWin() === goal
+                      ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                      : 'bg-surface-50 dark:bg-surface-800 text-surface-700 dark:text-surface-200 border-surface-200 dark:border-surface-700'">
+                    {{ goal }} cartes
+                  </button>
+                }
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+
+      <!-- PLAYLIST URL INPUT CARD -->
+      <div class="rounded-3xl bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 p-5 sm:p-6 shadow-sm space-y-4">
+        <div>
+          <h2 class="text-lg font-extrabold text-surface-900 dark:text-surface-50 m-0">
+            Charger une playlist Spotify
+          </h2>
+          <p class="text-xs text-surface-500 dark:text-surface-400 m-0 mt-0.5">
+            Collez un lien de playlist publique/collaborative ou sélectionnez directement une de vos playlists.
+          </p>
         </div>
 
         <div class="flex flex-col sm:flex-row gap-2.5">
@@ -341,6 +431,84 @@
 
     } @else {
 
+      <!-- WINNER BANNER -->
+      @if (winnerPlayer(); as winner) {
+        <div class="rounded-3xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 p-6 text-white shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div class="flex items-center gap-4">
+            <div class="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center text-2xl shrink-0">
+              <i class="pi pi-trophy"></i>
+            </div>
+            <div>
+              <div class="text-xs font-extrabold uppercase tracking-wider text-amber-100">
+                Victoire Hitster !
+              </div>
+              <h2 class="text-2xl font-black m-0">
+                {{ winner.name }} remporte la partie ({{ winner.timeline.length }} cartes) !
+              </h2>
+            </div>
+          </div>
+          <button
+            type="button"
+            (click)="resetAndChangePlaylist()"
+            class="px-5 py-3 rounded-2xl bg-white text-orange-600 font-extrabold text-xs shadow-md cursor-pointer border-0 shrink-0">
+            Nouvelle partie
+          </button>
+        </div>
+      }
+
+      <!-- HITSTER PLAYERS & TIMELINES -->
+      @if (gameMode() === 'hitster' && players().length > 0) {
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          @for (player of players(); track player.id; let idx = $index) {
+            <div
+              class="rounded-3xl p-4 sm:p-5 border transition-all shadow-sm"
+              [ngClass]="activePlayer()?.id === player.id
+                ? 'bg-white dark:bg-surface-900 border-indigo-500 ring-2 ring-indigo-500/20'
+                : 'bg-white/80 dark:bg-surface-900/70 border-surface-200 dark:border-surface-800'">
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <div class="flex items-center gap-2.5">
+                  <div class="w-9 h-9 rounded-xl bg-gradient-to-br text-white font-black text-sm flex items-center justify-center shadow-sm" [ngClass]="getPlayerGradient(player.colorIndex)">
+                    {{ player.name.charAt(0).toUpperCase() }}
+                  </div>
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <span class="font-extrabold text-sm text-surface-900 dark:text-surface-50">{{ player.name }}</span>
+                      @if (activePlayer()?.id === player.id) {
+                        <span class="px-2 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-300 text-[10px] font-black uppercase">
+                          À ton tour
+                        </span>
+                      }
+                    </div>
+                    <div class="text-[11px] text-surface-500 dark:text-surface-400">
+                      Frise : {{ player.timeline.length }} / {{ targetCardsToWin() }} cartes
+                    </div>
+                  </div>
+                </div>
+
+                <div class="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-300 text-xs font-extrabold">
+                  <i class="pi pi-star-fill text-[10px]"></i>
+                  <span>{{ player.tokens }}</span>
+                </div>
+              </div>
+
+              <!-- Horizontal sorted timeline chips -->
+              <div class="flex flex-wrap items-center gap-1.5">
+                @for (t of player.timeline; track t.id) {
+                  <button
+                    type="button"
+                    (click)="reopenPlayedCard(t)"
+                    [pTooltip]="t.name + ' — ' + t.artist"
+                    tooltipPosition="top"
+                    class="px-2.5 py-1.5 rounded-xl bg-surface-100 dark:bg-surface-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/60 border border-surface-200 dark:border-surface-700 text-xs font-black text-surface-800 dark:text-surface-100 transition-colors cursor-pointer">
+                    {{ t.year }}
+                  </button>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      }
+
       <!-- ACTIVE GAME DASHBOARD -->
       <div class="rounded-3xl bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 p-5 sm:p-6 shadow-sm space-y-5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -354,7 +522,7 @@
             }
             <div class="min-w-0">
               <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-500">
-                Playlist active
+                {{ gameMode() === 'hitster' ? 'Mode Hitster · Frise' : 'Mode Blind Test Libre' }}
               </div>
               <h2 class="text-lg sm:text-xl font-extrabold text-surface-900 dark:text-surface-50 truncate m-0">
                 {{ activePlaylistName() }}
@@ -383,14 +551,14 @@
               (click)="showAllQrGrid.set(!showAllQrGrid())"
               class="px-3.5 py-2 rounded-xl bg-surface-100 dark:bg-surface-800 hover:bg-surface-200 dark:hover:bg-surface-700 text-surface-700 dark:text-surface-200 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer border border-surface-200 dark:border-surface-700">
               <i class="pi pi-qrcode"></i>
-              <span>{{ showAllQrGrid() ? 'Masquer QR Codes' : 'Voir QR Codes' }}</span>
+              <span>{{ showAllQrGrid() ? 'Masquer QR' : 'QR Codes' }}</span>
             </button>
             <button
               type="button"
               (click)="resetAndChangePlaylist()"
               class="px-3.5 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 text-rose-600 dark:text-rose-300 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer border border-rose-200/80 dark:border-rose-800/60">
               <i class="pi pi-arrow-left"></i>
-              <span>Changer de playlist</span>
+              <span>Changer</span>
             </button>
           </div>
         </div>
@@ -398,8 +566,8 @@
         <!-- Deck Progress Bar -->
         <div class="space-y-1.5">
           <div class="flex justify-between text-[11px] font-bold text-surface-500 dark:text-surface-400">
-            <span>Progression du deck</span>
-            <span>{{ playedCount() }} / {{ totalCount() }} cartes ({{ progressPercent() }}%)</span>
+            <span>Cartes tirées</span>
+            <span>{{ playedCount() }} / {{ totalCount() }} ({{ progressPercent() }}%)</span>
           </div>
           <div class="h-2.5 w-full rounded-full bg-surface-100 dark:bg-surface-800 overflow-hidden">
             <div
@@ -411,22 +579,23 @@
 
         <!-- DRAW RANDOM CARD CTA -->
         <div class="pt-1">
-          @if (remainingCount() > 0) {
+          @if (remainingCount() > 0 && !winnerPlayer()) {
             <button
               type="button"
               (click)="selectRandomCard()"
               class="w-full py-4 sm:py-5 px-6 rounded-2xl bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 hover:brightness-110 text-white font-black text-base sm:text-lg shadow-xl shadow-indigo-500/25 flex items-center justify-center gap-3 transition-all active:scale-[0.99] cursor-pointer border-0">
-              <i class="fa-solid fa-shuffle text-lg"></i>
-              <span>Tirer une carte aléatoire ({{ remainingCount() }})</span>
+              <i class="fa-solid fa-headphones text-lg"></i>
+              @if (gameMode() === 'hitster' && activePlayer(); as ap) {
+                <span>Tirer la carte cachée · {{ ap.name }}</span>
+              } @else {
+                <span>Lancer un morceau mystère ({{ remainingCount() }})</span>
+              }
             </button>
-          } @else {
+          } @else if (remainingCount() === 0) {
             <div class="p-5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-center space-y-2">
               <div class="text-lg font-extrabold text-emerald-700 dark:text-emerald-300">
-                Toutes les cartes ont été tirées !
+                Toutes les cartes ont été jouées !
               </div>
-              <p class="text-xs text-emerald-600 dark:text-emerald-400 m-0">
-                Score final : {{ scoreCount() }} / {{ totalCount() }}
-              </p>
               <button
                 type="button"
                 (click)="resetAndChangePlaylist()"
@@ -445,7 +614,7 @@
             <h3 class="text-base font-extrabold text-surface-900 dark:text-surface-50 m-0">
               QR Codes de la pioche ({{ remainingCount() }} restantes)
             </h3>
-            <span class="text-xs text-surface-500">Scannez avec l’appareil photo / appli Spotify</span>
+            <span class="text-xs text-surface-500">Aucun titre affiché (anti-spoiler)</span>
           </div>
 
           <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
@@ -461,21 +630,21 @@
         </div>
       }
 
-      <!-- PLAYED CARDS TIMELINE / GALLERY -->
+      <!-- PLAYED CARDS GALLERY -->
       <div class="space-y-3">
         <div class="flex items-center justify-between px-1">
           <h3 class="text-sm font-extrabold uppercase tracking-wider text-surface-500 dark:text-surface-400 m-0">
-            Cartes jouées ({{ playedCount() }})
+            Historique des cartes ({{ playedCount() }})
           </h3>
           @if (playedCount() > 0) {
-            <span class="text-xs text-surface-400">Touchez une carte pour réécouter</span>
+            <span class="text-xs text-surface-400">Touchez une carte pour réécouter dans l’app</span>
           }
         </div>
 
         @if (playedCount() === 0) {
           <div class="rounded-3xl bg-white/70 dark:bg-surface-900/60 border border-dashed border-surface-300 dark:border-surface-700 p-8 text-center">
             <p class="text-sm font-semibold text-surface-500 dark:text-surface-400 m-0">
-              Aucune carte tirée pour le moment. Appuyez sur « Tirer une carte aléatoire » pour commencer !
+              Aucune carte tirée pour le moment. Touchez le bouton ci-dessus pour lancer la première musique cachée !
             </p>
           </div>
         } @else {
@@ -514,7 +683,7 @@
   </div>
 </div>
 
-<!-- 3D MYSTERY CARD MODAL -->
+<!-- HITSTER MYSTERY CARD MODAL -->
 <p-dialog
   [(visible)]="isCardModalOpen"
   (onHide)="cleanupModalState(true)"
@@ -524,95 +693,175 @@
   [resizable]="false"
   [closable]="false"
   styleClass="spot-card-dialog"
-  [style]="{ width: 'min(94vw, 440px)' }"
+  [style]="{ width: 'min(95vw, 470px)' }"
   [contentStyle]="{ padding: '0', background: 'transparent', overflow: 'visible', boxShadow: 'none' }">
 
   @if (selectedCard(); as card) {
     <div class="flex flex-col gap-3">
       <!-- Top modal mini bar -->
       <div class="flex items-center justify-between px-2">
-        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-900/80 text-white text-xs font-bold backdrop-blur-md">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-900/85 text-white text-xs font-bold backdrop-blur-md border border-white/10">
           <i class="fa-solid fa-compact-disc text-emerald-400" [class.vinyl-spin]="isPlaying()"></i>
-          <span>{{ isFlipped() ? 'Réponse révélée' : 'Carte mystère' }}</span>
+          @if (!isFlipped()) {
+            <span>
+              @if (activePlaybackEngine() === 'preview') {
+                Audio caché · Aperçu 30s
+              } @else if (activePlaybackEngine() === 'sdk') {
+                Audio caché · Spotify In-App
+              } @else if (activePlaybackEngine() === 'connect') {
+                Audio caché · Enceinte
+              } @else {
+                Carte mystère · Cachée
+              }
+            </span>
+          } @else {
+            <span>Réponse révélée</span>
+          }
         </div>
 
         <div class="flex items-center gap-2">
           <button
             type="button"
             (click)="toggleQrInModal($event)"
-            pTooltip="Afficher le QR Code"
-            class="w-9 h-9 rounded-full bg-surface-900/80 hover:bg-surface-800 text-white flex items-center justify-center backdrop-blur-md cursor-pointer border border-white/15">
+            pTooltip="QR Code"
+            class="w-9 h-9 rounded-full bg-surface-900/85 hover:bg-surface-800 text-white flex items-center justify-center backdrop-blur-md cursor-pointer border border-white/15">
             <i class="pi pi-qrcode text-sm"></i>
           </button>
           <button
             type="button"
             (click)="closeCardModal()"
-            class="w-9 h-9 rounded-full bg-surface-900/80 hover:bg-rose-600 text-white flex items-center justify-center backdrop-blur-md cursor-pointer border border-white/15">
+            class="w-9 h-9 rounded-full bg-surface-900/85 hover:bg-rose-600 text-white flex items-center justify-center backdrop-blur-md cursor-pointer border border-white/15">
             <i class="pi pi-times text-sm"></i>
           </button>
         </div>
       </div>
 
       <!-- 3D FLIP CARD -->
-      <div class="flip-scene" (click)="toggleCardFlip()">
+      <div class="flip-scene" [class.flip-scene-tall]="gameMode() === 'hitster'" (click)="toggleCardFlip()">
         <div class="flip-card" [class.is-flipped]="isFlipped()">
 
-          <!-- FRONT: MYSTERY SIDE -->
-          <div class="flip-face flip-front rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-violet-950 border border-white/15 shadow-2xl p-6 flex flex-col items-center justify-between text-white">
-            <div class="w-full flex items-center justify-between text-[11px] font-bold uppercase tracking-widest text-indigo-200/80">
-              <span>Spot the Year</span>
-              <span>{{ isPlaying() ? 'En lecture' : 'Prêt' }}</span>
+          <!-- FRONT: 100% HIDDEN MYSTERY PLAYER -->
+          <div class="flip-face flip-front rounded-3xl bg-gradient-to-br from-slate-900 via-indigo-950 to-violet-950 border border-white/15 shadow-2xl p-5 sm:p-6 flex flex-col items-center justify-between text-white">
+            <div class="w-full flex items-center justify-between text-[11px] font-bold uppercase tracking-widest text-indigo-200/85">
+              <span>
+                @if (gameMode() === 'hitster' && activePlayer(); as ap) {
+                  Tour de {{ ap.name }}
+                } @else {
+                  Hitster · Caché
+                }
+              </span>
+              <span class="inline-flex items-center gap-1 text-emerald-300">
+                <i class="pi pi-eye-slash text-[10px]"></i>
+                <span>Infos masquées</span>
+              </span>
             </div>
 
-            <!-- Spinning Mystery Vinyl -->
-            <div class="my-auto flex flex-col items-center gap-5 w-full">
-              <div class="relative w-40 h-40 rounded-full bg-gradient-to-tr from-zinc-950 via-zinc-800 to-zinc-900 border-4 border-indigo-400/30 shadow-2xl flex items-center justify-center" [class.vinyl-spin]="isPlaying()">
-                <div class="absolute inset-3 rounded-full border border-white/10"></div>
-                <div class="absolute inset-6 rounded-full border border-white/10"></div>
-                <div class="w-16 h-16 rounded-full bg-gradient-to-br from-emerald-400 to-indigo-500 flex items-center justify-center shadow-inner">
-                  <span class="text-2xl font-black text-white">?</span>
+            <!-- Spinning Vinyl + Animated Waveform -->
+            <div class="my-auto flex flex-col items-center gap-3.5 w-full">
+              <div class="relative w-32 h-32 sm:w-36 sm:h-36 rounded-full bg-gradient-to-tr from-zinc-950 via-zinc-800 to-zinc-900 border-4 border-indigo-400/30 shadow-2xl flex items-center justify-center" [class.vinyl-spin]="isPlaying()">
+                <div class="absolute inset-2.5 rounded-full border border-white/10"></div>
+                <div class="absolute inset-5 rounded-full border border-white/10"></div>
+                <div class="w-12 h-12 rounded-full bg-gradient-to-br from-emerald-400 to-indigo-500 flex items-center justify-center shadow-inner">
+                  <span class="text-xl font-black text-white">?</span>
                 </div>
               </div>
 
+              <!-- Equalizer Bars -->
+              <div class="eq-bars" [class.is-active]="isPlaying()">
+                <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+              </div>
+
               @if (showQrInModal()) {
-                <div class="bg-white p-2.5 rounded-2xl shadow-lg" (click)="$event.stopPropagation()">
-                  <img [src]="card.qrCodeDataUrl" alt="QR Code Spotify" class="w-32 h-32 block" />
-                </div>
-              } @else {
-                <div class="text-center space-y-1.5">
-                  <div class="text-xl font-black tracking-tight">Quelle est l’année ?</div>
-                  <p class="text-xs text-indigo-200/85 m-0">
-                    Lance la musique puis tape sur la carte pour révéler la réponse.
-                  </p>
+                <div class="bg-white p-2 rounded-2xl shadow-lg" (click)="$event.stopPropagation()">
+                  <img [src]="card.qrCodeDataUrl" alt="QR Code Spotify" class="w-28 h-28 block" />
                 </div>
               }
 
-              <!-- Equalizer & Play Button -->
+              <!-- Scrubbable Progress Bar (zero song info) -->
+              <div class="w-full max-w-xs space-y-1.5" (click)="$event.stopPropagation()">
+                <div
+                  (click)="onSeekBarClick($event)"
+                  class="h-2 w-full rounded-full bg-white/15 overflow-hidden cursor-pointer">
+                  <div
+                    class="h-full rounded-full bg-gradient-to-r from-emerald-400 to-teal-300 transition-all duration-200"
+                    [style.width.%]="playbackPercent()">
+                  </div>
+                </div>
+                <div class="flex justify-between text-[10px] font-mono text-indigo-200/75">
+                  <span>{{ formatMs(playbackProgressMs()) }}</span>
+                  <span>{{ formatMs(playbackDurationMs()) }}</span>
+                </div>
+              </div>
+
+              <!-- Play / Pause CTA -->
               <button
                 type="button"
                 (click)="togglePlayback($event)"
                 [disabled]="isPlaybackBusy()"
-                class="inline-flex items-center gap-2.5 px-6 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm shadow-lg shadow-emerald-500/30 transition-all active:scale-95 cursor-pointer border-0">
+                class="inline-flex items-center gap-2.5 px-6 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black text-sm shadow-lg shadow-emerald-500/30 transition-all active:scale-95 cursor-pointer border-0">
                 @if (isPlaybackBusy()) {
                   <i class="pi pi-spin pi-spinner"></i>
-                  <span>Connexion...</span>
+                  <span>Chargement audio...</span>
                 } @else if (isPlaying()) {
                   <i class="pi pi-pause"></i>
                   <span>Pause</span>
                 } @else {
                   <i class="pi pi-play"></i>
-                  <span>{{ hasStartedAudioInModal() ? 'Reprendre' : 'Écouter le morceau' }}</span>
+                  <span>{{ hasStartedAudioInModal() ? 'Reprendre' : 'Écouter dans l’app' }}</span>
                 }
               </button>
+
+              <!-- Interactive Hitster Timeline Placement Slots -->
+              @if (gameMode() === 'hitster' && !roundScored()) {
+                <div class="w-full pt-1 space-y-2" (click)="$event.stopPropagation()">
+                  <div class="text-[11px] font-bold text-indigo-200/90 text-center">
+                    Où placer ce morceau sur ta frise ?
+                  </div>
+                  <div class="flex flex-wrap justify-center gap-1.5 max-h-24 overflow-y-auto">
+                    @for (slot of timelineSlots(); track slot.index) {
+                      <button
+                        type="button"
+                        (click)="selectTimelineSlot(slot.index, $event)"
+                        class="px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold transition-all cursor-pointer border"
+                        [ngClass]="selectedSlotIndex() === slot.index
+                          ? 'bg-amber-400 text-slate-950 border-amber-300 shadow-md'
+                          : 'bg-white/10 hover:bg-white/20 text-white border-white/15'">
+                        {{ slot.label }}
+                      </button>
+                    }
+                  </div>
+
+                  <div class="flex items-center justify-between gap-2 pt-1">
+                    <button
+                      type="button"
+                      (click)="bonusTitleArtistGuessed.set(!bonusTitleArtistGuessed())"
+                      class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1.5 cursor-pointer border transition-colors"
+                      [ngClass]="bonusTitleArtistGuessed()
+                        ? 'bg-amber-400/25 border-amber-300 text-amber-200'
+                        : 'bg-white/5 border-white/15 text-indigo-200'">
+                      <i class="pi" [ngClass]="bonusTitleArtistGuessed() ? 'pi-star-fill text-amber-300' : 'pi-star'"></i>
+                      <span>+1 Jeton (Titre/Artiste)</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      [disabled]="selectedSlotIndex() === null"
+                      (click)="validateHitsterPlacement($event)"
+                      class="px-4 py-1.5 rounded-xl bg-indigo-500 hover:bg-indigo-400 disabled:opacity-40 text-white text-xs font-black cursor-pointer border-0 shadow-md">
+                      Valider &amp; Révéler
+                    </button>
+                  </div>
+                </div>
+              }
             </div>
 
-            <div class="text-[11px] font-semibold text-indigo-200/70 flex items-center gap-1.5">
+            <div class="text-[11px] font-semibold text-indigo-200/70 flex items-center gap-1.5 pt-1">
               <i class="pi pi-refresh text-[10px]"></i>
-              <span>Toucher la carte pour retourner</span>
+              <span>{{ gameMode() === 'hitster' ? 'Choisis ton créneau ou tape pour révéler' : 'Toucher la carte pour révéler' }}</span>
             </div>
           </div>
 
-          <!-- BACK: REVEALED SIDE -->
+          <!-- BACK: REVEALED ANSWER -->
           <div class="flip-face flip-back rounded-3xl bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-700 shadow-2xl overflow-hidden flex flex-col">
             <!-- Blurred backdrop artwork header -->
             <div class="relative h-44 bg-slate-900 flex items-center justify-center overflow-hidden">
@@ -622,6 +871,16 @@
               } @else {
                 <div class="relative z-10 w-24 h-24 rounded-2xl bg-indigo-500 text-white flex items-center justify-center text-3xl">
                   <i class="fa-solid fa-music"></i>
+                </div>
+              }
+
+              @if (lastPlacementCorrect() !== null) {
+                <div
+                  class="absolute top-3 left-3 right-3 z-20 px-3 py-1.5 rounded-xl text-center text-xs font-black shadow-lg"
+                  [ngClass]="lastPlacementCorrect()
+                    ? 'bg-emerald-500 text-white'
+                    : 'bg-rose-500 text-white'">
+                  {{ lastPlacementCorrect() ? 'DANS LE MILLE ! Carte ajoutée à ta frise' : 'RATÉ ! Mauvais créneau chronologique' }}
                 </div>
               }
             </div>
@@ -648,9 +907,8 @@
                 </div>
               }
 
-              <!-- Score buttons + Play/Pause on Back -->
               <div class="w-full space-y-2.5" (click)="$event.stopPropagation()">
-                <div class="flex items-center justify-center gap-2">
+                <div class="flex flex-wrap items-center justify-center gap-2">
                   <button
                     type="button"
                     (click)="togglePlayback($event)"
@@ -660,7 +918,7 @@
                     <span>{{ isPlaying() ? 'Pause' : 'Écouter' }}</span>
                   </button>
 
-                  @if (!roundScored()) {
+                  @if (gameMode() === 'free' && !roundScored()) {
                     <button
                       type="button"
                       (click)="markRoundResult(true)"
@@ -675,11 +933,14 @@
                       <i class="pi pi-times"></i>
                       <span>Raté</span>
                     </button>
-                  } @else {
-                    <span class="px-3 py-1.5 rounded-xl bg-surface-100 dark:bg-surface-800 text-xs font-bold text-surface-500">
-                      Score enregistré
-                    </span>
                   }
+
+                  <a
+                    [href]="card.spotifyUri"
+                    class="px-3 py-2 rounded-xl bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-300 text-xs font-bold no-underline hover:text-emerald-600 flex items-center gap-1.5">
+                    <i class="fa-brands fa-spotify"></i>
+                    <span>Spotify</span>
+                  </a>
                 </div>
               </div>
             </div>
@@ -688,7 +949,7 @@
         </div>
       </div>
 
-      <!-- Bottom quick actions outside flip area -->
+      <!-- Bottom quick actions -->
       <div class="flex items-center gap-2.5">
         <button
           type="button"
@@ -696,13 +957,13 @@
           class="flex-1 py-3 rounded-2xl bg-surface-900/85 hover:bg-surface-800 text-white font-bold text-xs backdrop-blur-md cursor-pointer border border-white/15">
           Fermer
         </button>
-        @if (remainingCount() > 0) {
+        @if (remainingCount() > 0 && !winnerPlayer()) {
           <button
             type="button"
-            (click)="drawNextCardFromModal()"
-            class="flex-[1.4] py-3 rounded-2xl bg-gradient-to-r from-indigo-500 to-violet-500 hover:brightness-110 text-white font-extrabold text-xs shadow-lg flex items-center justify-center gap-2 cursor-pointer border-0">
+            (click)="advanceTurnAndDrawNext()"
+            class="flex-[1.5] py-3 rounded-2xl bg-gradient-to-r from-indigo-500 to-violet-500 hover:brightness-110 text-white font-extrabold text-xs shadow-lg flex items-center justify-center gap-2 cursor-pointer border-0">
             <i class="fa-solid fa-forward"></i>
-            <span>Carte suivante ({{ remainingCount() }})</span>
+            <span>{{ gameMode() === 'hitster' && players().length > 1 ? 'Joueur suivant' : 'Carte suivante' }} ({{ remainingCount() }})</span>
           </button>
         }
       </div>

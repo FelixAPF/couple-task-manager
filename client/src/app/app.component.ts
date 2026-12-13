@@ -159,7 +159,7 @@ export class AppComponent implements OnInit, OnDestroy {
               .handleNativeRedirect(event.url)
               .catch((err) => console.error('Spotify native callback failed:', err))
               .finally(() => {
-                void this.router.navigate(['/games/spot-the-year']);
+                void this.router.navigate(['/games/hitster']);
               });
           });
         }

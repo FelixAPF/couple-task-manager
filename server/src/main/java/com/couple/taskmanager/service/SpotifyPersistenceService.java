@@ -39,6 +39,8 @@ public class SpotifyPersistenceService {
     private static final long EXPIRY_BUFFER_MS = 120_000L; // Refresh 2 min before expiry
     private static final String SPOTIFY_TOKEN_URL = "https://accounts.spotify.com/api/token";
     private static final String SPOTIFY_ME_URL = "https://api.spotify.com/v1/me";
+    private static final String DEEZER_SEARCH_URL = "https://api.deezer.com/search?limit=5&q=";
+    private static final String ITUNES_SEARCH_URL = "https://itunes.apple.com/search?media=music&entity=song&limit=5&term=";
 
     private final SpotifyConnectionRepository connectionRepository;
     private final SpotTheYearGameStateRepository gameStateRepository;
@@ -298,6 +300,152 @@ public class SpotifyPersistenceService {
         return s == null || s.trim().isEmpty();
     }
 
+    public TrackPreviewResult resolveTrackPreview(String title, String artist) {
+        if (isBlank(title)) {
+            return new TrackPreviewResult(null, null);
+        }
+        String cleanTitle = cleanSearchTerm(title);
+        String cleanArtist = cleanSearchTerm(artist);
+
+        // 1. Try Deezer first (exact track + primary artist), then relaxed query
+        String primaryArtist = extractPrimaryArtist(cleanArtist);
+        if (!isBlank(primaryArtist)) {
+            String strictQuery = "track:\"" + cleanTitle + "\" artist:\"" + primaryArtist + "\"";
+            String deezerStrict = queryDeezerPreview(strictQuery, cleanTitle, primaryArtist);
+            if (!isBlank(deezerStrict)) {
+                return new TrackPreviewResult(deezerStrict, "deezer");
+            }
+        }
+
+        String combinedQuery = cleanTitle + (isBlank(primaryArtist) ? "" : " " + primaryArtist);
+        String deezerLoose = queryDeezerPreview(combinedQuery, cleanTitle, primaryArtist);
+        if (!isBlank(deezerLoose)) {
+            return new TrackPreviewResult(deezerLoose, "deezer");
+        }
+
+        // 2. Fallback to iTunes Search API (30s M4A preview, no API key required)
+        String itunesPreview = queryItunesPreview(combinedQuery, cleanTitle, primaryArtist);
+        if (!isBlank(itunesPreview)) {
+            return new TrackPreviewResult(itunesPreview, "itunes");
+        }
+
+        return new TrackPreviewResult(null, null);
+    }
+
+    protected String queryDeezerPreview(String query, String expectedTitle, String expectedArtist) {
+        try {
+            String url = DEEZER_SEARCH_URL + URLEncoder.encode(query, StandardCharsets.UTF_8);
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(url))
+                    .timeout(Duration.ofSeconds(6))
+                    .GET()
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                return null;
+            }
+            return parseBestDeezerPreview(response.body(), expectedTitle, expectedArtist);
+        } catch (Exception e) {
+            LOGGER.log(Level.FINE, "Deezer preview lookup failed", e);
+            return null;
+        }
+    }
+
+    protected String queryItunesPreview(String query, String expectedTitle, String expectedArtist) {
+        try {
+            String url = ITUNES_SEARCH_URL + URLEncoder.encode(query, StandardCharsets.UTF_8);
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(URI.create(url))
+                    .timeout(Duration.ofSeconds(6))
+                    .GET()
+                    .build();
+            HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() < 200 || response.statusCode() >= 300) {
+                return null;
+            }
+            return parseBestItunesPreview(response.body(), expectedTitle, expectedArtist);
+        } catch (Exception e) {
+            LOGGER.log(Level.FINE, "iTunes preview lookup failed", e);
+            return null;
+        }
+    }
+
+    protected String parseBestDeezerPreview(String json, String expectedTitle, String expectedArtist) {
+        try {
+            JsonNode data = objectMapper.readTree(json).path("data");
+            if (!data.isArray() || data.isEmpty()) return null;
+            String bestFallback = null;
+            String targetTitle = normalizeForMatch(expectedTitle);
+            String targetArtist = normalizeForMatch(expectedArtist);
+
+            for (JsonNode item : data) {
+                String preview = item.path("preview").asText(null);
+                if (isBlank(preview)) continue;
+                if (bestFallback == null) bestFallback = preview;
+
+                String candidateTitle = normalizeForMatch(item.path("title").asText(""));
+                String candidateArtist = normalizeForMatch(item.path("artist").path("name").asText(""));
+                boolean titleMatch = candidateTitle.contains(targetTitle) || targetTitle.contains(candidateTitle);
+                boolean artistMatch = isBlank(targetArtist)
+                        || candidateArtist.contains(targetArtist)
+                        || targetArtist.contains(candidateArtist);
+                if (titleMatch && artistMatch) {
+                    return preview;
+                }
+            }
+            return bestFallback;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    protected String parseBestItunesPreview(String json, String expectedTitle, String expectedArtist) {
+        try {
+            JsonNode results = objectMapper.readTree(json).path("results");
+            if (!results.isArray() || results.isEmpty()) return null;
+            String bestFallback = null;
+            String targetTitle = normalizeForMatch(expectedTitle);
+            String targetArtist = normalizeForMatch(expectedArtist);
+
+            for (JsonNode item : results) {
+                String preview = item.path("previewUrl").asText(null);
+                if (isBlank(preview)) continue;
+                if (bestFallback == null) bestFallback = preview;
+
+                String candidateTitle = normalizeForMatch(item.path("trackName").asText(""));
+                String candidateArtist = normalizeForMatch(item.path("artistName").asText(""));
+                boolean titleMatch = candidateTitle.contains(targetTitle) || targetTitle.contains(candidateTitle);
+                boolean artistMatch = isBlank(targetArtist)
+                        || candidateArtist.contains(targetArtist)
+                        || targetArtist.contains(candidateArtist);
+                if (titleMatch && artistMatch) {
+                    return preview;
+                }
+            }
+            return bestFallback;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private String cleanSearchTerm(String raw) {
+        if (raw == null) return "";
+        // Strip featured tags / remastered suffixes like "- Remastered 2009" or "(feat. ...)"
+        return raw.replaceAll("(?i)\\s*[-(\\[].*(remaster|feat\\.?|ft\\.?|version|radio edit|deluxe|bonus|live).*$", "")
+                .trim();
+    }
+
+    private String extractPrimaryArtist(String artist) {
+        if (isBlank(artist)) return "";
+        int commaIdx = artist.indexOf(',');
+        return commaIdx > 0 ? artist.substring(0, commaIdx).trim() : artist.trim();
+    }
+
+    private String normalizeForMatch(String s) {
+        if (s == null) return "";
+        return s.toLowerCase().replaceAll("[^a-z0-9\\s]", "").trim();
+    }
+
     protected record SpotifyTokenRefreshResult(
             boolean success,
             boolean revoked,
@@ -305,4 +453,6 @@ public class SpotifyPersistenceService {
             String refreshToken,
             long expiresInSeconds
     ) {}
+
+    public record TrackPreviewResult(String previewUrl, String source) {}
 }

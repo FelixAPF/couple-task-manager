@@ -65,4 +65,11 @@ public class SpotifyController {
         spotifyPersistenceService.clearGameState(user);
         return ResponseEntity.ok().build();
     }
+
+    @GetMapping("/track-preview")
+    public ResponseEntity<SpotifyPersistenceService.TrackPreviewResult> getTrackPreview(
+            @RequestParam String title,
+            @RequestParam(required = false, defaultValue = "") String artist) {
+        return ResponseEntity.ok(spotifyPersistenceService.resolveTrackPreview(title, artist));
+    }
 }

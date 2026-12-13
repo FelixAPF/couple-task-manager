@@ -133,4 +133,24 @@ class SpotifyPersistenceServiceTest {
         assertEquals(List.of("t1", "t2"), saved.getCompletedTrackIds());
         assertEquals(2, saved.getScoreCount());
     }
+
+    @Test
+    void resolveTrackPreview_usesDeezerThenFallsBackToItunes() {
+        String deezerJson = """
+                {"data":[
+                  {"title":"Other Song","artist":{"name":"Someone"},"preview":"https://cdn.deezer.com/wrong.mp3"},
+                  {"title":"Billie Jean","artist":{"name":"Michael Jackson"},"preview":"https://cdn.deezer.com/billie.mp3"}
+                ]}
+                """;
+        String parsedDeezer = service.parseBestDeezerPreview(deezerJson, "Billie Jean", "Michael Jackson");
+        assertEquals("https://cdn.deezer.com/billie.mp3", parsedDeezer);
+
+        doReturn(null).when(service).queryDeezerPreview(anyString(), anyString(), anyString());
+        doReturn("https://audio-ssl.itunes.apple.com/preview.m4a")
+                .when(service).queryItunesPreview(anyString(), anyString(), anyString());
+
+        SpotifyPersistenceService.TrackPreviewResult result = service.resolveTrackPreview("Africa (Remastered 2020)", "Toto, Guest");
+        assertEquals("https://audio-ssl.itunes.apple.com/preview.m4a", result.previewUrl());
+        assertEquals("itunes", result.source());
+    }
 }

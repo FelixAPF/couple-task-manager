@@ -306,12 +306,17 @@ export const routes: Routes = [
     canActivate: [authGuard],
   },
   {
-    path: 'games/spot-the-year',
+    path: 'games/hitster',
     loadComponent: () =>
       import('./games/spot-the-year/spot-the-year.component').then(
         (m) => m.SpotTheYearComponent
       ),
     canActivate: [authGuard],
+  },
+  {
+    path: 'games/spot-the-year',
+    redirectTo: '/games/hitster',
+    pathMatch: 'full',
   },
   {
     path: 'spotify-callback',

@@ -35,9 +35,9 @@ import { SpotifyGameService } from './spotify-game.service';
             {{ errorMessage }}
           </p>
           <p-button
-            label="Retour à Spot the Year"
+            label="Retour à Hitster"
             icon="pi pi-arrow-left"
-            routerLink="/games/spot-the-year"
+            routerLink="/games/hitster"
             [rounded]="true">
           </p-button>
         }
@@ -70,7 +70,7 @@ export class SpotifyCallbackComponent implements OnInit {
     try {
       await firstValueFrom(this.authService.isLoggedIn$.pipe(filter(Boolean)));
       await this.spotifyGameService.handleWebCallback(code);
-      await this.router.navigate(['/games/spot-the-year'], { replaceUrl: true });
+      await this.router.navigate(['/games/hitster'], { replaceUrl: true });
     } catch (err: any) {
       this.errorMessage = err?.message || 'Erreur inattendue lors de la connexion Spotify.';
     }

@@ -1,8 +1,12 @@
 .flip-scene {
   perspective: 1200px;
   width: 100%;
-  height: 440px;
+  height: 445px;
   cursor: pointer;
+}
+
+.flip-scene-tall {
+  height: 515px;
 }
 
 .flip-card {
@@ -43,8 +47,49 @@
   animation: vinylSpin 3.5s linear infinite;
 }
 
+/* Equalizer animated bars */
+.eq-bars {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
+  height: 24px;
+}
+
+.eq-bars span {
+  display: block;
+  width: 4px;
+  height: 5px;
+  border-radius: 999px;
+  background: linear-gradient(to top, #34d399, #818cf8);
+  transition: height 0.2s ease;
+}
+
+.eq-bars.is-active span {
+  animation: eqPulse 0.9s ease-in-out infinite alternate;
+}
+
+.eq-bars.is-active span:nth-child(1) { animation-delay: 0.05s; }
+.eq-bars.is-active span:nth-child(2) { animation-delay: 0.2s; }
+.eq-bars.is-active span:nth-child(3) { animation-delay: 0.35s; }
+.eq-bars.is-active span:nth-child(4) { animation-delay: 0.1s; }
+.eq-bars.is-active span:nth-child(5) { animation-delay: 0.28s; }
+.eq-bars.is-active span:nth-child(6) { animation-delay: 0.15s; }
+.eq-bars.is-active span:nth-child(7) { animation-delay: 0.4s; }
+
+@keyframes eqPulse {
+  0% {
+    height: 5px;
+    opacity: 0.65;
+  }
+  100% {
+    height: 22px;
+    opacity: 1;
+  }
+}
+
 :host ::ng-deep .spot-device-select .p-select {
-  background: rgba(0, 0, 0, 0.22);
+  background: rgba(0, 0, 0, 0.24);
   border-color: rgba(255, 255, 255, 0.22);
   border-radius: 0.75rem;
   color: #ffffff;

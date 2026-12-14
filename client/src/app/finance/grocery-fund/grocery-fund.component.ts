@@ -3,7 +3,9 @@ import {
   inject,
   computed,
   OnInit,
+  OnDestroy,
   effect,
+  signal,
   ChangeDetectionStrategy,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
@@ -13,8 +15,11 @@ import {
   FormBuilder,
   Validators,
 } from '@angular/forms';
+import { RouterModule } from '@angular/router';
+import { ConfirmationService, MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
+import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { InputNumberModule } from 'primeng/inputnumber';
@@ -22,9 +27,11 @@ import { DatePickerModule } from 'primeng/datepicker';
 import { SelectButtonModule } from 'primeng/selectbutton';
 import { AvatarModule } from 'primeng/avatar';
 import { ChartModule } from 'primeng/chart';
+import { ToastModule } from 'primeng/toast';
+import { TooltipModule } from 'primeng/tooltip';
+import { finalize } from 'rxjs/operators';
 import { FinanceService } from '../../service/finance.service';
 import { GroceryTransaction } from '../../model/finance.model';
-import { RouterModule } from '@angular/router';
 
 @Component({
   selector: 'app-grocery-fund',
@@ -33,8 +40,10 @@ import { RouterModule } from '@angular/router';
     CommonModule,
     ReactiveFormsModule,
     FormsModule,
+    RouterModule,
     ButtonModule,
     CardModule,
+    ConfirmDialogModule,
     DialogModule,
     InputTextModule,
     InputNumberModule,
@@ -42,28 +51,41 @@ import { RouterModule } from '@angular/router';
     SelectButtonModule,
     AvatarModule,
     ChartModule,
-    RouterModule,
+    ToastModule,
+    TooltipModule,
   ],
+  providers: [ConfirmationService, MessageService],
   changeDetection: ChangeDetectionStrategy.Eager,
   templateUrl: './grocery-fund.component.html',
+  styleUrl: './grocery-fund.component.css',
 })
-export class GroceryFundComponent implements OnInit {
+export class GroceryFundComponent implements OnInit, OnDestroy {
   public financeService = inject(FinanceService);
   private fb = inject(FormBuilder);
+  private confirmationService = inject(ConfirmationService);
+  private messageService = inject(MessageService);
 
   showTransactionDialog = false;
   showConfigDialog = false;
   configAnchorDate: Date = new Date();
   configCycleLength: number = 14;
 
-  // Chart variables
+  // Chart & form state
   chartData: any;
   chartOptions: any;
-  isSaving: boolean = false;
+  isSaving = false;
   budgetTarget: number = parseInt(
     localStorage.getItem('groceryBudgetTarget') || '800',
     10
   );
+
+  // Hold-to-delete & delete state
+  private readonly holdDurationMs = 650;
+  private holdTimer: ReturnType<typeof setInterval> | null = null;
+  private holdStartTime = 0;
+  holdingTxId = signal<string | null>(null);
+  holdProgress = signal<number>(0);
+  deletingTxId = signal<string | null>(null);
 
   transactionTypes = [
     { label: 'Dépense', value: 'SPEND' },
@@ -89,21 +111,11 @@ export class GroceryFundComponent implements OnInit {
       const user = members.find((m) => String(m.userId) === String(tx.userId));
       return {
         ...tx,
-        userIconUrl: user?.iconUrl, // undefined instead of '' when not found yet
-        userName: user?.name || 'Inconnu',
+        userIconUrl: user?.iconUrl,
+        userName: user?.name || 'Membre',
       };
     });
   });
-
-  parseLocalDate(dateString: string | Date | null | undefined): Date {
-    if (!dateString) return new Date();
-    // If it's already a Date object, return it
-    if (dateString instanceof Date) return dateString;
-
-    // Split the string and force it into local time at midnight
-    const [year, month, day] = dateString.split('T')[0].split('-');
-    return new Date(Number(year), Number(month) - 1, Number(day));
-  }
 
   constructor() {
     effect(() => {
@@ -112,15 +124,29 @@ export class GroceryFundComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    if (!this.financeService.groceryFund()) {
+    if (
+      !this.financeService.groceryFund() ||
+      this.financeService.householdMembers().length === 0
+    ) {
       this.financeService.loadFinanceData();
     }
   }
-  openConfig() {
+
+  ngOnDestroy(): void {
+    this.cancelHoldToDelete();
+  }
+
+  parseLocalDate(dateString: string | Date | null | undefined): Date {
+    if (!dateString) return new Date();
+    if (dateString instanceof Date) return dateString;
+    const [year, month, day] = dateString.split('T')[0].split('-');
+    return new Date(Number(year), Number(month) - 1, Number(day));
+  }
+
+  openConfig(): void {
     const currentFund = this.financeService.groceryFund();
     if (currentFund) {
       if (currentFund.cycleAnchorDate) {
-        // Split the YYYY-MM-DD string and build a local date to prevent timezone shifting
         const [year, month, day] = currentFund.cycleAnchorDate.split('-');
         this.configAnchorDate = new Date(
           Number(year),
@@ -130,21 +156,17 @@ export class GroceryFundComponent implements OnInit {
       } else {
         this.configAnchorDate = new Date();
       }
-
       this.configCycleLength = currentFund.cycleLengthDays || 14;
     }
     this.showConfigDialog = true;
   }
-  saveConfig() {
-    console.log('Sauvegarder clicked! Preparing to send to backend...');
 
-    // 1. Calculate date string (YYYY-MM-DD) safely
+  saveConfig(): void {
     const offset = this.configAnchorDate.getTimezoneOffset() * 60000;
     const localDateString = new Date(this.configAnchorDate.getTime() - offset)
       .toISOString()
       .split('T')[0];
 
-    // 2. Build the payload (fallback to empty object if currentFund is missing)
     const currentFund = this.financeService.groceryFund() || {};
     const updatedFund: any = {
       ...currentFund,
@@ -152,37 +174,38 @@ export class GroceryFundComponent implements OnInit {
       cycleLengthDays: this.configCycleLength,
     };
 
-    console.log('Sending payload:', updatedFund);
-
-    // 3. Send and handle errors
     this.financeService.updateGroceryFund(updatedFund).subscribe({
-      next: (res) => {
-        console.log('Success! Backend responded with:', res);
+      next: () => {
         this.showConfigDialog = false;
-        // Force reload transactions to reflect the new cycle
         this.financeService.loadFinanceData();
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Succès',
+          detail: 'Configuration du cycle sauvegardée.',
+        });
       },
       error: (err) => {
         console.error('Backend Error:', err);
-        alert(
-          'Erreur lors de la sauvegarde. Vérifiez la console (F12) pour les détails.'
-        );
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur',
+          detail: 'Impossible de sauvegarder la configuration du cycle.',
+        });
       },
     });
   }
 
-  updateBudgetTarget() {
+  updateBudgetTarget(): void {
     if (this.budgetTarget) {
       localStorage.setItem('groceryBudgetTarget', this.budgetTarget.toString());
-      this.updateChartData(); // Refresh the chart to adjust the line
+      this.updateChartData();
     }
   }
 
-  updateChartData() {
+  updateChartData(): void {
     const txs = this.financeService.groceryTransactions();
     const spendingByMonth = new Map<string, number>();
 
-    // Sort oldest to newest for chronological chart order
     const sortedTxs = [...txs].sort(
       (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
     );
@@ -209,7 +232,7 @@ export class GroceryFundComponent implements OnInit {
           type: 'line',
           label: 'Budget Mensuel',
           data: labels.map(() => this.budgetTarget),
-          borderColor: '#f59e0b', // Amber color for the target line
+          borderColor: '#f59e0b',
           borderWidth: 2,
           borderDash: [5, 5],
           fill: false,
@@ -220,7 +243,7 @@ export class GroceryFundComponent implements OnInit {
           type: 'bar',
           label: 'Dépenses',
           data: data,
-          backgroundColor: '#10b981', // Emerald green
+          backgroundColor: '#10b981',
           borderRadius: 6,
         },
       ],
@@ -243,7 +266,7 @@ export class GroceryFundComponent implements OnInit {
     };
   }
 
-  openTransactionDialog() {
+  openTransactionDialog(): void {
     this.transactionForm.reset({
       transactionType: 'SPEND',
       storeName: '',
@@ -253,49 +276,124 @@ export class GroceryFundComponent implements OnInit {
     });
     this.showTransactionDialog = true;
   }
-  saveTransaction() {
+
+  saveTransaction(): void {
     if (this.transactionForm.invalid || this.isSaving) return;
 
-    this.isSaving = true; // Lock the button
+    this.isSaving = true;
 
     const formValue = this.transactionForm.value;
     const currentUser = this.financeService
       .householdMembers()
       .find((m) => m.isCurrentUser);
 
-    if (!currentUser) {
-      this.isSaving = false;
-      return;
-    }
-
     const newTx: GroceryTransaction = {
-      userId: currentUser.userId,
-      storeName: formValue.storeName!,
-      description: formValue.description || '',
+      userId: currentUser?.userId ?? '',
+      storeName: formValue.storeName!.trim(),
+      description: formValue.description?.trim() || '',
       amount: formValue.amount!,
       transactionType: formValue.transactionType as 'ADD' | 'SPEND',
       date: formValue.date!.toISOString(),
     };
 
-    this.financeService.addGroceryTransaction(newTx).subscribe({
-      next: () => {
-        this.showTransactionDialog = false;
-        this.isSaving = false; // Unlock on success
-      },
-      error: (err) => {
-        console.error('Error saving transaction', err);
-        this.isSaving = false; // Unlock on error
+    this.financeService
+      .addGroceryTransaction(newTx)
+      .pipe(finalize(() => (this.isSaving = false)))
+      .subscribe({
+        next: () => {
+          this.showTransactionDialog = false;
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Transaction enregistrée',
+            detail:
+              newTx.transactionType === 'ADD'
+                ? `+${newTx.amount.toFixed(2)} $ ajouté au fonds.`
+                : `Dépense de ${newTx.amount.toFixed(2)} $ enregistrée.`,
+          });
+        },
+        error: (err) => {
+          console.error('Error saving transaction', err);
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Erreur',
+            detail: "Impossible d'enregistrer la transaction.",
+          });
+        },
+      });
+  }
+
+  // --- Tap Delete (Confirmation Dialog) & Hold-to-Delete ---
+
+  confirmDeleteTransaction(tx: GroceryTransaction, event?: Event): void {
+    event?.stopPropagation();
+    this.cancelHoldToDelete();
+    if (!tx.id || this.deletingTxId() === tx.id) return;
+
+    this.confirmationService.confirm({
+      message: `Supprimer "${tx.storeName}" (${tx.transactionType === 'ADD' ? '+' : '-'}${tx.amount.toFixed(2)} $) ? Le solde du fonds sera ajusté.`,
+      header: 'Supprimer la transaction',
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Supprimer',
+      rejectLabel: 'Annuler',
+      acceptButtonStyleClass: 'p-button-danger',
+      accept: () => {
+        this.executeDelete(tx);
       },
     });
   }
-  deleteTransaction(tx: GroceryTransaction) {
-    if (
-      tx.id &&
-      confirm(
-        'Êtes-vous sûr de vouloir supprimer cette transaction ? Le solde sera ajusté.'
-      )
-    ) {
-      this.financeService.deleteGroceryTransaction(tx.id).subscribe();
+
+  startHoldToDelete(tx: GroceryTransaction, event: PointerEvent): void {
+    if (!tx.id || this.deletingTxId() || event.button > 0) return;
+
+    this.cancelHoldToDelete();
+    this.holdingTxId.set(tx.id);
+    this.holdStartTime = Date.now();
+    this.holdProgress.set(0);
+
+    this.holdTimer = setInterval(() => {
+      const elapsed = Date.now() - this.holdStartTime;
+      const pct = Math.min(100, Math.round((elapsed / this.holdDurationMs) * 100));
+      this.holdProgress.set(pct);
+
+      if (elapsed >= this.holdDurationMs) {
+        this.cancelHoldToDelete();
+        this.executeDelete(tx);
+      }
+    }, 25);
+  }
+
+  cancelHoldToDelete(): void {
+    if (this.holdTimer) {
+      clearInterval(this.holdTimer);
+      this.holdTimer = null;
     }
+    this.holdingTxId.set(null);
+    this.holdProgress.set(0);
+  }
+
+  private executeDelete(tx: GroceryTransaction): void {
+    if (!tx.id || this.deletingTxId() === tx.id) return;
+
+    this.deletingTxId.set(tx.id);
+    this.financeService
+      .deleteGroceryTransaction(tx.id)
+      .pipe(finalize(() => this.deletingTxId.set(null)))
+      .subscribe({
+        next: () => {
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Transaction supprimée',
+            detail: 'Le solde du fonds a été mis à jour.',
+          });
+        },
+        error: (err) => {
+          console.error('Error deleting grocery transaction:', err);
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Suppression impossible',
+            detail: 'Une erreur est survenue lors de la suppression.',
+          });
+        },
+      });
   }
 }

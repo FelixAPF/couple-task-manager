@@ -1,21 +1,27 @@
-<div class="container p-4 md:p-6 mx-auto">
+<p-toast position="top-center"></p-toast>
+<p-confirmdialog [style]="{ width: '92vw', maxWidth: '420px' }"></p-confirmdialog>
+
+<div class="container p-4 md:p-6 mx-auto pb-24">
   <div class="flex items-center gap-3 mb-6">
     <p-button
+      type="button"
       icon="pi pi-arrow-left"
       [text]="true"
       [rounded]="true"
       routerLink="/finance/dashboard"
     ></p-button>
     <h2
-      class="text-2xl font-semibold text-surface-800 dark:text-surface-100 m-0"
+      class="text-2xl font-semibold text-surface-800 dark:text-surface-100 m-0 flex items-center gap-2"
     >
-      Fonds d'Épicerie
-      <i class="pi pi-shopping-cart ml-2" style="font-size: 1.25rem"></i>
+      <span>Fonds d'Épicerie</span>
+      <i class="pi pi-shopping-cart text-emerald-500"></i>
       <p-button
-        pRipple
+        type="button"
         icon="pi pi-cog"
-        class="p-button-rounded p-button-text p-button-secondary"
-        (click)="openConfig()"
+        [rounded]="true"
+        [text]="true"
+        severity="secondary"
+        (onClick)="openConfig()"
         pTooltip="Configurer le cycle"
       ></p-button>
     </h2>
@@ -25,26 +31,25 @@
     <!-- Balance Card -->
     <div class="col-span-1">
       <div
-        class="bg-surface-0 dark:bg-surface-800 rounded-lg shadow-sm border border-surface-200 dark:border-surface-700 p-6 text-center h-full flex flex-col justify-center"
+        class="bg-surface-0 dark:bg-surface-800 rounded-2xl shadow-sm border border-surface-200 dark:border-surface-700 p-6 text-center h-full flex flex-col justify-center"
       >
         <h3
           class="text-lg font-medium text-surface-500 dark:text-surface-400 mt-0 mb-2"
         >
           Solde Actuel
         </h3>
-        <h1 class="text-5xl font-bold text-primary-500 my-4">
+        <h1 class="text-5xl font-bold text-primary-500 my-4 tabular-nums">
           {{
             financeService.groceryFund()?.balance || 0
               | currency : "CAD" : "symbol-narrow" : "1.2-2"
           }}
         </h1>
         <p-button
-          
-          pRipple
+          type="button"
           label="Ajouter / Dépenser"
           icon="pi pi-plus"
-          class="w-full mt-4"
-          (click)="openTransactionDialog()"
+          styleClass="w-full mt-4 font-bold rounded-xl"
+          (onClick)="openTransactionDialog()"
         ></p-button>
       </div>
     </div>
@@ -52,7 +57,7 @@
     <!-- Chart Card -->
     <div class="col-span-1 lg:col-span-2">
       <div
-        class="bg-surface-0 dark:bg-surface-800 rounded-lg shadow-sm border border-surface-200 dark:border-surface-700 p-6"
+        class="bg-surface-0 dark:bg-surface-800 rounded-2xl shadow-sm border border-surface-200 dark:border-surface-700 p-6"
       >
         <div
           class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-4 gap-2"
@@ -101,13 +106,21 @@
 
   <!-- Ledger / History -->
   <div
-    class="bg-surface-0 dark:bg-surface-800 rounded-lg shadow-sm border border-surface-200 dark:border-surface-700 p-6"
+    class="bg-surface-0 dark:bg-surface-800 rounded-2xl shadow-sm border border-surface-200 dark:border-surface-700 p-5 sm:p-6"
   >
-    <h3
-      class="text-lg font-semibold text-surface-800 dark:text-surface-100 mb-4 mt-0"
-    >
-      Historique des transactions
-    </h3>
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+      <h3
+        class="text-lg font-semibold text-surface-800 dark:text-surface-100 m-0"
+      >
+        Historique des transactions
+      </h3>
+      @if (enrichedTransactions().length > 0) {
+        <span class="text-xs text-surface-400 dark:text-surface-500 flex items-center gap-1.5">
+          <i class="pi pi-info-circle text-[11px]"></i>
+          <span>Touchez la poubelle ou maintenez appuyé pour supprimer</span>
+        </span>
+      }
+    </div>
 
     @if (enrichedTransactions().length === 0) {
     <div class="text-center text-surface-500 py-6">
@@ -115,58 +128,80 @@
     </div>
     }
 
-    <div class="flex flex-col gap-4">
-      @for (tx of enrichedTransactions(); track tx) {
+    <div class="flex flex-col gap-2">
+      @for (tx of enrichedTransactions(); track tx.id || $index) {
       <div
-        class="flex items-center justify-between p-3 border-b border-surface-200 dark:border-surface-700 last:border-0 hover:bg-surface-50 dark:hover:bg-surface-800/50 transition-colors"
+        (pointerdown)="startHoldToDelete(tx, $event)"
+        (pointerup)="cancelHoldToDelete()"
+        (pointerleave)="cancelHoldToDelete()"
+        (pointercancel)="cancelHoldToDelete()"
+        class="relative overflow-hidden flex items-center justify-between p-3.5 rounded-2xl border border-surface-200/70 dark:border-surface-700/70 hover:bg-surface-50 dark:hover:bg-surface-800/50 transition-colors select-none touch-pan-y"
+        [class.ring-2]="holdingTxId() === tx.id"
+        [class.ring-rose-400]="holdingTxId() === tx.id"
       >
-        <div class="flex items-center gap-4">
+        <!-- Hold-to-delete progress fill overlay -->
+        @if (holdingTxId() === tx.id) {
+          <div
+            class="absolute inset-y-0 left-0 bg-rose-500/15 dark:bg-rose-500/25 pointer-events-none transition-[width] duration-75"
+            [style.width.%]="holdProgress()">
+          </div>
+        }
+
+        <div class="relative z-10 flex items-center gap-3.5 min-w-0">
           @if (tx.userIconUrl) {
-          <p-avatar [image]="tx.userIconUrl" shape="circle" size="large">
-          </p-avatar>
+            <p-avatar [image]="tx.userIconUrl" shape="circle" size="large"></p-avatar>
           } @else {
-          <p-avatar
-            [label]="$safeNavigationMigration(tx.userName?.charAt(0))"
-            shape="circle"
-            size="large"
-          ></p-avatar>
+            <p-avatar
+              [label]="(tx.userName || '?').charAt(0).toUpperCase()"
+              shape="circle"
+              size="large"
+            ></p-avatar>
           }
-          <div class="flex flex-col">
-            <span class="font-bold text-surface-800 dark:text-surface-100">{{
-              tx.storeName
-            }}</span>
-            <span class="text-sm text-surface-500 dark:text-surface-400">{{
-              tx.description || "Aucune description"
-            }}</span>
-            <span class="text-xs text-surface-400 mt-1"
-              >{{ tx.date | date : "short" }} par {{ tx.userName }}</span
-            >
-            <span
-              class="text-[10px] bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full mt-1 w-max"
-            >
-              Cycle: {{ parseLocalDate(tx.targetCycleDate) | date : "dd MMM" }}
+          <div class="flex flex-col min-w-0">
+            <span class="font-bold text-surface-800 dark:text-surface-100 truncate">
+              {{ tx.storeName }}
             </span>
+            <span class="text-sm text-surface-500 dark:text-surface-400 truncate">
+              {{ tx.description || "Aucune description" }}
+            </span>
+            <span class="text-xs text-surface-400 mt-1">
+              {{ tx.date | date : "short" }} par {{ tx.userName }}
+            </span>
+            @if (tx.targetCycleDate) {
+              <span
+                class="text-[10px] bg-blue-100 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 px-2 py-0.5 rounded-full mt-1 w-max font-semibold"
+              >
+                Cycle : {{ parseLocalDate(tx.targetCycleDate) | date : "dd MMM" }}
+              </span>
+            }
           </div>
         </div>
-        <div class="flex items-center gap-3">
-          <div class="flex flex-col items-end">
-            <span
-              class="text-lg font-bold"
-              [ngClass]="
-                tx.transactionType === 'ADD' ? 'text-green-500' : 'text-red-500'
-              "
-            >
-              {{ tx.transactionType === "ADD" ? "+" : "-"
-              }}{{ tx.amount | currency : "CAD" : "symbol-narrow" : "1.2-2" }}
-            </span>
-          </div>
-          <button
-            pButton
-            pRipple
+
+        <div
+          (pointerdown)="$event.stopPropagation()"
+          class="relative z-10 flex items-center gap-2 shrink-0"
+        >
+          <span
+            class="text-base sm:text-lg font-bold tabular-nums"
+            [ngClass]="
+              tx.transactionType === 'ADD' ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-500'
+            "
+          >
+            {{ tx.transactionType === "ADD" ? "+" : "-" }}{{ tx.amount | currency : "CAD" : "symbol-narrow" : "1.2-2" }}
+          </span>
+
+          <p-button
+            type="button"
             icon="pi pi-trash"
-            class="p-button-rounded p-button-danger p-button-text"
-            (click)="deleteTransaction(tx)"
-          ></button>
+            severity="danger"
+            [rounded]="true"
+            [text]="true"
+            [loading]="deletingTxId() === tx.id"
+            [disabled]="!tx.id || deletingTxId() === tx.id"
+            pTooltip="Supprimer la transaction"
+            tooltipPosition="left"
+            (onClick)="confirmDeleteTransaction(tx, $event)"
+          ></p-button>
         </div>
       </div>
       }
@@ -174,15 +209,16 @@
   </div>
 </div>
 
-<!-- Transaction Dialog (Remains Unchanged) -->
+<!-- Transaction Dialog -->
 <p-dialog
   [(visible)]="showTransactionDialog"
   [modal]="true"
+  [dismissableMask]="true"
   header="Nouvelle Transaction"
-  [style]="{ width: '90vw', maxWidth: '450px' }"
+  [style]="{ width: '92vw', maxWidth: '450px' }"
 >
-  <form [formGroup]="transactionForm" class="flex flex-col gap-4 pt-4">
-    <div class="flex justify-center mb-2">
+  <form [formGroup]="transactionForm" (ngSubmit)="saveTransaction()" class="flex flex-col gap-4 pt-2">
+    <div class="flex justify-center mb-1">
       <p-selectbutton
         [options]="transactionTypes"
         formControlName="transactionType"
@@ -235,20 +271,20 @@
     </div>
 
     <div class="flex justify-end gap-2 mt-4">
-      <button
-        pButton
+      <p-button
+        type="button"
         label="Annuler"
-        class="p-button-text p-button-secondary"
-        (click)="showTransactionDialog = false"
-      ></button>
-      <button
-        pButton
+        [text]="true"
+        severity="secondary"
+        (onClick)="showTransactionDialog = false"
+      ></p-button>
+      <p-button
+        type="submit"
         label="Sauvegarder"
-        class="p-button-primary"
-        (click)="saveTransaction()"
+        icon="pi pi-check"
         [disabled]="transactionForm.invalid || isSaving"
         [loading]="isSaving"
-      ></button>
+      ></p-button>
     </div>
   </form>
 </p-dialog>
@@ -257,6 +293,7 @@
   header="Configuration du cycle d'épicerie"
   [(visible)]="showConfigDialog"
   [modal]="true"
+  [dismissableMask]="true"
   [style]="{ width: '380px' }"
   [draggable]="false"
   [resizable]="false"
@@ -296,11 +333,13 @@
   </div>
   <ng-template #footer>
     <p-button
+      type="button"
       label="Annuler"
       styleClass="p-button-text p-button-secondary p-button-rounded font-bold"
       (onClick)="showConfigDialog = false"
     ></p-button>
     <p-button
+      type="button"
       label="Sauvegarder"
       icon="pi pi-check"
       styleClass="p-button-primary p-button-rounded font-bold"

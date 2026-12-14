@@ -118,7 +118,7 @@
           </p-avatar>
           } @else {
           <p-avatar
-            [label]="$safeNavigationMigration(tx.userName?.charAt(0))"
+            [label]="(tx.userName || '?').charAt(0).toUpperCase()"
             shape="circle"
             size="large"
           ></p-avatar>

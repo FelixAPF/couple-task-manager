@@ -1,16 +1,50 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable } from '@angular/core';
+import { Observable } from 'rxjs';
 import { environment } from '../environment';
 import { Receipt, ReceiptItem } from '../model/receipt';
-import { Observable } from 'rxjs';
+
+export interface OllamaHealthStatus {
+  reachable: boolean;
+  apiUrl: string;
+  model: string;
+  message: string;
+}
+
+export interface ReceiptAnalysisJobView {
+  jobId: string;
+  status: 'PROCESSING' | 'COMPLETED' | 'FAILED';
+  stage: string;
+  result?: {
+    storeName: string;
+    totalReceiptTaxes: number;
+    items: ReceiptItem[];
+  } | null;
+  errorMessage?: string | null;
+  elapsedSeconds: number;
+}
 
 @Injectable({
-  providedIn: 'root'
+  providedIn: 'root',
 })
 export class ReceiptService {
   readonly baseUrl: string = `${environment.apiUrl}api/receipts`;
 
-  constructor(private http: HttpClient) { }
+  constructor(private http: HttpClient) {}
+
+  getAiHealth(): Observable<OllamaHealthStatus> {
+    return this.http.get<OllamaHealthStatus>(`${this.baseUrl}/ai-health`);
+  }
+
+  startAsyncAnalysis(file: File | Blob, filename = 'receipt.jpg'): Observable<{ jobId: string }> {
+    const formData = new FormData();
+    formData.append('file', file, filename);
+    return this.http.post<{ jobId: string }>(`${this.baseUrl}/analyze-async`, formData);
+  }
+
+  getAnalysisStatus(jobId: string): Observable<ReceiptAnalysisJobView> {
+    return this.http.get<ReceiptAnalysisJobView>(`${this.baseUrl}/analyze-status/${jobId}`);
+  }
 
   analyzeReceipt(file: File): Observable<ReceiptItem[]> {
     const formData = new FormData();
@@ -23,10 +57,9 @@ export class ReceiptService {
   }
 
   getAllReceipts(): Observable<Receipt[]> {
-      return this.http.get<Receipt[]>(this.baseUrl);
+    return this.http.get<Receipt[]>(this.baseUrl);
   }
 
-  // Add this inside ReceiptService
   updateReceipt(id: number, receipt: Receipt): Observable<Receipt> {
     return this.http.put<Receipt>(`${this.baseUrl}/${id}`, receipt);
   }

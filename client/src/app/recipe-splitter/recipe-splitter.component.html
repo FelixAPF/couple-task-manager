@@ -1,4 +1,4 @@
-<p-toast></p-toast>
+<p-toast position="top-center"></p-toast>
 
 @if (step > 1) {
   <div class="mb-4">
@@ -10,9 +10,28 @@
 
   <!-- SPINNER CHARGEMENT -->
   @if (loading) {
-    <div class="flex flex-col items-center justify-center p-8 gap-4">
-      <i class="pi pi-spin pi-spinner text-4xl text-primary-500"></i>
-      <span class="text-surface-500">Traitement en cours...</span>
+    <div class="rounded-3xl bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 p-8 flex flex-col items-center justify-center gap-4 shadow-sm text-center">
+      <div class="w-14 h-14 rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+        <i class="pi pi-spin pi-spinner text-3xl"></i>
+      </div>
+      <div>
+        <div class="font-extrabold text-base text-surface-900 dark:text-surface-50">
+          {{ analysisStage }}
+        </div>
+        <div class="text-xs text-surface-500 dark:text-surface-400 mt-1">
+          Temps écoulé : {{ analysisElapsedSeconds }} s · L’IA locale peut prendre 15 à 60 secondes selon la longueur du reçu.
+        </div>
+      </div>
+      <p-button
+        type="button"
+        label="Annuler"
+        icon="pi pi-times"
+        severity="secondary"
+        [outlined]="true"
+        [rounded]="true"
+        size="small"
+        (onClick)="cancelAnalysis()">
+      </p-button>
     </div>
   }
 
@@ -20,11 +39,36 @@
   <!-- ÉTAPE 1 : IMPORTATION ET LISTE DES FACTURES               -->
   <!-- ========================================================= -->
   @if (step === 1 && !loading) {
-    <div class="flex flex-col items-center gap-6">
-      <div class="text-center">
+    <div class="flex flex-col items-center gap-5">
+      <div class="text-center space-y-2">
         <h2 class="text-2xl font-bold m-0">Séparateur de facture</h2>
-        <p class="text-surface-500 mt-2">Analysez vos reçus et séparez les dépenses équitablement.</p>
+        <p class="text-surface-500 m-0">Analysez vos reçus et séparez les dépenses équitablement.</p>
+        @if (aiHealth; as health) {
+          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold border"
+            [ngClass]="health.reachable
+              ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
+              : 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300'">
+            <span class="w-2 h-2 rounded-full" [ngClass]="health.reachable ? 'bg-emerald-500' : 'bg-amber-500'"></span>
+            <span>{{ health.message }}</span>
+            <button type="button" (click)="checkAiHealth()" class="bg-transparent border-0 cursor-pointer p-0 text-current opacity-75 hover:opacity-100" pTooltip="Vérifier l'IA locale">
+              <i class="pi pi-refresh text-[10px]"></i>
+            </button>
+          </div>
+        }
       </div>
+
+      @if (analysisError) {
+        <div class="w-full p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-200 flex items-start justify-between gap-3">
+          <div class="flex items-start gap-2.5 text-xs sm:text-sm font-semibold">
+            <i class="pi pi-exclamation-triangle mt-0.5 text-rose-500 shrink-0"></i>
+            <span>{{ analysisError }}</span>
+          </div>
+          <button type="button" (click)="analysisError = null" class="bg-transparent border-0 text-rose-500 cursor-pointer p-0 shrink-0">
+            <i class="pi pi-times text-xs"></i>
+          </button>
+        </div>
+      }
+
       <!-- Zone d'importation de reçu -->
       <div class="w-full h-40 border-2 border-dashed border-primary-300 dark:border-primary-700 bg-primary-50 dark:bg-primary-900/20 rounded-xl flex items-center justify-center cursor-pointer hover:bg-primary-100 dark:hover:bg-primary-900/40 transition-colors" (click)="fileInput.click()">
         <input type="file" #fileInput class="hidden" accept="image/*" (change)="onFileUpload($event)">
@@ -35,9 +79,9 @@
       </div>
       <!-- Liste des factures enregistrées -->
       @if (pastReceipts.length > 0) {
-        <div class="w-full mt-6">
+        <div class="w-full mt-4">
           <h3 class="font-bold text-xl mb-4">Vos factures</h3>
-          @for (r of pastReceipts; track r) {
+          @for (r of pastReceipts; track r.id || $index) {
             <div class="flex justify-between items-center p-4 border border-surface-200 rounded-xl bg-surface-0 mb-3 shadow-sm transition-all hover:shadow-md">
               <div class="flex flex-col">
                 <span class="font-bold text-lg text-surface-800">{{r.date | date:'longDate'}}</span>
@@ -88,7 +132,7 @@
             </tr>
           </thead>
           <tbody>
-            @for (item of currentReceipt.items; track item; let i = $index) {
+            @for (item of currentReceipt.items; track $index; let i = $index) {
               <tr class="border-b border-surface-100 last:border-0 hover:bg-surface-50/50">
                 <td class="py-2 px-4"><input type="text" class="p-inputtext p-inputtext-sm w-full" [(ngModel)]="item.name"></td>
                 <td class="py-2 px-4"><input type="number" class="p-inputtext p-inputtext-sm w-full" [(ngModel)]="item.price"></td>

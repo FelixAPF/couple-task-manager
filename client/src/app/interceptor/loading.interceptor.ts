@@ -30,7 +30,9 @@ export class LoadingInterceptor implements HttpInterceptor {
        this.excludedLoadEndpoints.some((endpoint) => request.url.startsWith(endpoint)) || 
        request.url.includes('travel') || 
        request.url.includes('finance') || 
-       request.url.includes('notifications/unread-count')) { 
+       request.url.includes('notifications/unread-count') ||
+       request.url.includes('api/receipts/analyze') ||
+       request.url.includes('api/receipts/ai-health')) { 
       
       return next.handle(request);
     }

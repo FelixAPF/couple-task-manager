@@ -12,9 +12,15 @@ import { ButtonModule } from 'primeng/button';
 import { Receipt, ReceiptItem } from '../model/receipt';
 import { HouseholdMember, Household } from '../model/household';
 import { HouseholdService } from '../service/household.service';
-import { ReceiptService } from '../service/receipt.service';
+import {
+  OllamaHealthStatus,
+  ReceiptAnalysisJobView,
+  ReceiptService,
+} from '../service/receipt.service';
 import { FinanceService } from '../service/finance.service';
 import { MessageService } from 'primeng/api';
+import { Subscription, interval, of } from 'rxjs';
+import { catchError, switchMap } from 'rxjs/operators';
 import { ToastModule } from 'primeng/toast';
 import { TooltipModule } from 'primeng/tooltip';
 import { DialogModule } from 'primeng/dialog';
@@ -57,6 +63,13 @@ export class ReceiptSplitterComponent implements OnInit, OnDestroy {
   showAddPersonDialog: boolean = false;
   newPersonName: string = '';
 
+  // Receipt AI diagnostics & async analysis state
+  aiHealth: OllamaHealthStatus | null = null;
+  analysisError: string | null = null;
+  analysisStage: string = 'Préparation de l’image...';
+  analysisElapsedSeconds: number = 0;
+  private analysisSub: Subscription | null = null;
+
   // --- Browser History Trap Variables ---
   private trapActive: boolean = false;
   private isSkippingPop: boolean = false;
@@ -72,6 +85,7 @@ export class ReceiptSplitterComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit() {
+    this.checkAiHealth();
     this.householdService
       .retrieveHousehold()
       .subscribe((h: Household | null) => {
@@ -87,6 +101,7 @@ export class ReceiptSplitterComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
+    this.stopAnalysisPolling();
     // Clear the browser trap if the user uses the navigation bar to leave the page
     if (this.trapActive) {
       this.isSkippingPop = true;
@@ -186,16 +201,83 @@ export class ReceiptSplitterComponent implements OnInit, OnDestroy {
     });
   }
 
-  onFileUpload(event: Event): void {
+  checkAiHealth(): void {
+    this.receiptService.getAiHealth().subscribe({
+      next: (status) => {
+        this.aiHealth = status;
+      },
+      error: () => {
+        this.aiHealth = null;
+      },
+    });
+  }
+
+  async onFileUpload(event: Event): Promise<void> {
     const target = event.target as HTMLInputElement;
     const file: File | null | undefined = target.files?.[0];
-    if (file) {
-      this.loading = true;
-      this.receiptService.analyzeReceipt(file).subscribe({
-        next: (res: any) => {
-          this.currentReceipt.storeName = res.storeName || 'Magasin Inconnu';
-          this.receiptTax = res.totalReceiptTaxes || 0.0;
-          this.currentReceipt.items = res.items.map((item: any) => ({
+    // Reset input immediately so retrying the same photo triggers change again
+    if (target) {
+      target.value = '';
+    }
+    if (!file) return;
+
+    this.stopAnalysisPolling();
+    this.analysisError = null;
+    this.loading = true;
+    this.analysisStage = 'Optimisation de la photo...';
+    this.analysisElapsedSeconds = 0;
+
+    try {
+      const optimizedBlob = await this.compressReceiptImage(file);
+      this.analysisStage = 'Envoi vers le serveur...';
+
+      this.analysisSub = this.receiptService
+        .startAsyncAnalysis(optimizedBlob, file.name || 'receipt.jpg')
+        .subscribe({
+          next: ({ jobId }) => {
+            this.analysisStage = 'Analyse par l’IA locale en cours...';
+            this.startPollingJob(jobId);
+          },
+          error: (err) => {
+            this.handleAnalysisError(this.extractErrorMessage(err));
+          },
+        });
+    } catch {
+      this.handleAnalysisError("Impossible de lire le fichier image sélectionné.");
+    }
+  }
+
+  private startPollingJob(jobId: string): void {
+    let consecutivePollErrors = 0;
+
+    this.analysisSub = interval(2000)
+      .pipe(
+        switchMap(() =>
+          this.receiptService.getAnalysisStatus(jobId).pipe(
+            catchError((err) => of({ __pollError: err } as any))
+          )
+        )
+      )
+      .subscribe((resp: ReceiptAnalysisJobView & { __pollError?: any }) => {
+        if (resp?.__pollError) {
+          consecutivePollErrors++;
+          if (consecutivePollErrors >= 5) {
+            this.handleAnalysisError(this.extractErrorMessage(resp.__pollError));
+          }
+          return;
+        }
+
+        consecutivePollErrors = 0;
+        this.analysisElapsedSeconds = resp.elapsedSeconds || 0;
+        if (resp.stage) {
+          this.analysisStage = resp.stage;
+        }
+
+        if (resp.status === 'COMPLETED' && resp.result) {
+          this.stopAnalysisPolling();
+          this.currentReceipt.storeName = resp.result.storeName || 'Magasin Inconnu';
+          this.receiptTax = resp.result.totalReceiptTaxes || 0.0;
+          this.currentReceipt.items = (resp.result.items || []).map((item: any) => ({
             ...item,
             assignmentType: 'grocery',
           }));
@@ -203,25 +285,101 @@ export class ReceiptSplitterComponent implements OnInit, OnDestroy {
           this.isViewingPastReceipt = false;
           this.trapBrowserBackButton();
           this.loading = false;
-        },
-        error: (err) => {
-          this.loading = false;
-          if (err.status === 429) {
-            this.messageService.add({
-              severity: 'warn',
-              summary: 'Limite atteinte',
-              detail: "L'IA doit faire une pause. Réessayez dans une minute.",
-            });
-          } else {
-            this.messageService.add({
-              severity: 'error',
-              summary: 'Erreur',
-              detail: "Impossible d'analyser le reçu.",
-            });
-          }
-        },
+        } else if (resp.status === 'FAILED') {
+          this.handleAnalysisError(
+            resp.errorMessage || "L'IA locale n'a pas pu analyser ce reçu."
+          );
+          this.checkAiHealth();
+        }
       });
+  }
+
+  public cancelAnalysis(): void {
+    this.stopAnalysisPolling();
+    this.loading = false;
+  }
+
+  private stopAnalysisPolling(): void {
+    if (this.analysisSub) {
+      this.analysisSub.unsubscribe();
+      this.analysisSub = null;
     }
+  }
+
+  private handleAnalysisError(message: string): void {
+    this.stopAnalysisPolling();
+    this.loading = false;
+    this.analysisError = message;
+    this.messageService.add({
+      severity: 'error',
+      summary: 'Échec de l’analyse IA',
+      detail: message,
+      life: 7000,
+    });
+  }
+
+  private extractErrorMessage(err: any): string {
+    if (err?.status === 429) {
+      return "L'IA locale est occupée ou limitée. Réessayez dans un instant.";
+    }
+    if (typeof err?.error?.message === 'string' && err.error.message.trim()) {
+      return err.error.message;
+    }
+    if (typeof err?.error === 'string' && err.error.trim()) {
+      return err.error;
+    }
+    if (err?.status === 0) {
+      return 'Connexion au serveur perdue. Vérifiez votre réseau.';
+    }
+    return "Impossible d'analyser le reçu. Vérifiez que votre serveur IA local (Ollama) est démarré.";
+  }
+
+  private compressReceiptImage(file: File): Promise<Blob> {
+    return new Promise((resolve) => {
+      const img = new Image();
+      const objectUrl = URL.createObjectURL(file);
+
+      img.onload = () => {
+        URL.revokeObjectURL(objectUrl);
+        const maxDim = 1600;
+        let width = img.naturalWidth || img.width;
+        let height = img.naturalHeight || img.height;
+
+        if (!width || !height || (Math.max(width, height) <= maxDim && file.size <= 900_000)) {
+          resolve(file);
+          return;
+        }
+
+        const scale = Math.min(1, maxDim / Math.max(width, height));
+        width = Math.max(1, Math.round(width * scale));
+        height = Math.max(1, Math.round(height * scale));
+
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(file);
+          return;
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+
+        canvas.toBlob(
+          (blob) => resolve(blob || file),
+          'image/jpeg',
+          0.85
+        );
+      };
+
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        resolve(file);
+      };
+
+      img.src = objectUrl;
+    });
   }
 
   deleteItem(index: number): void {

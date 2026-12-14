@@ -27,13 +27,23 @@ public class OllamaClientService {
     @Value("${ollama.api.url}")
     private String ollamaApiUrl;
 
+    @Value("${ollama.fallback.api.url:}")
+    private String fallbackOllamaApiUrl;
+
     @Value("${ollama.model.text:qwen3.5:4b}")
     private String textModel;
 
     @Value("${ollama.model.vision:qwen3.5:4b}")
     private String visionModel;
 
-    private final RestTemplate restTemplate;
+    @Value("${ollama.fallback.model.text:qwen3.5:4b}")
+    private String fallbackTextModel;
+
+    @Value("${ollama.fallback.model.vision:qwen3.5:4b}")
+    private String fallbackVisionModel;
+
+    private final RestTemplate primaryFailFastRestTemplate;
+    private final RestTemplate standardRestTemplate;
     private final RestTemplate healthRestTemplate;
 
     private final ObjectMapper objectMapper = new ObjectMapper()
@@ -42,26 +52,61 @@ public class OllamaClientService {
             .configure(com.fasterxml.jackson.core.JsonParser.Feature.ALLOW_UNQUOTED_CONTROL_CHARS, true);
 
     public OllamaClientService() {
-        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(15_000);
-        factory.setReadTimeout(300_000); // 5 minutes safe for GPU inference
-        this.restTemplate = new RestTemplate(factory);
+        // Fast connect timeout when checking/calling Primary (RTX 3080 LAN PC that may be asleep/off)
+        SimpleClientHttpRequestFactory primaryFactory = new SimpleClientHttpRequestFactory();
+        primaryFactory.setConnectTimeout(3_500);
+        primaryFactory.setReadTimeout(300_000);
+        this.primaryFailFastRestTemplate = new RestTemplate(primaryFactory);
+
+        // Standard connect timeout when no fallback exists or when invoking Secondary server Ollama
+        SimpleClientHttpRequestFactory standardFactory = new SimpleClientHttpRequestFactory();
+        standardFactory.setConnectTimeout(15_000);
+        standardFactory.setReadTimeout(300_000);
+        this.standardRestTemplate = new RestTemplate(standardFactory);
 
         SimpleClientHttpRequestFactory healthFactory = new SimpleClientHttpRequestFactory();
-        healthFactory.setConnectTimeout(4_000);
-        healthFactory.setReadTimeout(4_000);
+        healthFactory.setConnectTimeout(2_500);
+        healthFactory.setReadTimeout(3_000);
         this.healthRestTemplate = new RestTemplate(healthFactory);
     }
 
     /**
-     * Checks reachability of the configured local Ollama instance (/api/tags).
+     * Checks reachability of the primary (and optional fallback) Ollama instance (/api/tags).
      */
-    @SuppressWarnings("unchecked")
     public OllamaHealthStatus checkHealth() {
-        if (ollamaApiUrl == null || ollamaApiUrl.isBlank()) {
-            return new OllamaHealthStatus(false, "", visionModel, "URL Ollama non configurée.");
+        boolean hasFallback = hasDistinctFallback();
+        OllamaHealthStatus primaryStatus = checkSingleEndpointHealth(ollamaApiUrl, visionModel, true, hasFallback);
+        if (primaryStatus.reachable()) {
+            return primaryStatus;
         }
-        String tagsUrl = deriveTagsUrl(ollamaApiUrl);
+
+        if (hasFallback) {
+            OllamaHealthStatus fallbackStatus = checkSingleEndpointHealth(fallbackOllamaApiUrl, fallbackVisionModel, false, false);
+            if (fallbackStatus.reachable()) {
+                return new OllamaHealthStatus(
+                        true,
+                        fallbackOllamaApiUrl,
+                        fallbackVisionModel,
+                        "IA Principale hors ligne · Secours prête (" + fallbackVisionModel + ")"
+                );
+            }
+            return new OllamaHealthStatus(
+                    false,
+                    ollamaApiUrl,
+                    visionModel,
+                    primaryStatus.message() + " | Secours également injoignable (" + fallbackOllamaApiUrl + ")"
+            );
+        }
+
+        return primaryStatus;
+    }
+
+    @SuppressWarnings("unchecked")
+    private OllamaHealthStatus checkSingleEndpointHealth(String url, String model, boolean isPrimary, boolean hasFallback) {
+        if (url == null || url.isBlank()) {
+            return new OllamaHealthStatus(false, "", model, "URL Ollama non configurée.");
+        }
+        String tagsUrl = deriveTagsUrl(url);
         try {
             ResponseEntity<String> res = healthRestTemplate.getForEntity(tagsUrl, String.class);
             boolean modelFound = false;
@@ -69,10 +114,11 @@ public class OllamaClientService {
                 Map<String, Object> root = objectMapper.readValue(res.getBody(), Map.class);
                 Object modelsObj = root.get("models");
                 if (modelsObj instanceof List<?> models) {
+                    String prefix = model != null ? model.split(":")[0] : "";
                     for (Object item : models) {
                         if (item instanceof Map<?, ?> m) {
                             Object name = m.get("name");
-                            if (name != null && name.toString().startsWith(visionModel.split(":")[0])) {
+                            if (name != null && !prefix.isEmpty() && name.toString().startsWith(prefix)) {
                                 modelFound = true;
                                 break;
                             }
@@ -80,25 +126,67 @@ public class OllamaClientService {
                     }
                 }
             }
+            String role = hasFallback ? (isPrimary ? "IA Principale" : "IA Secours") : "IA locale";
             String message = modelFound
-                    ? "IA locale prête (" + visionModel + ")"
-                    : "Ollama joignable, mais modèle " + visionModel + " non détecté";
-            return new OllamaHealthStatus(true, ollamaApiUrl, visionModel, message);
+                    ? role + " prête (" + model + ")"
+                    : role + " joignable, modèle " + model + " non détecté";
+            return new OllamaHealthStatus(true, url, model, message);
         } catch (Exception e) {
+            String role = hasFallback ? (isPrimary ? "IA Principale" : "IA Secours") : "IA locale";
             return new OllamaHealthStatus(
                     false,
-                    ollamaApiUrl,
-                    visionModel,
-                    "IA locale injoignable (" + ollamaApiUrl + ") : " + simplifyConnectionError(e)
+                    url,
+                    model,
+                    role + " injoignable (" + url + ") : " + simplifyConnectionError(e)
             );
         }
     }
 
     /**
-     * Sends a prompt (and optional base64 image) to Ollama and returns the cleaned JSON string.
+     * Sends a prompt (and optional base64 image) to the primary Ollama instance,
+     * automatically falling back to the secondary instance if configured and primary fails.
      */
-    @SuppressWarnings("unchecked")
     public String chatJson(String prompt, String base64Image, double temperature) {
+        boolean isVision = base64Image != null && !base64Image.isBlank();
+        String primaryModel = isVision ? visionModel : textModel;
+        boolean hasFallback = hasDistinctFallback();
+
+        try {
+            RestTemplate clientToUse = hasFallback ? primaryFailFastRestTemplate : standardRestTemplate;
+            return executeChatJson(ollamaApiUrl, primaryModel, prompt, base64Image, temperature, clientToUse);
+        } catch (OllamaException primaryEx) {
+            if (!hasFallback) {
+                throw primaryEx;
+            }
+            System.err.println("Primary Ollama (" + ollamaApiUrl + ") failed [" + primaryEx.getCode() + ": "
+                    + primaryEx.getMessage() + "]. Falling back to secondary (" + fallbackOllamaApiUrl + ")...");
+
+            String secondaryModel = isVision
+                    ? (isBlank(fallbackVisionModel) ? primaryModel : fallbackVisionModel)
+                    : (isBlank(fallbackTextModel) ? primaryModel : fallbackTextModel);
+
+            try {
+                return executeChatJson(fallbackOllamaApiUrl, secondaryModel, prompt, base64Image, temperature, standardRestTemplate);
+            } catch (OllamaException secondaryEx) {
+                throw new OllamaException(
+                        secondaryEx.getCode(),
+                        "Échec IA Principale (" + primaryEx.getMessage() + ") et IA Secours (" + secondaryEx.getMessage() + ")."
+                );
+            }
+        }
+    }
+
+    protected String executeChatJson(
+            String targetUrl,
+            String selectedModel,
+            String prompt,
+            String base64Image,
+            double temperature,
+            RestTemplate client
+    ) {
+        if (isBlank(targetUrl)) {
+            throw new OllamaException("OLLAMA_UNCONFIGURED", "URL Ollama non configurée.");
+        }
         try {
             Map<String, Object> message = new HashMap<>();
             message.put("role", "user");
@@ -116,15 +204,13 @@ public class OllamaClientService {
             options.put("repeat_penalty", 1.15);
             options.put("repeat_last_n", 64);
 
-            String selectedModel = isVision ? visionModel : textModel;
-
             Map<String, Object> requestBody = new HashMap<>();
             requestBody.put("model", selectedModel);
             requestBody.put("messages", List.of(message));
             requestBody.put("stream", false);
             requestBody.put("keep_alive", "15m");
             requestBody.put("format", "json");
-            if (selectedModel.contains("qwen3")) {
+            if (selectedModel != null && selectedModel.contains("qwen3")) {
                 requestBody.put("think", false);
             }
             requestBody.put("options", options);
@@ -133,37 +219,48 @@ public class OllamaClientService {
             headers.setContentType(MediaType.APPLICATION_JSON);
             var entity = new HttpEntity<>(requestBody, headers);
 
-            ResponseEntity<String> response = restTemplate.postForEntity(ollamaApiUrl, entity, String.class);
-            String rawBody = response.getBody();
-
-            Map<String, Object> root = objectMapper.readValue(rawBody, Map.class);
-            Map<String, Object> responseMessage = (Map<String, Object>) root.get("message");
-            if (responseMessage == null || !responseMessage.containsKey("content")) {
-                throw new OllamaException("OLLAMA_EMPTY", "L'IA locale n'a retourné aucun contenu.");
-            }
-
-            String rawText = (String) responseMessage.get("content");
-            return extractCleanJson(rawText);
+            ResponseEntity<String> response = client.postForEntity(targetUrl, entity, String.class);
+            return extractMessageJsonFromRawResponse(response.getBody());
         } catch (OllamaException e) {
             throw e;
         } catch (RestClientResponseException e) {
-            System.err.println("Ollama HTTP Error (" + e.getStatusCode() + "): " + e.getResponseBodyAsString());
+            System.err.println("Ollama HTTP Error (" + targetUrl + ", " + e.getStatusCode() + "): " + e.getResponseBodyAsString());
             throw new OllamaException("OLLAMA_HTTP_" + e.getStatusCode().value(),
-                    "Erreur Ollama (" + e.getStatusCode().value() + ") : vérifiez le modèle " + visionModel + ".");
+                    "Erreur Ollama (" + e.getStatusCode().value() + ") : vérifiez le modèle " + selectedModel + ".");
         } catch (ResourceAccessException e) {
             Throwable rootCause = unwrapCause(e);
             if (rootCause instanceof SocketTimeoutException && !isConnectTimeout(rootCause)) {
-                System.err.println("Ollama Read Timeout: " + e.getMessage());
+                System.err.println("Ollama Read Timeout (" + targetUrl + "): " + e.getMessage());
                 throw new OllamaException("OLLAMA_TIMEOUT",
-                        "L'IA locale a pris trop de temps à analyser l'image (timeout 5 min). Essayez une photo plus nette ou recadrée.");
+                        "L'IA locale (" + targetUrl + ") a pris trop de temps à analyser l'image (timeout 5 min).");
             }
-            System.err.println("Ollama Connection Error (" + ollamaApiUrl + "): " + e.getMessage());
+            System.err.println("Ollama Connection Error (" + targetUrl + "): " + e.getMessage());
             throw new OllamaException("OLLAMA_UNREACHABLE",
-                    "Impossible de joindre votre serveur Ollama (" + ollamaApiUrl + "). Vérifiez que votre PC / Ollama est allumé et accessible.");
+                    "Impossible de joindre Ollama (" + targetUrl + ").");
         } catch (Exception e) {
-            System.err.println("Ollama API Error: " + e.getMessage());
+            System.err.println("Ollama API Error (" + targetUrl + "): " + e.getMessage());
             throw new OllamaException("OLLAMA_ERROR", "Erreur IA locale : " + simplifyConnectionError(e));
         }
+    }
+
+    @SuppressWarnings("unchecked")
+    protected String extractMessageJsonFromRawResponse(String rawBody) throws Exception {
+        Map<String, Object> root = objectMapper.readValue(rawBody, Map.class);
+        Map<String, Object> responseMessage = (Map<String, Object>) root.get("message");
+        if (responseMessage == null || !responseMessage.containsKey("content")) {
+            throw new OllamaException("OLLAMA_EMPTY", "L'IA locale n'a retourné aucun contenu.");
+        }
+        String rawText = (String) responseMessage.get("content");
+        return extractCleanJson(rawText);
+    }
+
+    private boolean hasDistinctFallback() {
+        return !isBlank(fallbackOllamaApiUrl)
+                && !fallbackOllamaApiUrl.trim().equalsIgnoreCase(ollamaApiUrl != null ? ollamaApiUrl.trim() : "");
+    }
+
+    private boolean isBlank(String s) {
+        return s == null || s.trim().isEmpty();
     }
 
     private String deriveTagsUrl(String chatUrl) {

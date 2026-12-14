@@ -26,7 +26,8 @@ import java.util.concurrent.Executors;
 @Service
 public class ReceiptParserService {
 
-    private static final int MAX_IMAGE_DIMENSION = 1600;
+    private static final int MAX_IMAGE_WIDTH = 1400;
+    private static final int MAX_IMAGE_HEIGHT = 2600;
     private static final long JOB_TTL_MS = 30 * 60 * 1000L;
 
     @Autowired
@@ -48,9 +49,12 @@ public class ReceiptParserService {
     private static final String RECEIPT_JSON_SCHEMA = """
     {
       "storeName": "Store Name",
+      "subtotalBeforeTaxes": 98.45,
       "totalReceiptTaxes": 2.29,
+      "receiptReportedItemCount": 8,
       "items": [
         {
+          "lineNumber": 1,
           "name": "Item Name",
           "price": 10.99,
           "taxable": false
@@ -85,8 +89,8 @@ public class ReceiptParserService {
                 job.setStage("Préparation de l'image...");
                 byte[] optimizedBytes = optimizeImageBytes(rawBytes);
 
-                job.setStage("Analyse par l'IA locale en cours...");
-                ParsedReceiptDto result = parseReceiptBytes(optimizedBytes);
+                job.setStage("Lecture de chaque ligne du reçu par l'IA...");
+                ParsedReceiptDto result = parseReceiptBytesWithProgress(optimizedBytes, job);
                 job.complete(result);
             } catch (Exception e) {
                 String msg = e.getMessage() != null && !e.getMessage().isBlank()
@@ -119,24 +123,147 @@ public class ReceiptParserService {
     }
 
     protected ParsedReceiptDto parseReceiptBytes(byte[] imageBytes) {
+        return parseReceiptBytesWithProgress(imageBytes, null);
+    }
+
+    protected ParsedReceiptDto parseReceiptBytesWithProgress(byte[] imageBytes, ReceiptAnalysisJob job) {
         String base64Image = Base64.getEncoder().encodeToString(imageBytes);
 
         String promptText = """
-        Analyze this grocery receipt image line by line. Extract the name of the store and all purchased items with their exact prices.
-        CRITICAL INSTRUCTIONS FOR ACCURACY:
-        1. Identify the store name at the top of the receipt.
-        2. Read strictly sequentially. DO NOT skip lines or mix up horizontal rows.
-        3. Watch out for 'CONSIGNE' (bottle deposits) and 'RABAIS' (discounts). These are usually indented below a main item.
-        4. Treat 'CONSIGNE' and 'RABAIS' as separate, individual items in the JSON array with their own prices (discounts should be negative numbers). DO NOT assign a Consigne or Rabais price to the item below it.
-        5. Double-check that the price you extract perfectly aligns horizontally with the item name on that specific row.
-        6. Determine if each item is taxable based on the receipt indicators (like FP, asterisks, or tax codes next to the price).
-        7. Ignore subtotals, taxes, tips, and the final total at the very bottom.
-        8. Include taxes to the json object in the appropriate totalReceiptTaxes box, to calculate it if it isnt hard written, take the final total minus the subtotal, that should give you the total taxes amount.
+        Carefully read EVERY SINGLE LINE of this grocery receipt image from top to bottom (including Costco, IGA, Maxi, Metro, Super C, etc.).
+        CRITICAL INSTRUCTIONS FOR ZERO MISSING ITEMS:
+        1. Identify the storeName at the top of the receipt.
+        2. Read the receipt STRICTLY line by line without skipping ANY line between the first item and the subtotal! Do NOT stop early and do NOT skip dense adjacent rows.
+        3. On Costco receipts, lines often start with a prefix letter or SKU number (e.g. 'E 1234567 ITEM NAME  19.99 FP' or '1234567 ITEM NAME  8.99'). Keep the item name (strip the SKU code) and extract its exact price.
+        4. Watch out for trailing-minus discounts (e.g. '0000123 /1234567  4.00-' or 'RABAIS'), deposits ('CONSIGNE' / 'ENV'), and multi-line/weighted items ('2 @ 4.99'). Treat each separate priced line (including CONSIGNE and RABAIS with negative prices) as an item in `items` and number them sequentially with `lineNumber`.
+        5. Determine `taxable` from tax flags next to the price (e.g., FP, TP, G, A, B, * = true; none or E = false).
+        6. Extract `subtotalBeforeTaxes` (look for SUBTOTAL / SOUS-TOTAL) and `totalReceiptTaxes` (sum of TPS/TVQ/GST/QST, or final total minus subtotal).
+        7. Extract `receiptReportedItemCount` if printed near the bottom (e.g. 'NOMBRE D'ARTICLES VENDUS 8' or 'TOTAL NUMBER OF ITEMS SOLD 8').
+        8. Double-check that the sum of your extracted `items` prices equals `subtotalBeforeTaxes` AND your item count matches `receiptReportedItemCount`!
         """;
 
         String finalPrompt = promptText + "\n\nIMPORTANT: Return ONLY raw valid JSON matching this exact structure:\n" + RECEIPT_JSON_SCHEMA;
-        String cleanJson = ollamaClientService.chatJson(finalPrompt, base64Image, 0.1);
-        return parseJsonTolerantly(cleanJson);
+        String cleanJson = ollamaClientService.chatJson(finalPrompt, base64Image, 0.05);
+        ParsedReceiptDto firstPass = parseJsonTolerantly(cleanJson);
+
+        if (!needsVerificationPass(firstPass)) {
+            return firstPass;
+        }
+
+        // Targeted 2nd pass: show the AI what it extracted vs expected subtotal/count to recover missing lines
+        try {
+            if (job != null) {
+                job.setStage("Vérification du sous-total et des lignes manquantes...");
+            }
+            ParsedReceiptDto verified = runVerificationPass(base64Image, firstPass);
+            return pickMoreAccurateResult(firstPass, verified);
+        } catch (Exception e) {
+            System.err.println("Verification pass skipped/failed cleanly: " + e.getMessage());
+            return firstPass;
+        }
+    }
+
+    protected boolean needsVerificationPass(ParsedReceiptDto dto) {
+        if (dto == null || dto.getItems() == null) return false;
+        double itemsSum = sumItems(dto.getItems());
+        Double subtotal = dto.getSubtotalBeforeTaxes();
+        Integer reportedCount = dto.getReceiptReportedItemCount();
+
+        boolean subtotalOff = subtotal != null && subtotal > 0 && Math.abs(subtotal - itemsSum) > 0.15;
+        boolean countShort = reportedCount != null && reportedCount > 0 && dto.getItems().size() < reportedCount;
+        return subtotalOff || countShort;
+    }
+
+    private ParsedReceiptDto runVerificationPass(String base64Image, ParsedReceiptDto firstPass) {
+        double extractedSum = Math.round(sumItems(firstPass.getItems()) * 100.0) / 100.0;
+        StringBuilder summary = new StringBuilder();
+        for (int i = 0; i < firstPass.getItems().size(); i++) {
+            ReceiptItem it = firstPass.getItems().get(i);
+            summary.append(i + 1).append(". ")
+                    .append(it.getName()).append(" = ")
+                    .append(String.format(Locale.US, "%.2f", it.getPrice() != null ? it.getPrice() : 0.0))
+                    .append("\n");
+        }
+
+        StringBuilder discrepancy = new StringBuilder();
+        discrepancy.append(String.format(Locale.US,
+                "Your previous pass extracted %d item(s) summing to %.2f.",
+                firstPass.getItems().size(), extractedSum));
+        if (firstPass.getSubtotalBeforeTaxes() != null && firstPass.getSubtotalBeforeTaxes() > 0) {
+            discrepancy.append(String.format(Locale.US,
+                    " However, the receipt SUBTOTAL is %.2f (difference: %.2f).",
+                    firstPass.getSubtotalBeforeTaxes(),
+                    firstPass.getSubtotalBeforeTaxes() - extractedSum));
+        }
+        if (firstPass.getReceiptReportedItemCount() != null && firstPass.getReceiptReportedItemCount() > 0) {
+            discrepancy.append(" The receipt reports ")
+                    .append(firstPass.getReceiptReportedItemCount())
+                    .append(" item(s) sold.");
+        }
+
+        String verifyPrompt = """
+        RECEIPT AUDIT / MISSING ITEMS RECOVERY:
+        %s
+
+        Previously extracted lines:
+        %s
+
+        Look again VERY CAREFULLY at every line on the receipt image from the very first item down to the subtotal.
+        Find ANY skipped/missing items, deposits, discounts (e.g. '4.00-' -> -4.00), or misread prices so that ALL lines from the receipt are included and the sum matches the receipt subtotal.
+        Return ONLY the COMPLETE corrected JSON (containing ALL items, both previously found and newly recovered) matching this schema:
+        %s
+        """.formatted(discrepancy.toString(), summary.toString(), RECEIPT_JSON_SCHEMA);
+
+        String retryJson = ollamaClientService.chatJson(verifyPrompt, base64Image, 0.05);
+        ParsedReceiptDto secondPass = parseJsonTolerantly(retryJson);
+        // Carry over metadata if second pass omitted it
+        if (secondPass.getSubtotalBeforeTaxes() == null) {
+            secondPass.setSubtotalBeforeTaxes(firstPass.getSubtotalBeforeTaxes());
+        }
+        if (secondPass.getReceiptReportedItemCount() == null) {
+            secondPass.setReceiptReportedItemCount(firstPass.getReceiptReportedItemCount());
+        }
+        return secondPass;
+    }
+
+    protected ParsedReceiptDto pickMoreAccurateResult(ParsedReceiptDto first, ParsedReceiptDto second) {
+        if (second == null || second.getItems() == null || second.getItems().isEmpty()) {
+            return first;
+        }
+        Double subtotal = first.getSubtotalBeforeTaxes() != null
+                ? first.getSubtotalBeforeTaxes()
+                : second.getSubtotalBeforeTaxes();
+
+        if (subtotal != null && subtotal > 0) {
+            double errFirst = Math.abs(subtotal - sumItems(first.getItems()));
+            double errSecond = Math.abs(subtotal - sumItems(second.getItems()));
+            if (errSecond + 0.05 < errFirst) {
+                return second;
+            }
+            if (Math.abs(errSecond - errFirst) <= 0.05 && second.getItems().size() >= first.getItems().size()) {
+                return second;
+            }
+            return first;
+        }
+
+        Integer expectedCount = first.getReceiptReportedItemCount() != null
+                ? first.getReceiptReportedItemCount()
+                : second.getReceiptReportedItemCount();
+        if (expectedCount != null && expectedCount > 0) {
+            int diffFirst = Math.abs(expectedCount - first.getItems().size());
+            int diffSecond = Math.abs(expectedCount - second.getItems().size());
+            if (diffSecond <= diffFirst) {
+                return second;
+            }
+        }
+        return second.getItems().size() >= first.getItems().size() ? second : first;
+    }
+
+    private double sumItems(List<ReceiptItem> items) {
+        if (items == null) return 0.0;
+        return items.stream()
+                .mapToDouble(i -> i.getPrice() != null ? i.getPrice() : 0.0)
+                .sum();
     }
 
     protected ParsedReceiptDto parseJsonTolerantly(String rawJson) {
@@ -146,7 +273,6 @@ public class ReceiptParserService {
         try {
             return mapJsonTree(objectMapper.readTree(rawJson));
         } catch (Exception primaryErr) {
-            // Recover truncated JSON if the LLM stopped before closing ] }
             String salvaged = attemptTruncatedReceiptRecovery(rawJson);
             if (salvaged != null) {
                 try {
@@ -171,6 +297,16 @@ public class ReceiptParserService {
         String store = root.path("storeName").asText("").trim();
         dto.setStoreName(store.isEmpty() ? "Magasin" : store);
         dto.setTotalReceiptTaxes(parseFlexibleDouble(root.path("totalReceiptTaxes"), 0.0));
+
+        Double subtotal = root.has("subtotalBeforeTaxes") && !root.path("subtotalBeforeTaxes").isNull()
+                ? parseFlexibleDouble(root.path("subtotalBeforeTaxes"), -1.0)
+                : -1.0;
+        dto.setSubtotalBeforeTaxes(subtotal > 0 ? subtotal : null);
+
+        if (root.has("receiptReportedItemCount") && !root.path("receiptReportedItemCount").isNull()) {
+            int cnt = (int) Math.round(parseFlexibleDouble(root.path("receiptReportedItemCount"), 0.0));
+            dto.setReceiptReportedItemCount(cnt > 0 ? cnt : null);
+        }
 
         List<ReceiptItem> items = new ArrayList<>();
         JsonNode itemsNode = root.path("items");
@@ -206,10 +342,17 @@ public class ReceiptParserService {
     private double parseFlexibleDouble(JsonNode node, double fallback) {
         if (node == null || node.isMissingNode() || node.isNull()) return fallback;
         if (node.isNumber()) return node.asDouble();
-        String text = node.asText("").trim().replace(",", ".").replaceAll("[^0-9.-]", "");
-        if (text.isEmpty() || "-".equals(text) || ".".equals(text)) return fallback;
+        String raw = node.asText("").trim().replace(",", ".");
+        boolean trailingMinus = raw.endsWith("-");
+        String cleaned = raw.replaceAll("[^0-9.-]", "");
+        if (cleaned.endsWith("-")) {
+            cleaned = "-" + cleaned.substring(0, cleaned.length() - 1);
+        } else if (trailingMinus && !cleaned.startsWith("-")) {
+            cleaned = "-" + cleaned;
+        }
+        if (cleaned.isEmpty() || "-".equals(cleaned) || ".".equals(cleaned)) return fallback;
         try {
-            return Double.parseDouble(text);
+            return Double.parseDouble(cleaned);
         } catch (NumberFormatException e) {
             return fallback;
         }
@@ -223,8 +366,8 @@ public class ReceiptParserService {
     }
 
     /**
-     * Downscales oversized smartphone camera photos (e.g. 4000x3000) to <= 1600px JPEG
-     * so Ollama vision encoding stays fast and within GPU VRAM limits.
+     * Preserves narrow vertical receipt width up to 1400px (and height up to 2600px)
+     * so small dense receipt text stays legible while bounding total image size.
      */
     protected byte[] optimizeImageBytes(byte[] rawBytes) {
         try {
@@ -234,11 +377,11 @@ public class ReceiptParserService {
             }
             int w = original.getWidth();
             int h = original.getHeight();
-            if (Math.max(w, h) <= MAX_IMAGE_DIMENSION && rawBytes.length <= 950_000) {
+            if (w <= MAX_IMAGE_WIDTH && h <= MAX_IMAGE_HEIGHT && rawBytes.length <= 1_600_000) {
                 return rawBytes;
             }
 
-            double scale = Math.min(1.0, (double) MAX_IMAGE_DIMENSION / Math.max(w, h));
+            double scale = Math.min(1.0, Math.min((double) MAX_IMAGE_WIDTH / w, (double) MAX_IMAGE_HEIGHT / h));
             int targetW = Math.max(1, (int) Math.round(w * scale));
             int targetH = Math.max(1, (int) Math.round(h * scale));
 

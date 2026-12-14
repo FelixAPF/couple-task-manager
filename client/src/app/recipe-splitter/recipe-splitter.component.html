@@ -115,8 +115,27 @@
   <!-- ========================================================= -->
   @if (step === 2 && !loading) {
     <div class="flex flex-col gap-4">
-      <h3 class="text-xl font-bold">Vérification des lignes extraites</h3>
-      <p class="text-sm text-surface-500">Ajustez le nom du magasin, les noms et les prix si l'IA s'est trompée.</p>
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h3 class="text-xl font-bold m-0">Vérification des lignes extraites</h3>
+          <p class="text-sm text-surface-500 m-0 mt-0.5">Ajustez le nom du magasin, les noms et les prix si l'IA s'est trompée.</p>
+        </div>
+
+        <div class="inline-flex flex-wrap items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold border"
+          [ngClass]="hasAuditDiscrepancy
+            ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800 text-amber-700 dark:text-amber-300'
+            : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'">
+          <span>{{ currentReceipt.items.length }} ligne(s)</span>
+          @if (expectedItemCount) {
+            <span>(reçu : {{ expectedItemCount }})</span>
+          }
+          <span>·</span>
+          <span>Total : {{ extractedItemsSubtotal | currency:'CAD':'symbol-narrow':'1.2-2' }}</span>
+          @if (expectedSubtotal) {
+            <span>/ {{ expectedSubtotal | currency:'CAD':'symbol-narrow':'1.2-2' }}</span>
+          }
+        </div>
+      </div>
       <!-- Éditeur nom du magasin -->
       <div class="bg-surface-0 p-4 rounded-xl border border-surface-200 shadow-sm mb-2">
         <label class="block text-sm font-medium text-surface-600 dark:text-surface-300 mb-1">Nom du magasin</label>
@@ -134,13 +153,23 @@
           <tbody>
             @for (item of currentReceipt.items; track $index; let i = $index) {
               <tr class="border-b border-surface-100 last:border-0 hover:bg-surface-50/50">
-                <td class="py-2 px-4"><input type="text" class="p-inputtext p-inputtext-sm w-full" [(ngModel)]="item.name"></td>
-                <td class="py-2 px-4"><input type="number" class="p-inputtext p-inputtext-sm w-full" [(ngModel)]="item.price"></td>
-                <td class="py-2 px-4 text-center"><p-button icon="pi pi-trash" (click)="deleteItem(i)" severity="danger" [text]="true" [rounded]="true" size="small"></p-button></td>
+                <td class="py-2 px-4"><input type="text" class="p-inputtext p-inputtext-sm w-full" [(ngModel)]="item.name" placeholder="Nom de l'article"></td>
+                <td class="py-2 px-4"><input type="number" step="0.01" class="p-inputtext p-inputtext-sm w-full" [(ngModel)]="item.price"></td>
+                <td class="py-2 px-4 text-center"><p-button type="button" icon="pi pi-trash" (onClick)="deleteItem(i)" severity="danger" [text]="true" [rounded]="true" size="small"></p-button></td>
               </tr>
             }
           </tbody>
         </table>
+        <div class="p-3 bg-surface-50 dark:bg-surface-800/40 border-t border-surface-200 dark:border-surface-700 flex justify-end">
+          <p-button
+            type="button"
+            label="Ajouter un article"
+            icon="pi pi-plus"
+            [text]="true"
+            size="small"
+            (onClick)="addManualItem()">
+          </p-button>
+        </div>
       </div>
       <div class="flex flex-col sm:flex-row justify-between gap-3 mt-4">
         <p-button label="Sauvegarder pour plus tard" icon="pi pi-save" class="w-full sm:w-auto" (click)="saveDraft()" [outlined]="true" severity="secondary" [fluid]="true"></p-button>

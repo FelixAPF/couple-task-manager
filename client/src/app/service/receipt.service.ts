@@ -17,7 +17,9 @@ export interface ReceiptAnalysisJobView {
   stage: string;
   result?: {
     storeName: string;
+    subtotalBeforeTaxes?: number | null;
     totalReceiptTaxes: number;
+    receiptReportedItemCount?: number | null;
     items: ReceiptItem[];
   } | null;
   errorMessage?: string | null;

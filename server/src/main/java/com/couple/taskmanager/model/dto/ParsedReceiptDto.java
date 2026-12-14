@@ -7,6 +7,8 @@ import java.util.List;
 @Data
 public class ParsedReceiptDto {
     private String storeName;
+    private Double subtotalBeforeTaxes;
     private Double totalReceiptTaxes;
+    private Integer receiptReportedItemCount;
     private List<ReceiptItem> items;
 }

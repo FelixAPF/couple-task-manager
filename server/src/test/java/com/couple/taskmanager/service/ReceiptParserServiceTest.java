@@ -57,4 +57,40 @@ class ReceiptParserServiceTest {
         );
         assertEquals("OLLAMA_UNREACHABLE", ex.getCode());
     }
+
+    @Test
+    void parseReceiptBytes_runsVerificationPassWhenItemsMissingVsSubtotalAndCount() {
+        String firstPassJson = """
+                {
+                  "storeName": "Costco",
+                  "subtotalBeforeTaxes": 30.00,
+                  "totalReceiptTaxes": 0.0,
+                  "receiptReportedItemCount": 3,
+                  "items": [
+                    {"name": "Item 1", "price": 10.00, "taxable": false},
+                    {"name": "Item 2", "price": 10.00, "taxable": false}
+                  ]
+                }
+                """;
+        String secondPassJson = """
+                {
+                  "storeName": "Costco",
+                  "subtotalBeforeTaxes": 30.00,
+                  "totalReceiptTaxes": 0.0,
+                  "receiptReportedItemCount": 3,
+                  "items": [
+                    {"name": "Item 1", "price": 10.00, "taxable": false},
+                    {"name": "Item 2", "price": 10.00, "taxable": false},
+                    {"name": "Item 3 Missing", "price": 10.00, "taxable": false}
+                  ]
+                }
+                """;
+
+        when(ollamaClientService.chatJson(anyString(), anyString(), anyDouble()))
+                .thenReturn(firstPassJson, secondPassJson);
+
+        ParsedReceiptDto result = service.parseReceiptBytes(new byte[]{1, 2, 3});
+        assertEquals(3, result.getItems().size());
+        assertEquals("Item 3 Missing", result.getItems().get(2).getName());
+    }
 }

@@ -68,6 +68,8 @@ export class ReceiptSplitterComponent implements OnInit, OnDestroy {
   analysisError: string | null = null;
   analysisStage: string = 'Préparation de l’image...';
   analysisElapsedSeconds: number = 0;
+  expectedSubtotal: number | null = null;
+  expectedItemCount: number | null = null;
   private analysisSub: Subscription | null = null;
 
   // --- Browser History Trap Variables ---
@@ -277,6 +279,14 @@ export class ReceiptSplitterComponent implements OnInit, OnDestroy {
           this.stopAnalysisPolling();
           this.currentReceipt.storeName = resp.result.storeName || 'Magasin Inconnu';
           this.receiptTax = resp.result.totalReceiptTaxes || 0.0;
+          this.expectedSubtotal =
+            typeof resp.result.subtotalBeforeTaxes === 'number'
+              ? resp.result.subtotalBeforeTaxes
+              : null;
+          this.expectedItemCount =
+            typeof resp.result.receiptReportedItemCount === 'number'
+              ? resp.result.receiptReportedItemCount
+              : null;
           this.currentReceipt.items = (resp.result.items || []).map((item: any) => ({
             ...item,
             assignmentType: 'grocery',
@@ -341,16 +351,17 @@ export class ReceiptSplitterComponent implements OnInit, OnDestroy {
 
       img.onload = () => {
         URL.revokeObjectURL(objectUrl);
-        const maxDim = 1600;
+        const maxWidth = 1400;
+        const maxHeight = 2600;
         let width = img.naturalWidth || img.width;
         let height = img.naturalHeight || img.height;
 
-        if (!width || !height || (Math.max(width, height) <= maxDim && file.size <= 900_000)) {
+        if (!width || !height || (width <= maxWidth && height <= maxHeight && file.size <= 1_400_000)) {
           resolve(file);
           return;
         }
 
-        const scale = Math.min(1, maxDim / Math.max(width, height));
+        const scale = Math.min(1, maxWidth / width, maxHeight / height);
         width = Math.max(1, Math.round(width * scale));
         height = Math.max(1, Math.round(height * scale));
 
@@ -369,7 +380,7 @@ export class ReceiptSplitterComponent implements OnInit, OnDestroy {
         canvas.toBlob(
           (blob) => resolve(blob || file),
           'image/jpeg',
-          0.85
+          0.92
         );
       };
 
@@ -384,6 +395,34 @@ export class ReceiptSplitterComponent implements OnInit, OnDestroy {
 
   deleteItem(index: number): void {
     this.currentReceipt.items.splice(index, 1);
+  }
+
+  addManualItem(): void {
+    this.currentReceipt.items.push({
+      name: '',
+      price: 0,
+      taxable: false,
+      assignmentType: 'grocery',
+    });
+  }
+
+  get extractedItemsSubtotal(): number {
+    return (this.currentReceipt.items || []).reduce(
+      (sum, item) => sum + (Number(item.price) || 0),
+      0
+    );
+  }
+
+  get hasAuditDiscrepancy(): boolean {
+    const subtotalDiff =
+      this.expectedSubtotal !== null &&
+      this.expectedSubtotal > 0 &&
+      Math.abs(this.expectedSubtotal - this.extractedItemsSubtotal) > 0.15;
+    const countDiff =
+      this.expectedItemCount !== null &&
+      this.expectedItemCount > 0 &&
+      this.currentReceipt.items.length !== this.expectedItemCount;
+    return subtotalDiff || countDiff;
   }
 
   nextToCategorization(): void {

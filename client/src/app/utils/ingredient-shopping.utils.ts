@@ -1,4 +1,7 @@
 import { Ingredient } from '../model/recipes';
+import { Meal } from '../model/meals';
+import { GrocerySuggestion, ShoppingPeriod, Store } from '../model/shopping-item';
+import { GroceryBatchPeriodMode } from '../model/household';
 
 export interface IngredientShoppingDefaults {
   cleanName: string;
@@ -100,4 +103,148 @@ export function convertIngredientToShoppingDefaults(
     isMeasured: false,
     recipeSummary,
   };
+}
+
+export interface CompiledShoppingRow {
+  key: string;
+  selected: boolean;
+  name: string;
+  rawName: string;
+  store: Store;
+  quantity: number;
+  note: string;
+  period: ShoppingPeriod;
+  isMeasured: boolean;
+  hasRememberedStore: boolean;
+  recipes: string[];
+  notesList: string[];
+}
+
+export function toIngredientSkeletonKey(raw?: string | null): string {
+  const cleaned = cleanIngredientName(raw);
+  if (!cleaned) return '';
+
+  const normalized = cleaned
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  if (!normalized) return '';
+
+  const collapsed = normalized.replace(/([a-z])\1+/g, '$1');
+  return collapsed
+    .split(' ')
+    .filter(Boolean)
+    .map((token) =>
+      token.length > 3 && (token.endsWith('s') || token.endsWith('x'))
+        ? token.slice(0, -1)
+        : token
+    )
+    .join(' ');
+}
+
+export function compileIngredientsFromMeals(
+  meals: Meal[],
+  weekOneEndTimestamp: number,
+  periodMode: GroceryBatchPeriodMode | 'UPCOMING_ALL',
+  catalogMatches: Record<string, GrocerySuggestion> = {}
+): CompiledShoppingRow[] {
+  const rowsByKey = new Map<string, CompiledShoppingRow>();
+
+  for (const meal of meals) {
+    const recipe = meal?.recipe;
+    const ingredients = recipe?.ingredients || [];
+    if (ingredients.length === 0) continue;
+
+    const mealTime = meal.date ? new Date(meal.date).getTime() : 0;
+    let period: ShoppingPeriod = ShoppingPeriod.CURRENT;
+    if (periodMode === 'UPCOMING_ALL') {
+      period = ShoppingPeriod.UPCOMING;
+    } else if (periodMode === 'AUTO_SPLIT') {
+      period =
+        mealTime > weekOneEndTimestamp
+          ? ShoppingPeriod.UPCOMING
+          : ShoppingPeriod.CURRENT;
+    }
+
+    for (const ing of ingredients) {
+      const defaults = convertIngredientToShoppingDefaults(ing);
+      if (!defaults.cleanName) continue;
+
+      const match =
+        catalogMatches[defaults.cleanName] ||
+        catalogMatches[ing.name] ||
+        findCatalogMatchBySkeleton(catalogMatches, defaults.cleanName);
+
+      const displayName = match?.name || defaults.cleanName;
+      const skeleton = toIngredientSkeletonKey(displayName);
+      if (!skeleton) continue;
+
+      const mapKey = `${skeleton}__${period}`;
+      const rememberedStore = match?.defaultStore || Store.AUTRE;
+      const hasRemembered = Boolean(match?.defaultStore && match.defaultStore !== Store.AUTRE);
+
+      const existing = rowsByKey.get(mapKey);
+      if (existing) {
+        if (!defaults.isMeasured && !existing.isMeasured) {
+          existing.quantity += defaults.suggestedQuantity;
+        } else if (!defaults.isMeasured && existing.isMeasured) {
+          existing.quantity = Math.max(1, defaults.suggestedQuantity);
+          existing.isMeasured = false;
+        }
+
+        if (defaults.suggestedNote && !existing.notesList.includes(defaults.suggestedNote)) {
+          existing.notesList.push(defaults.suggestedNote);
+          existing.note = existing.notesList.join(' + ');
+        }
+        if (recipe.name && !existing.recipes.includes(recipe.name)) {
+          existing.recipes.push(recipe.name);
+        }
+        if (!existing.hasRememberedStore && hasRemembered) {
+          existing.store = rememberedStore;
+          existing.hasRememberedStore = true;
+        }
+      } else {
+        const notesList = defaults.suggestedNote ? [defaults.suggestedNote] : [];
+        rowsByKey.set(mapKey, {
+          key: mapKey,
+          selected: true,
+          name: displayName,
+          rawName: defaults.cleanName,
+          store: rememberedStore,
+          quantity: defaults.suggestedQuantity,
+          note: notesList.join(' + '),
+          period,
+          isMeasured: defaults.isMeasured,
+          hasRememberedStore: hasRemembered,
+          recipes: recipe.name ? [recipe.name] : [],
+          notesList,
+        });
+      }
+    }
+  }
+
+  return Array.from(rowsByKey.values()).sort((a, b) => {
+    if (a.period !== b.period) {
+      return a.period === ShoppingPeriod.CURRENT ? -1 : 1;
+    }
+    return a.name.localeCompare(b.name, 'fr');
+  });
+}
+
+function findCatalogMatchBySkeleton(
+  catalogMatches: Record<string, GrocerySuggestion>,
+  targetName: string
+): GrocerySuggestion | undefined {
+  const targetSkel = toIngredientSkeletonKey(targetName);
+  if (!targetSkel) return undefined;
+  for (const [k, v] of Object.entries(catalogMatches)) {
+    if (toIngredientSkeletonKey(k) === targetSkel || toIngredientSkeletonKey(v?.name) === targetSkel) {
+      return v;
+    }
+  }
+  return undefined;
 }

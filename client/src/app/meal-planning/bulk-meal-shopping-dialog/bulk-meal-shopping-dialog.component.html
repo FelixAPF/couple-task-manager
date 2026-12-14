@@ -1,0 +1,308 @@
+<div class="flex flex-col max-h-[88dvh] bg-white dark:bg-surface-900 text-surface-900 dark:text-surface-50 overflow-hidden">
+
+  <!-- Sticky Header -->
+  <div class="px-5 py-4 bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 text-white shrink-0 flex items-start justify-between gap-3">
+    <div class="flex items-start gap-3">
+      <div class="w-10 h-10 rounded-2xl bg-white/15 backdrop-blur-md flex items-center justify-center shrink-0">
+        <i class="pi pi-shopping-cart text-lg"></i>
+      </div>
+      <div>
+        <h2 class="text-lg font-black m-0 leading-tight">
+          Liste d’épicerie des recettes (2 semaines)
+        </h2>
+        <p class="text-xs text-indigo-100/90 m-0 mt-0.5">
+          Tous les ingrédients sont regroupés avec vos magasins habituels et prêts à ajuster.
+        </p>
+      </div>
+    </div>
+    <button
+      type="button"
+      (click)="cancel()"
+      class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center border-0 cursor-pointer shrink-0">
+      <i class="pi pi-times text-xs"></i>
+    </button>
+  </div>
+
+  <!-- Scrollable Body -->
+  <div class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-5">
+
+    <!-- 1. Meal Checklist & Period Strategy -->
+    <div class="rounded-2xl bg-surface-50 dark:bg-surface-800/60 border border-surface-200/80 dark:border-surface-700 p-4 space-y-3">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-surface-500 dark:text-surface-400">
+            Repas inclus ({{ checkedMealsCount }} / {{ selectableMeals.length }})
+          </span>
+          <button
+            type="button"
+            (click)="toggleAllMeals(true)"
+            class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline bg-transparent border-0 cursor-pointer p-0">
+            Tout
+          </button>
+          <span class="text-surface-300">·</span>
+          <button
+            type="button"
+            (click)="toggleAllMeals(false)"
+            class="text-[11px] font-bold text-surface-500 hover:underline bg-transparent border-0 cursor-pointer p-0">
+            Aucun
+          </button>
+        </div>
+
+        <p-select
+          [options]="periodModeOptions"
+          [(ngModel)]="periodMode"
+          (onChange)="onPeriodModeChange()"
+          optionLabel="label"
+          optionValue="value"
+          styleClass="w-full sm:w-72 !text-xs !rounded-xl">
+        </p-select>
+      </div>
+
+      @if (selectableMeals.length === 0) {
+        <div class="text-xs text-surface-500 py-2">
+          Aucun repas planifié sur ces 2 semaines. Vous pouvez tout de même ajouter des articles manuellement ci-dessous.
+        </div>
+      } @else {
+        <div class="flex flex-wrap gap-2">
+          @for (entry of selectableMeals; track entry.meal.id || $index) {
+            <button
+              type="button"
+              (click)="onMealToggle(entry)"
+              class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer"
+              [ngClass]="entry.checked
+                ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                : 'bg-white dark:bg-surface-900 text-surface-600 dark:text-surface-300 border-surface-200 dark:border-surface-700'">
+              <i class="pi text-[11px]" [ngClass]="entry.checked ? 'pi-check-square' : 'pi-stop'"></i>
+              <span class="opacity-80 text-[10px] uppercase">{{ entry.dateLabel }}</span>
+              <span class="truncate max-w-[160px]">{{ entry.meal.recipe?.name || 'Recette' }}</span>
+              @if (entry.meal.ingredientsPurchased) {
+                <span
+                  class="px-1.5 py-0.5 rounded-md text-[9px] font-black uppercase"
+                  [ngClass]="entry.checked ? 'bg-white/20 text-white' : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'">
+                  Achetés ✓
+                </span>
+              }
+            </button>
+          }
+        </div>
+      }
+    </div>
+
+    <!-- 2. Compiled Ingredients Header -->
+    <div class="flex items-center justify-between px-1">
+      <div class="flex items-center gap-2">
+        <h3 class="text-sm font-extrabold text-surface-800 dark:text-surface-100 m-0">
+          Ingrédients compilés ({{ selectedItemsCount }})
+        </h3>
+        @if (isLoadingCatalog()) {
+          <span class="text-xs text-indigo-500 flex items-center gap-1 font-semibold">
+            <i class="pi pi-spin pi-spinner text-xs"></i> Magasins...
+          </span>
+        }
+      </div>
+
+      @if (allRows.length > 0) {
+        <div class="flex items-center gap-2 text-xs font-bold">
+          <button
+            type="button"
+            (click)="toggleAllIngredients(true)"
+            class="text-indigo-600 dark:text-indigo-400 hover:underline bg-transparent border-0 cursor-pointer p-0">
+            Tout cocher
+          </button>
+          <span class="text-surface-300">·</span>
+          <button
+            type="button"
+            (click)="toggleAllIngredients(false)"
+            class="text-surface-500 hover:underline bg-transparent border-0 cursor-pointer p-0">
+            Décocher
+          </button>
+        </div>
+      }
+    </div>
+
+    <!-- 3. Compiled Ingredient Rows -->
+    <div class="space-y-2.5">
+      @for (row of compiledRows; track row.key) {
+        <div
+          class="p-3 rounded-2xl border transition-all flex flex-col sm:flex-row sm:items-center gap-3"
+          [ngClass]="row.selected
+            ? 'bg-white dark:bg-surface-900 border-surface-200 dark:border-surface-700 shadow-xs'
+            : 'bg-surface-50/70 dark:bg-surface-800/30 border-surface-200/50 dark:border-surface-800 opacity-55'">
+
+          <div class="flex items-start sm:items-center gap-3 flex-1 min-w-0">
+            <p-checkbox [(ngModel)]="row.selected" [binary]="true" class="mt-0.5 sm:mt-0"></p-checkbox>
+
+            <div class="flex-1 min-w-0 space-y-1">
+              <input
+                pInputText
+                type="text"
+                [(ngModel)]="row.name"
+                class="w-full !py-1.5 !px-2.5 !text-sm !font-bold !rounded-xl" />
+              <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-surface-500 dark:text-surface-400">
+                @if (row.hasRememberedStore) {
+                  <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-bold text-[10px]">
+                    <i class="pi pi-history text-[9px]"></i> Magasin habituel
+                  </span>
+                }
+                @if (row.note) {
+                  <span class="px-1.5 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-semibold text-[10px]">
+                    {{ row.note }}
+                  </span>
+                }
+                @if (row.recipes.length > 0) {
+                  <span class="truncate">{{ row.recipes.join(', ') }}</span>
+                }
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-end gap-2 pl-7 sm:pl-0 shrink-0">
+            <!-- Clickable Period Chip -->
+            <button
+              type="button"
+              (click)="toggleRowPeriod(row)"
+              pTooltip="Cliquer pour changer de période"
+              tooltipPosition="top"
+              class="px-2.5 py-1 rounded-xl text-[10px] font-extrabold uppercase tracking-wide border cursor-pointer transition-colors"
+              [ngClass]="row.period === ShoppingPeriod.CURRENT
+                ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
+                : 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800'">
+              {{ row.period === ShoppingPeriod.CURRENT ? 'Actuelle' : 'Prochaine' }}
+            </button>
+
+            <!-- Store Dropdown -->
+            <p-select
+              [options]="storeOptions"
+              [(ngModel)]="row.store"
+              optionLabel="label"
+              optionValue="value"
+              styleClass="w-32 !text-xs !rounded-xl">
+            </p-select>
+
+            <!-- +/- Quantity Stepper -->
+            <div class="inline-flex items-center rounded-xl bg-surface-100 dark:bg-surface-800 border border-surface-200 dark:border-surface-700">
+              <button
+                type="button"
+                (click)="decrementQty(row)"
+                [disabled]="row.quantity <= 1"
+                class="w-7 h-8 flex items-center justify-center text-surface-600 dark:text-surface-300 disabled:opacity-35 bg-transparent border-0 cursor-pointer font-bold">
+                <i class="pi pi-minus text-[10px]"></i>
+              </button>
+              <span class="w-7 text-center text-xs font-black">{{ row.quantity }}</span>
+              <button
+                type="button"
+                (click)="incrementQty(row)"
+                class="w-7 h-8 flex items-center justify-center text-indigo-600 dark:text-indigo-400 bg-transparent border-0 cursor-pointer font-bold">
+                <i class="pi pi-plus text-[10px]"></i>
+              </button>
+            </div>
+
+            <button
+              type="button"
+              (click)="removeRow(row, false)"
+              pTooltip="Retirer"
+              class="w-8 h-8 rounded-xl text-surface-400 hover:text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 flex items-center justify-center bg-transparent border-0 cursor-pointer transition-colors">
+              <i class="pi pi-trash text-xs"></i>
+            </button>
+          </div>
+        </div>
+      }
+
+      <!-- Custom manually added rows -->
+      @for (row of customRows; track row.key) {
+        <div class="p-3 rounded-2xl border border-indigo-200 dark:border-indigo-800/60 bg-indigo-50/40 dark:bg-indigo-950/20 flex flex-col sm:flex-row sm:items-center gap-3">
+          <div class="flex items-center gap-3 flex-1 min-w-0">
+            <p-checkbox [(ngModel)]="row.selected" [binary]="true"></p-checkbox>
+            <div class="flex-1 min-w-0">
+              <input pInputText type="text" [(ngModel)]="row.name" class="w-full !py-1.5 !px-2.5 !text-sm !font-bold !rounded-xl" />
+              <div class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 mt-1">Ajout manuel</div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 shrink-0">
+            <button
+              type="button"
+              (click)="toggleRowPeriod(row)"
+              class="px-2.5 py-1 rounded-xl text-[10px] font-extrabold uppercase border cursor-pointer"
+              [ngClass]="row.period === ShoppingPeriod.CURRENT
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : 'bg-amber-50 text-amber-700 border-amber-200'">
+              {{ row.period === ShoppingPeriod.CURRENT ? 'Actuelle' : 'Prochaine' }}
+            </button>
+            <p-select [options]="storeOptions" [(ngModel)]="row.store" optionLabel="label" optionValue="value" styleClass="w-32 !text-xs !rounded-xl"></p-select>
+            <div class="inline-flex items-center rounded-xl bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700">
+              <button type="button" (click)="decrementQty(row)" class="w-7 h-8 flex items-center justify-center bg-transparent border-0 cursor-pointer"><i class="pi pi-minus text-[10px]"></i></button>
+              <span class="w-7 text-center text-xs font-black">{{ row.quantity }}</span>
+              <button type="button" (click)="incrementQty(row)" class="w-7 h-8 flex items-center justify-center bg-transparent border-0 cursor-pointer"><i class="pi pi-plus text-[10px]"></i></button>
+            </div>
+            <button type="button" (click)="removeRow(row, true)" class="w-8 h-8 rounded-xl text-rose-500 bg-transparent border-0 cursor-pointer"><i class="pi pi-trash text-xs"></i></button>
+          </div>
+        </div>
+      }
+    </div>
+
+    <!-- 4. Quick Add Extra Item Row -->
+    <div class="p-3.5 rounded-2xl border border-dashed border-surface-300 dark:border-surface-700 bg-surface-50/70 dark:bg-surface-800/40 space-y-2">
+      <div class="text-xs font-extrabold text-surface-600 dark:text-surface-300">
+        Ajouter un article supplémentaire
+      </div>
+      <div class="flex flex-col sm:flex-row gap-2">
+        <input
+          pInputText
+          type="text"
+          [(ngModel)]="customItemName"
+          (keyup.enter)="addCustomRow()"
+          placeholder="Ex. Café, Lait, Essuie-tout..."
+          class="flex-1 !py-2 !text-xs !rounded-xl" />
+        <p-select
+          [options]="storeOptions"
+          [(ngModel)]="customItemStore"
+          optionLabel="label"
+          optionValue="value"
+          styleClass="w-full sm:w-36 !text-xs !rounded-xl">
+        </p-select>
+        <div class="flex items-center gap-2">
+          <div class="inline-flex items-center rounded-xl bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700">
+            <button type="button" (click)="decrementCustomQty()" class="w-8 h-9 flex items-center justify-center bg-transparent border-0 cursor-pointer"><i class="pi pi-minus text-[10px]"></i></button>
+            <span class="w-7 text-center text-xs font-black">{{ customItemQty }}</span>
+            <button type="button" (click)="incrementCustomQty()" class="w-8 h-9 flex items-center justify-center bg-transparent border-0 cursor-pointer"><i class="pi pi-plus text-[10px]"></i></button>
+          </div>
+          <button
+            type="button"
+            (click)="addCustomRow()"
+            [disabled]="!customItemName.trim()"
+            class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-40 text-white text-xs font-extrabold cursor-pointer border-0 flex items-center gap-1.5">
+            <i class="pi pi-plus text-xs"></i>
+            <span>Ajouter</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Sticky Footer -->
+  <div class="px-5 py-3.5 border-t border-surface-200 dark:border-surface-800 bg-surface-50 dark:bg-surface-900 flex flex-wrap items-center justify-between gap-2 shrink-0">
+    <button
+      type="button"
+      (click)="cancel()"
+      class="px-4 py-2.5 rounded-xl bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 text-surface-700 dark:text-surface-200 text-xs font-bold cursor-pointer">
+      Annuler
+    </button>
+
+    <button
+      type="button"
+      (click)="submitAll()"
+      [disabled]="isSubmitting() || (selectedItemsCount === 0 && checkedMealsCount === 0)"
+      class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:brightness-110 disabled:opacity-50 text-white text-xs sm:text-sm font-extrabold shadow-md shadow-indigo-500/20 flex items-center gap-2 cursor-pointer border-0">
+      @if (isSubmitting()) {
+        <i class="pi pi-spin pi-spinner"></i>
+        <span>Ajout en cours...</span>
+      } @else {
+        <i class="pi pi-check"></i>
+        <span>Ajouter {{ selectedItemsCount }} article(s) &amp; marquer {{ checkedMealsCount }} repas</span>
+      }
+    </button>
+  </div>
+
+</div>

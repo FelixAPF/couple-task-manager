@@ -31,6 +31,7 @@ public class HouseholdDto {
     private Boolean enableMeal = true;
     private Boolean enableTasks = true;
     private Boolean enableShoppingList = true;
+    private String groceryBatchPeriodMode;
 
 
     private HouseholdMemberDto currentUser;
@@ -50,5 +51,8 @@ public class HouseholdDto {
         this.enableMeal = household.getEnableMeal();
         this.enableTasks = household.getEnableTasks();
         this.enableShoppingList = household.getEnableShoppingList();
+        this.groceryBatchPeriodMode = household.getGroceryBatchPeriodMode() != null
+                ? household.getGroceryBatchPeriodMode()
+                : "CURRENT_WEEK";
     }
 }

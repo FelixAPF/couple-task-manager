@@ -13,6 +13,6 @@ public class UpdateHouseholdSettingsDto {
     private Boolean enableMeal;
     private Boolean enableTasks;
     private Boolean enableShoppingList;
-
+    private String groceryBatchPeriodMode;
 
 }

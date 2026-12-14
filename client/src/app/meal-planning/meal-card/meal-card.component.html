@@ -93,6 +93,15 @@
                 <i class="pi text-xs" [ngClass]="meal.isThawed ? 'pi-check' : 'pi-snowflake'"></i>
               </div>
             }
+            <!-- Ingredients Purchased Badge (Top-Right) -->
+            @if (meal.ingredientsPurchased) {
+              <div
+                class="absolute top-2 right-2 z-20 flex items-center justify-center w-7 h-7 bg-emerald-500 text-white rounded-full shadow-md ring-2 ring-white dark:ring-surface-800 transition-transform duration-200 hover:scale-110"
+                pTooltip="Ingrédients ajoutés à l'épicerie ✓"
+                tooltipPosition="top">
+                <i class="pi pi-shopping-bag text-xs"></i>
+              </div>
+            }
             <!-- Chef / Assignee Avatar Badge (Bottom-Right) -->
             @if (meal?.assignedUser; as assignee) {
               <div class="absolute bottom-2 right-2 z-20">

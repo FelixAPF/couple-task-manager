@@ -32,7 +32,10 @@ import {
   WeekDayContext,
   WeekRangeEvent,
 } from '../../shared/week-navigation-control/week-navigation-control.component';
-import { AiMealPlannerDialogComponent } from '../../ai-meal-planner-dialog/ai-meal-planner-dialog.component';
+import {
+  AiMealPlannerDialogComponent,
+} from '../../ai-meal-planner-dialog/ai-meal-planner-dialog.component';
+import { BulkMealShoppingDialogComponent } from '../bulk-meal-shopping-dialog/bulk-meal-shopping-dialog.component';
 
 import {
   CdkDragDrop,
@@ -77,6 +80,7 @@ export class MealsListComponent implements OnInit {
   errorLoading: boolean = false;
 
   isDraggingCard: boolean = false;
+  isLoadingTwoWeekIngredients: boolean = false;
 
   private mealsMap = new Map<string, Meal[]>();
   private currentStartDate: Date | null = null;
@@ -364,6 +368,73 @@ export class MealsListComponent implements OnInit {
     });
   }
 
+  openTwoWeekShoppingDialog(): void {
+    const weekStart = this.currentStartDate ? new Date(this.currentStartDate) : new Date();
+    weekStart.setHours(0, 0, 0, 0);
+
+    const weekOneEnd = new Date(weekStart);
+    weekOneEnd.setDate(weekOneEnd.getDate() + 6);
+    weekOneEnd.setHours(23, 59, 59, 999);
+
+    const twoWeekEnd = new Date(weekStart);
+    twoWeekEnd.setDate(twoWeekEnd.getDate() + 13);
+    twoWeekEnd.setHours(23, 59, 59, 999);
+
+    const periodMode =
+      this.householdService.getCurrentHousehold()?.groceryBatchPeriodMode || 'CURRENT_WEEK';
+
+    this.isLoadingTwoWeekIngredients = true;
+    this.mealService
+      .getMealsByDateRange(weekStart.getTime(), twoWeekEnd.getTime() + 1)
+      .subscribe({
+        next: (meals) => {
+          this.isLoadingTwoWeekIngredients = false;
+          const sortedMeals = [...(meals || [])].sort(
+            (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
+          );
+
+          const dialogRef = this.dialogService.open(BulkMealShoppingDialogComponent, {
+            width: '94vw',
+            style: { maxWidth: '820px', maxHeight: '90dvh', margin: 'auto' },
+            modal: true,
+            showHeader: false,
+            dismissableMask: true,
+            contentStyle: {
+              'max-height': '90dvh',
+              overflow: 'hidden',
+              padding: '0',
+              'border-radius': '1.5rem',
+            },
+            baseZIndex: 10002,
+            data: {
+              meals: sortedMeals,
+              weekOneEndTimestamp: weekOneEnd.getTime(),
+              periodMode,
+            },
+          });
+
+          dialogRef?.onClose.subscribe((result?: { addedCount?: number; markedCount?: number }) => {
+            if (result) {
+              this.messageService.add({
+                severity: 'success',
+                summary: 'Épicerie mise à jour',
+                detail: `${result.addedCount || 0} article(s) ajouté(s) et ${result.markedCount || 0} repas marqué(s) comme achetés.`,
+              });
+              this.loadMealsForWeek();
+            }
+          });
+        },
+        error: () => {
+          this.isLoadingTwoWeekIngredients = false;
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Erreur',
+            detail: 'Impossible de charger les repas des 2 prochaines semaines.',
+          });
+        },
+      });
+  }
+
   private saveAssignedMeal(meal: Meal): void {
     const saveObservable = meal.id
       ? this.mealService.updateMeal(meal)
@@ -393,10 +464,17 @@ export class MealsListComponent implements OnInit {
 
   moveMeal(date: Date, meal?: Meal): void {
     const ref = this.dialogService.open(MoveMealComponent, {
-      header: 'Déplacer le repas',
-      width: '90%',
+      width: '94vw',
+      style: { maxWidth: '600px', maxHeight: '90dvh', margin: 'auto' },
       modal: true,
+      showHeader: false,
       dismissableMask: true,
+      contentStyle: {
+        'max-height': '90dvh',
+        overflow: 'hidden',
+        padding: '0',
+        'border-radius': '1.5rem',
+      },
       data: { date: date, meal: meal },
     });
     ref?.onClose.subscribe((result: Meal | null) => {

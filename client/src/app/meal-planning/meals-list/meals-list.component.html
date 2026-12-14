@@ -12,7 +12,17 @@
   @if (!errorLoading) {
     <div>
       @if (enableCardModification) {
-        <div class="flex justify-end mb-6">
+        <div class="flex flex-wrap justify-end items-center gap-2.5 mb-6">
+          <p-button
+            type="button"
+            icon="pi pi-shopping-cart"
+            label="Ajouter ingrédients (2 sem.)"
+            (click)="openTwoWeekShoppingDialog()"
+            [loading]="isLoadingTwoWeekIngredients"
+            [rounded]="true"
+            severity="success"
+            styleClass="font-bold shadow-md shadow-emerald-500/20">
+          </p-button>
           <p-button type="button" icon="pi pi-sparkles" label="Remplir avec l'IA" (click)="openAiPlannerDialog()" [rounded]="true" severity="help" styleClass="font-bold shadow-md shadow-purple-500/20"></p-button>
         </div>
       }
@@ -135,6 +145,14 @@
                                 [pTooltip]="dish.isThawed ? 'Décongélation confirmée ✓' : 'Décongélation requise la veille'"
                                 tooltipPosition="top">
                                 <i class="pi text-[8px]" [ngClass]="dish.isThawed ? 'pi-check' : 'pi-snowflake'"></i>
+                              </div>
+                            }
+                            @if (dish.ingredientsPurchased) {
+                              <div
+                                class="absolute top-1 right-1 w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow ring-1 ring-white dark:ring-surface-800"
+                                pTooltip="Ingrédients ajoutés à l'épicerie ✓"
+                                tooltipPosition="top">
+                                <i class="pi pi-shopping-bag text-[8px]"></i>
                               </div>
                             }
                           </div>

@@ -1,199 +1,249 @@
 import {
-  AfterViewInit,
-  ChangeDetectorRef,
-  Component,
-  ComponentRef,
-  inject,
-  OnDestroy,
-  OnInit,
-  ViewChild,
-  ViewContainerRef,
   ChangeDetectionStrategy,
+  Component,
+  Inject,
+  LOCALE_ID,
+  OnInit,
+  inject,
+  signal,
 } from '@angular/core';
-import { MealService } from '../../service/meal.service';
-import { SharedModule } from '../../shared.module';
-import { DynamicDialogConfig, DynamicDialogRef } from 'primeng/dynamicdialog';
-import { Meal } from '../../model/meals';
-import { MealsListComponent } from '../meals-list/meals-list.component';
-import { WeekDayContext } from '../../shared/week-navigation-control/week-navigation-control.component';
-import { MessageService } from 'primeng/api';
-import { Subscription } from 'rxjs';
+import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { DynamicDialogConfig, DynamicDialogRef } from 'primeng/dynamicdialog';
+import { MessageService } from 'primeng/api';
+import { finalize } from 'rxjs/operators';
+import { SharedModule } from '../../shared.module';
+import { Meal } from '../../model/meals';
+import { MealService } from '../../service/meal.service';
 
-interface MealDayContext extends WeekDayContext {
-  meal?: Meal;
+interface CompactDayRow {
+  isoDate: string;
+  date: Date;
+  shortLabel: string;
+  isToday: boolean;
+  isSourceDay: boolean;
+  meals: Meal[];
 }
 
 @Component({
   selector: 'app-move-meal',
-  imports: [SharedModule, FormsModule],
+  standalone: true,
+  imports: [CommonModule, FormsModule, SharedModule],
   templateUrl: './move-meal.component.html',
   styleUrl: './move-meal.component.css',
   changeDetection: ChangeDetectionStrategy.Eager,
-  providers: [MessageService],
+  providers: [MessageService, DatePipe],
 })
-export class MoveMealComponent implements OnInit, AfterViewInit, OnDestroy {
-  // Implement lifecycle hooks
-
-  // --- Container for dynamic component ---
-  @ViewChild('mealListContainer', { read: ViewContainerRef, static: true })
-  mealListContainer!: ViewContainerRef;
-  private mealListComponentRef: ComponentRef<MealsListComponent> | null = null;
-  private dateSelectedSubscription: Subscription | null = null;
-
-  // --- End Container ---
-
-  selectedDate: Date | null = null; // Date selected by the dynamic component
-  selectedMeals: Meal[] = []; // Meals already planned on the selected day
-  selectedMeal: Meal | null = null; // Specific meal to swap with on the selected day
-  providedMeal: Meal | null = null;
-
-  // Inject services and config
+export class MoveMealComponent implements OnInit {
   private config = inject(DynamicDialogConfig);
   private mealService = inject(MealService);
   private ref = inject(DynamicDialogRef);
   private messageService = inject(MessageService);
-  private cdr = inject(ChangeDetectorRef); // Inject ChangeDetectorRef
+  private datePipe = inject(DatePipe);
+
+  constructor(@Inject(LOCALE_ID) private locale: string) {}
+
+  providedMeal: Meal | null = null;
+  sourceIsoDate = '';
+
+  currentWeekStart!: Date;
+  formattedWeekRange = '';
+  weekRows: CompactDayRow[] = [];
+
+  selectedIsoDate: string | null = null;
+  selectedDate: Date | null = null;
+  selectedMeal: Meal | null = null;
+
+  isLoadingWeek = signal<boolean>(false);
+  isSubmitting = signal<boolean>(false);
 
   ngOnInit(): void {
-    if (this.config.data && this.config.data.meal) {
-      this.providedMeal = this.config.data.meal;
-    } else {
-      console.error('MoveMealComponent: Meal data not provided!');
-      this.messageService.add({
-        severity: 'error',
-        summary: 'Erreur',
-        detail: 'Données de repas manquantes.',
-      });
-      this.ref.close(false);
-    }
-  }
-
-  ngAfterViewInit(): void {
-    // Dynamically load MealsListComponent after the view is initialized
-    this.loadMealsListComponent();
-  }
-
-  ngOnDestroy(): void {
-    // Clean up the dynamically loaded component and subscription
-    this.dateSelectedSubscription?.unsubscribe();
-    this.mealListComponentRef?.destroy();
-  }
-
-  private loadMealsListComponent(): void {
-    this.mealListContainer.clear(); // Clear any previous content
-
-    // Create the component dynamically
-    this.mealListComponentRef =
-      this.mealListContainer.createComponent(MealsListComponent);
-
-    // Pass necessary inputs to the component instance
-    this.mealListComponentRef.instance.enableDateSelection = true;
-    this.mealListComponentRef.instance.enableCardModification = false;
-    this.mealListComponentRef.instance.initialSelectedDay =
-      this.config.data.date;
-    // You might want to set the initial week based on the providedMeal's date
-    // this.mealListComponentRef.instance.currentWeekStartDate = /* calculate start date */;
-
-    // Subscribe to the output event
-    this.dateSelectedSubscription =
-      this.mealListComponentRef.instance.weekDaySelect.subscribe((day) => {
-        this.onDateSelectedFromList(day);
-      });
-
-    // Trigger change detection as dynamic loading happens outside the normal cycle
-    this.cdr.detectChanges();
-  }
-
-  onDateSelectedFromList(day: MealDayContext | null) {
-    this.selectedDate = day?.date || null;
-
-    // FIX: The emitted 'day' object does not contain the meal.
-    // We must fetch it directly from the MealsListComponent instance!
-    if (day && day.isoDate && this.mealListComponentRef) {
-      this.selectedMeals =
-        this.mealListComponentRef.instance.getMealsForDay(day.isoDate);
-      this.selectedMeal = this.selectedMeals[0] || null;
-    } else {
-      this.selectedMeals = [];
-      this.selectedMeal = null;
-    }
-
-    // Force Angular to update the view so the swap buttons appear
-    this.cdr.detectChanges();
-  }
-
-  submitMove() {
-    if (!this.selectedDate) {
-      this.messageService.add({
-        severity: 'warn',
-        summary: 'Date manquante',
-        detail: 'Veuillez sélectionner une nouvelle date dans la liste.',
-      });
-      return;
-    }
-    if (!this.providedMeal) {
-      console.error('Cannot move meal: Meal data is missing.');
-      this.messageService.add({
-        severity: 'error',
-        summary: 'Erreur',
-        detail: 'Impossible de déplacer, données de repas manquantes.',
-      });
+    const data = this.config.data || {};
+    if (!data.meal) {
       this.ref.close(false);
       return;
     }
-    this.mealService.moveMeal(this.providedMeal, this.selectedDate).subscribe({
-      next: (response) => {
-        this.messageService.add({
-          severity: 'success',
-          summary: 'Succès',
-          detail: 'Repas déplacé avec succès.',
-        });
-        this.ref.close(response); // Close the dialog and indicate success
+
+    this.providedMeal = data.meal;
+    const baseDate = data.meal.date
+      ? new Date(data.meal.date)
+      : data.date
+        ? new Date(data.date)
+        : new Date();
+    this.sourceIsoDate =
+      this.datePipe.transform(baseDate, 'yyyy-MM-dd') || '';
+
+    this.goToWeek(baseDate);
+  }
+
+  public goToWeek(anchor: Date): void {
+    const start = new Date(anchor);
+    start.setHours(0, 0, 0, 0);
+    const dayOfWeek = start.getDay(); // 0=Sun..6=Sat
+    const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+    start.setDate(start.getDate() + diffToMonday);
+    this.currentWeekStart = start;
+    this.loadWeek();
+  }
+
+  public previousWeek(): void {
+    const prev = new Date(this.currentWeekStart);
+    prev.setDate(prev.getDate() - 7);
+    this.currentWeekStart = prev;
+    this.loadWeek();
+  }
+
+  public nextWeek(): void {
+    const next = new Date(this.currentWeekStart);
+    next.setDate(next.getDate() + 7);
+    this.currentWeekStart = next;
+    this.loadWeek();
+  }
+
+  public goToCurrentWeek(): void {
+    this.goToWeek(new Date());
+  }
+
+  private loadWeek(): void {
+    const start = new Date(this.currentWeekStart);
+    const end = new Date(start);
+    end.setDate(end.getDate() + 6);
+    end.setHours(23, 59, 59, 999);
+
+    const startFmt =
+      this.datePipe.transform(start, 'd MMM', undefined, this.locale) || '';
+    const endFmt =
+      this.datePipe.transform(end, 'd MMM yyyy', undefined, this.locale) || '';
+    this.formattedWeekRange = `${startFmt} – ${endFmt}`;
+
+    const todayIso = this.datePipe.transform(new Date(), 'yyyy-MM-dd') || '';
+
+    this.isLoadingWeek.set(true);
+    this.mealService
+      .getMealsByDateRange(start.getTime(), end.getTime() + 1)
+      .pipe(finalize(() => this.isLoadingWeek.set(false)))
+      .subscribe({
+        next: (meals) => {
+          const byIso = new Map<string, Meal[]>();
+          for (const m of meals || []) {
+            const iso =
+              this.datePipe.transform(new Date(m.date), 'yyyy-MM-dd') || '';
+            if (!iso) continue;
+            const list = byIso.get(iso) || [];
+            list.push(m);
+            byIso.set(iso, list);
+          }
+
+          const rows: CompactDayRow[] = [];
+          for (let i = 0; i < 7; i++) {
+            const d = new Date(start);
+            d.setDate(start.getDate() + i);
+            const iso = this.datePipe.transform(d, 'yyyy-MM-dd') || '';
+            rows.push({
+              isoDate: iso,
+              date: d,
+              shortLabel:
+                this.datePipe.transform(d, 'EEE d MMM', undefined, this.locale) ||
+                iso,
+              isToday: iso === todayIso,
+              isSourceDay: iso === this.sourceIsoDate,
+              meals: byIso.get(iso) || [],
+            });
+          }
+          this.weekRows = rows;
+        },
+        error: () => {
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Erreur',
+            detail: 'Impossible de charger les repas de cette semaine.',
+          });
+        },
+      });
+  }
+
+  public isSourceMeal(dish: Meal): boolean {
+    return !!this.providedMeal?.id && dish.id === this.providedMeal.id;
+  }
+
+  public selectDayRow(row: CompactDayRow): void {
+    const candidateDishes = row.meals.filter((d) => !this.isSourceMeal(d));
+    if (row.isSourceDay && candidateDishes.length === 0) {
+      return;
+    }
+
+    this.selectedIsoDate = row.isoDate;
+    this.selectedDate = row.date;
+    // Highlight existing dish automatically if the day has one so user sees what will swap
+    this.selectedMeal = candidateDishes.length > 0 ? candidateDishes[0] : null;
+  }
+
+  public selectDishForSwap(
+    row: CompactDayRow,
+    dish: Meal,
+    event: Event
+  ): void {
+    event.stopPropagation();
+    if (this.isSourceMeal(dish)) return;
+
+    this.selectedIsoDate = row.isoDate;
+    this.selectedDate = row.date;
+    this.selectedMeal = dish;
+  }
+
+  public selectDayAsAdditional(row: CompactDayRow, event: Event): void {
+    event.stopPropagation();
+    if (row.isSourceDay) return;
+
+    this.selectedIsoDate = row.isoDate;
+    this.selectedDate = row.date;
+    this.selectedMeal = null;
+  }
+
+  public submitMove(): void {
+    if (!this.selectedDate || !this.providedMeal || this.isSubmitting()) return;
+
+    this.isSubmitting.set(true);
+    this.mealService
+      .moveMeal(this.providedMeal, this.selectedDate)
+      .pipe(finalize(() => this.isSubmitting.set(false)))
+      .subscribe({
+        next: (response) => {
+          this.ref.close(response);
+        },
+        error: () => {
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Erreur',
+            detail: 'Le déplacement du repas a échoué.',
+          });
+        },
+      });
+  }
+
+  public swapMeal(): void {
+    if (!this.providedMeal || !this.selectedDate || this.isSubmitting()) return;
+
+    this.isSubmitting.set(true);
+    const req$ = this.selectedMeal
+      ? this.mealService.swapMeals(this.providedMeal, this.selectedMeal)
+      : this.mealService.swapMeal(this.providedMeal, this.selectedDate);
+
+    req$.pipe(finalize(() => this.isSubmitting.set(false))).subscribe({
+      next: (result) => {
+        this.ref.close(result);
       },
-      error: (error) => {
-        console.error('Error moving meal:', error);
+      error: () => {
         this.messageService.add({
           severity: 'error',
           summary: 'Erreur',
-          detail: 'Le déplacement du repas a échoué.',
+          detail: "Impossible d'échanger ces repas.",
         });
-        // Don't close on error
       },
     });
-
-    // Optional: Add loading state indication
   }
 
-  swapMeal() {
-    if (this.providedMeal && this.selectedMeal) {
-      this.mealService
-        .swapMeals(this.providedMeal, this.selectedMeal)
-        .subscribe({
-          next: (result) => {
-            // CRITICAL: Close the dialog and pass the result back to the parent
-            this.ref.close(result);
-          },
-          error: (err) => {
-            console.error('Error swapping meals:', err);
-            // Optional: You can also use this.messageService here to show a toast error
-          },
-        });
-    } else if (this.providedMeal && this.selectedDate) {
-      this.mealService
-        .swapMeal(this.providedMeal, this.selectedDate)
-        .subscribe({
-          next: (result) => {
-            this.ref.close(result);
-          },
-          error: (err) => {
-            console.error('Error swapping meals:', err);
-          },
-        });
-    }
-  }
-
-  cancelMove() {
+  public cancelMove(): void {
     this.ref.close(false);
   }
 }

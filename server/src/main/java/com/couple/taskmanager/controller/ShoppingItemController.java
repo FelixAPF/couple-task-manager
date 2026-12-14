@@ -45,6 +45,13 @@ public class ShoppingItemController extends GenericController<ShoppingItem, Shop
         return service.createBatch(items, (CTMUser) userDetails);
     }
 
+    @PostMapping("/match-stores")
+    public java.util.Map<String, GrocerySuggestionDto> matchStores(
+            @RequestBody List<String> ingredientNames,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        return service.resolvePreferredStores((CTMUser) userDetails, ingredientNames);
+    }
+
     @PutMapping("/{id}/quantity")
     public void updateQuantity(@PathVariable("id") Long id, @RequestBody Double newQuantity, @AuthenticationPrincipal UserDetails userDetails){
         service.updateQuantity(id, newQuantity, (CTMUser) userDetails);

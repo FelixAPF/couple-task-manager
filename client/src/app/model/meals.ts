@@ -9,4 +9,5 @@ export interface Meal {
     assignedUser?: HouseholdMember;
     isThawingNeeded?: boolean;
     isThawed?: boolean;
+    ingredientsPurchased?: boolean;
 }

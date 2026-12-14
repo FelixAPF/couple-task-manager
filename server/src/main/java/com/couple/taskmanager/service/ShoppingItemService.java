@@ -58,6 +58,10 @@ public class ShoppingItemService implements IGenericService<ShoppingItem, Shoppi
         groceryCatalogService.hideSuggestion(id, user);
     }
 
+    public Map<String, GrocerySuggestionDto> resolvePreferredStores(CTMUser user, List<String> ingredientNames) {
+        return groceryCatalogService.resolvePreferredStores(user, ingredientNames);
+    }
+
     @Override
     @Transactional
     public ShoppingItemDto update(Long id, ShoppingItem shoppingItem, CTMUser user) {

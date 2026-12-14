@@ -74,6 +74,14 @@ public class MealService implements IGenericService<Meal, MealDto> {
         } else if (meal.getIsThawed() == null) {
             meal.setIsThawed(Boolean.TRUE.equals(existing.getIsThawed()));
         }
+        Long existingRecipeId = existing.getRecipe() != null ? existing.getRecipe().getId() : null;
+        Long nextRecipeId = meal.getRecipe() != null ? meal.getRecipe().getId() : null;
+        boolean recipeChanged = existingRecipeId != null ? !existingRecipeId.equals(nextRecipeId) : nextRecipeId != null;
+        if (recipeChanged) {
+            meal.setIngredientsPurchased(false);
+        } else if (meal.getIngredientsPurchased() == null) {
+            meal.setIngredientsPurchased(Boolean.TRUE.equals(existing.getIngredientsPurchased()));
+        }
         return new MealDto(repository.save(meal));
     }
 
@@ -102,6 +110,7 @@ public class MealService implements IGenericService<Meal, MealDto> {
         newMeal.setLocation(meal.getLocation());
         newMeal.setIsThawingNeeded(meal.getIsThawingNeeded());
         newMeal.setIsThawed(Boolean.TRUE.equals(meal.getIsThawed()));
+        newMeal.setIngredientsPurchased(Boolean.TRUE.equals(meal.getIngredientsPurchased()));
         newMeal.setRecipe(byId.orElse(recipe));
 
         if (meal.getAssignedUser() != null && meal.getAssignedUser().getId() != null) {
@@ -142,6 +151,9 @@ public class MealService implements IGenericService<Meal, MealDto> {
                 existingMeal.setIsThawingNeeded(meal.getIsThawingNeeded());
                 if (!Boolean.TRUE.equals(meal.getIsThawingNeeded()) || recipeChanged) {
                     existingMeal.setIsThawed(false);
+                }
+                if (recipeChanged) {
+                    existingMeal.setIngredientsPurchased(false);
                 }
 
                 if (meal.getAssignedUser() != null && meal.getAssignedUser().getId() != null) {
@@ -285,5 +297,27 @@ public class MealService implements IGenericService<Meal, MealDto> {
 
     private boolean isTargetCookOrUnassigned(Meal meal, CTMUser user) {
         return meal.getAssignedUser() == null || meal.getAssignedUser().getId().equals(user.getId());
+    }
+
+    public List<MealDto> markIngredientsPurchased(List<Long> mealIds, boolean purchased, CTMUser user) {
+        if (user == null || user.getHousehold() == null) {
+            throw new AccessDeniedException("User does not belong to a household");
+        }
+        if (mealIds == null || mealIds.isEmpty()) {
+            return List.of();
+        }
+        Long householdId = user.getHousehold().getId();
+        List<Meal> toSave = new java.util.ArrayList<>();
+        for (Long mealId : mealIds) {
+            if (mealId == null) continue;
+            Meal meal = repository.findById(mealId)
+                    .orElseThrow(() -> new NoSuchElementException("Meal with id " + mealId + " not found."));
+            if (!meal.getHousehold().getId().equals(householdId)) {
+                throw new AccessDeniedException("This meal is not part of your household");
+            }
+            meal.setIngredientsPurchased(purchased);
+            toSave.add(meal);
+        }
+        return repository.saveAll(toSave).stream().map(MealDto::new).toList();
     }
 }

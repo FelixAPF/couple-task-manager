@@ -71,4 +71,11 @@ export class MealService {
   markMealAsThawed(mealId: number): Observable<Meal> {
     return this.http.post<Meal>(`${this.baseUrl}/${mealId}/mark-thawed`, {});
   }
+
+  markIngredientsPurchased(mealIds: number[], purchased = true): Observable<Meal[]> {
+    return this.http.post<Meal[]>(`${this.baseUrl}/mark-ingredients-purchased`, {
+      mealIds,
+      purchased,
+    });
+  }
 }

@@ -1,81 +1,208 @@
-<div class="p-dialog-content"> <!-- Add structure -->
-  @if (providedMeal) {
-    <p>
-      Déplacer le repas : <strong>{{ providedMeal.recipe.name || 'Repas inconnu' }}</strong>
-    </p>
-  }
-  @if (providedMeal) {
-    <p>
-      Date actuelle : <strong>{{ providedMeal.date | date:'EEEE d MMMM yyyy':'':'fr-CA' }}</strong>
-    </p>
-  }
-  <p class="mt-3 mb-2">Sélectionnez la nouvelle date ci-dessous :</p>
+<p-toast position="top-center"></p-toast>
 
-  <!-- Container where MealsListComponent will be dynamically loaded -->
-  <ng-container #mealListContainer></ng-container>
+<div class="flex flex-col max-h-[90dvh] bg-white dark:bg-surface-900 text-surface-900 dark:text-surface-50 overflow-hidden">
 
-  @if (selectedMeals.length > 1) {
-    <div class="mt-4 p-3 rounded-2xl bg-surface-50 dark:bg-surface-800/60 border border-surface-200 dark:border-surface-700">
-      <p class="text-xs font-bold uppercase tracking-wider text-surface-500 dark:text-surface-400 mb-2">
-        Ce jour contient {{ selectedMeals.length }} plats — choisir le plat à échanger (ou ajouter à ce jour) :
-      </p>
-      <div class="flex flex-wrap gap-2">
-        @for (mealOption of selectedMeals; track mealOption.id) {
-          <button
-            type="button"
-            (click)="selectedMeal = mealOption"
-            class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition-all cursor-pointer"
-            [ngClass]="selectedMeal?.id === mealOption.id
-              ? 'bg-primary-600 text-white border-primary-600 shadow-sm'
-              : 'bg-white dark:bg-surface-900 text-surface-700 dark:text-surface-200 border-surface-200 dark:border-surface-700 hover:border-primary-400'">
-            {{ mealOption.recipe.name || 'Recette inconnue' }}
-          </button>
-        }
+  <!-- Sticky Header -->
+  <div class="px-5 py-4 bg-gradient-to-r from-indigo-600 to-violet-600 text-white shrink-0 flex items-center justify-between gap-3">
+    <div class="flex items-center gap-3 min-w-0">
+      @if (providedMeal?.recipe?.imageUrl) {
+        <img [src]="providedMeal!.recipe.imageUrl! | thumbUrl:120" [alt]="providedMeal!.recipe.name" class="w-11 h-11 rounded-xl object-cover ring-2 ring-white/30 shrink-0" />
+      } @else {
+        <div class="w-11 h-11 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+          <i class="pi pi-arrow-right-arrow-left text-base"></i>
+        </div>
+      }
+      <div class="min-w-0">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-indigo-100/85">
+          Déplacer ou échanger
+        </div>
+        <h2 class="text-base font-black m-0 truncate">
+          {{ providedMeal?.recipe?.name || 'Repas' }}
+        </h2>
+        <div class="text-xs text-indigo-100/80">
+          Date actuelle : {{ providedMeal?.date | date:'EEE d MMM':'':'fr-CA' }}
+        </div>
       </div>
     </div>
-  }
+
+    <button
+      type="button"
+      (click)="cancelMove()"
+      class="w-8 h-8 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center border-0 cursor-pointer shrink-0">
+      <i class="pi pi-times text-xs"></i>
+    </button>
+  </div>
+
+  <!-- Compact Week Switcher -->
+  <div class="px-4 py-2.5 bg-surface-50 dark:bg-surface-800/70 border-b border-surface-200 dark:border-surface-800 flex items-center justify-between gap-2 shrink-0">
+    <button
+      type="button"
+      (click)="previousWeek()"
+      class="w-8 h-8 rounded-xl bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-700 hover:border-indigo-400 flex items-center justify-center cursor-pointer text-surface-700 dark:text-surface-200">
+      <i class="pi pi-chevron-left text-xs"></i>
+    </button>
+
+    <div class="text-center">
+      <div class="text-xs sm:text-sm font-extrabold text-surface-800 dark:text-surface-100 capitalize">
+        {{ formattedWeekRange }}
+      </div>
+      <button
+        type="button"
+        (click)="goToCurrentWeek()"
+        class="text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline bg-transparent border-0 cursor-pointer p-0">
+        Semaine actuelle
+      </button>
+    </div>
+
+    <button
+      type="button"
+      (click)="nextWeek()"
+      class="w-8 h-8 rounded-xl bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-700 hover:border-indigo-400 flex items-center justify-center cursor-pointer text-surface-700 dark:text-surface-200">
+      <i class="pi pi-chevron-right text-xs"></i>
+    </button>
+  </div>
+
+  <!-- Compact 7-Day List -->
+  <div class="p-3.5 sm:p-4 overflow-y-auto flex-1 space-y-2">
+    @if (isLoadingWeek()) {
+      <div class="space-y-2">
+        @for (i of [1,2,3,4,5,6,7]; track i) {
+          <div class="h-14 rounded-2xl bg-surface-100 dark:bg-surface-800 animate-pulse"></div>
+        }
+      </div>
+    } @else {
+      @for (row of weekRows; track row.isoDate) {
+        <div
+          (click)="selectDayRow(row)"
+          class="p-2.5 sm:p-3 rounded-2xl border transition-all flex items-center justify-between gap-3"
+          [ngClass]="{
+            'border-indigo-500 bg-indigo-50/80 dark:bg-indigo-950/40 ring-2 ring-indigo-500/35 shadow-sm': selectedIsoDate === row.isoDate,
+            'border-surface-200 dark:border-surface-800 bg-white dark:bg-surface-900 hover:border-indigo-300 dark:hover:border-indigo-700 cursor-pointer': selectedIsoDate !== row.isoDate && !row.isSourceDay,
+            'border-surface-200/70 dark:border-surface-800 bg-surface-50/70 dark:bg-surface-800/40 opacity-75': row.isSourceDay && selectedIsoDate !== row.isoDate
+          }">
+
+          <!-- Day Column -->
+          <div class="w-24 sm:w-28 shrink-0">
+            <div class="text-xs font-extrabold capitalize text-surface-900 dark:text-surface-100">
+              {{ row.shortLabel }}
+            </div>
+            <div class="flex items-center gap-1 mt-0.5">
+              @if (row.isToday) {
+                <span class="px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 text-[9px] font-black uppercase">
+                  Aujourd’hui
+                </span>
+              }
+              @if (row.isSourceDay) {
+                <span class="px-1.5 py-0.5 rounded-md bg-surface-200 dark:bg-surface-700 text-surface-600 dark:text-surface-300 text-[9px] font-black uppercase">
+                  Origine
+                </span>
+              }
+            </div>
+          </div>
+
+          <!-- Recipe Pills Column -->
+          <div class="flex-1 min-w-0 flex flex-wrap items-center gap-1.5">
+            @if (row.meals.length === 0) {
+              <span class="text-xs italic text-surface-400 dark:text-surface-500">
+                Aucun repas prévu
+              </span>
+            } @else {
+              @for (dish of row.meals; track dish.id) {
+                <button
+                  type="button"
+                  [disabled]="isSourceMeal(dish)"
+                  (click)="selectDishForSwap(row, dish, $event)"
+                  class="inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1 rounded-xl text-xs font-bold border transition-all text-left max-w-full"
+                  [ngClass]="isSourceMeal(dish)
+                    ? 'bg-surface-100 dark:bg-surface-800 border-surface-200 dark:border-surface-700 text-surface-400 cursor-not-allowed'
+                    : selectedMeal?.id === dish.id
+                      ? 'bg-indigo-600 text-white border-indigo-600 ring-2 ring-indigo-300 dark:ring-indigo-500 shadow-md cursor-pointer scale-[1.02]'
+                      : 'bg-surface-50 dark:bg-surface-800 text-surface-800 dark:text-surface-100 border-surface-200 dark:border-surface-700 hover:border-indigo-400 cursor-pointer'">
+                  @if (dish.recipe?.imageUrl) {
+                    <img [src]="dish.recipe.imageUrl! | thumbUrl:80" [alt]="dish.recipe.name" class="w-6 h-6 rounded-lg object-cover shrink-0" />
+                  } @else {
+                    <span class="w-6 h-6 rounded-lg bg-indigo-500/15 text-indigo-500 flex items-center justify-center shrink-0">
+                      <i class="fa-solid fa-utensils text-[10px]"></i>
+                    </span>
+                  }
+                  <span class="truncate max-w-[150px] sm:max-w-[200px]">
+                    {{ dish.recipe?.name || 'Recette' }}
+                  </span>
+                  @if (selectedMeal?.id === dish.id) {
+                    <i class="pi pi-arrow-right-arrow-left text-[10px] text-emerald-300 shrink-0"></i>
+                  }
+                </button>
+              }
+            }
+          </div>
+
+          <!-- Right Status Indicator -->
+          <div class="shrink-0">
+            @if (selectedIsoDate === row.isoDate && !selectedMeal) {
+              <span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-indigo-600 text-white text-[10px] font-black">
+                <i class="pi pi-check text-[9px]"></i> Déplacer
+              </span>
+            } @else if (selectedIsoDate === row.isoDate && selectedMeal) {
+              <button
+                type="button"
+                (click)="selectDayAsAdditional(row, $event)"
+                pTooltip="Plutôt ajouter sans échanger"
+                tooltipPosition="left"
+                class="px-2 py-1 rounded-lg bg-white dark:bg-surface-800 border border-indigo-300 dark:border-indigo-700 text-indigo-600 dark:text-indigo-300 text-[10px] font-bold cursor-pointer">
+                + Ajouter
+              </button>
+            } @else if (!row.isSourceDay && row.meals.length === 0) {
+              <span class="text-[11px] font-semibold text-surface-400">Libre</span>
+            }
+          </div>
+
+        </div>
+      }
+    }
+  </div>
+
+  <!-- Sticky Action Footer -->
+  <div class="px-5 py-3.5 border-t border-surface-200 dark:border-surface-800 bg-surface-50 dark:bg-surface-900 flex flex-wrap items-center justify-between gap-2 shrink-0">
+    <button
+      type="button"
+      (click)="cancelMove()"
+      class="px-4 py-2 rounded-xl bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 text-surface-700 dark:text-surface-200 text-xs font-bold cursor-pointer">
+      Annuler
+    </button>
+
+    <div class="flex flex-wrap items-center gap-2">
+      @if (selectedDate && !selectedMeal) {
+        <button
+          type="button"
+          [disabled]="isSubmitting()"
+          (click)="submitMove()"
+          class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:brightness-110 disabled:opacity-50 text-white text-xs font-extrabold shadow-md flex items-center gap-2 cursor-pointer border-0">
+          <i class="pi pi-check text-xs"></i>
+          <span>Déplacer vers ce jour</span>
+        </button>
+      } @else if (selectedDate && selectedMeal) {
+        <button
+          type="button"
+          [disabled]="isSubmitting()"
+          (click)="submitMove()"
+          class="px-3.5 py-2 rounded-xl bg-white dark:bg-surface-800 border border-surface-200 dark:border-surface-700 text-surface-700 dark:text-surface-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer">
+          <i class="pi pi-plus text-[10px]"></i>
+          <span>Ajouter aussi</span>
+        </button>
+        <button
+          type="button"
+          [disabled]="isSubmitting()"
+          (click)="swapMeal()"
+          class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:brightness-110 disabled:opacity-50 text-white text-xs font-extrabold shadow-md flex items-center gap-2 cursor-pointer border-0">
+          <i class="pi pi-arrow-right-arrow-left text-xs"></i>
+          <span>Échanger avec {{ selectedMeal.recipe?.name || 'ce plat' }}</span>
+        </button>
+      } @else {
+        <span class="text-xs text-surface-400 font-semibold">
+          Touchez un jour ou un plat cible
+        </span>
+      }
+    </div>
+  </div>
 
 </div>
-
-<!-- Apply flexbox directly to the footer for button layout -->
-<!-- justify-end pushes buttons to the right -->
-<!-- items-center vertically aligns buttons if heights differ -->
-<!-- gap-2 adds space between buttons -->
-<div class="p-dialog-footer flex flex-wrap justify-end items-center gap-2">
-
-  <!-- Cancel Button (Always present) -->
-  <p-button
-    label="Annuler"
-    icon="pi pi-times"
-    (click)="cancelMove()"
-    styleClass="p-button-text">
-  </p-button>
-
-  @if (!selectedMeal) {
-    <div> <!-- Renamed else reference for clarity -->
-      <p-button
-        label="Déplacer"
-        icon="pi pi-check"
-        (click)="submitMove()"
-        [disabled]="!selectedDate || !providedMeal">
-      </p-button>
-    </div>
-  } @else {
-    <div class="flex items-center gap-2">
-      <p-button
-        label="Échanger"
-        icon="pi pi-arrow-right-arrow-left"
-        (click)="swapMeal()"
-        [disabled]="!selectedDate || !providedMeal">
-      </p-button>
-      <p-button
-        label="Ajouter à ce jour"
-        icon="pi pi-plus"
-        (click)="submitMove()"
-        [disabled]="!selectedDate || !providedMeal">
-      </p-button>
-    </div>
-  }
-
-
-</div> <!-- End p-dialog-footer -->

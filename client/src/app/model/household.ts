@@ -1,3 +1,5 @@
+export type GroceryBatchPeriodMode = 'CURRENT_WEEK' | 'AUTO_SPLIT';
+
 export interface Household {
     id: number;
     name: string;
@@ -13,6 +15,7 @@ export interface Household {
     enableMeal: boolean;
     enableTasks: boolean;
     enableShoppingList: boolean;
+    groceryBatchPeriodMode?: GroceryBatchPeriodMode;
     wishList: Item[];
     toDoList: ToDoItem[];
     toDoItems: WayToCare[];
@@ -62,6 +65,7 @@ export interface UpdateHouseholdSettings {
     enableWaysToCare?: boolean;
     enableToDoList?: boolean;
     name?: string;
+    groceryBatchPeriodMode?: GroceryBatchPeriodMode;
 }
 
 export enum ToDoStatus {

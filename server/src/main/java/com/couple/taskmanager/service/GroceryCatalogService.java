@@ -175,4 +175,46 @@ public class GroceryCatalogService {
         item.setHidden(true);
         catalogRepository.save(item);
     }
+
+    @Transactional
+    public Map<String, GrocerySuggestionDto> resolvePreferredStores(CTMUser user, List<String> ingredientNames) {
+        if (user == null || user.getHousehold() == null || ingredientNames == null || ingredientNames.isEmpty()) {
+            return Map.of();
+        }
+        ensureHouseholdCatalogInitialized(user.getHousehold());
+        List<GroceryCatalogItem> allItems = catalogRepository
+                .findAllByHouseholdIdAndHiddenFalseOrderByUsageCountDescLastUsedAtDesc(user.getHousehold().getId());
+
+        Map<String, GrocerySuggestionDto> resolved = new LinkedHashMap<>();
+        for (String rawName : ingredientNames) {
+            if (rawName == null || rawName.isBlank()) continue;
+            String cleanName = GroceryNameNormalizer.cleanDisplayName(rawName);
+            String normKey = GroceryNameNormalizer.toNormalizedKey(cleanName);
+            String skelKey = GroceryNameNormalizer.toSkeletonKey(normKey);
+
+            GroceryCatalogItem match = allItems.stream()
+                    .filter(c -> normKey.equals(c.getNormalizedKey()))
+                    .findFirst()
+                    .orElse(null);
+
+            if (match == null && !skelKey.isEmpty()) {
+                match = allItems.stream()
+                        .filter(c -> skelKey.equals(c.getSkeletonKey()))
+                        .findFirst()
+                        .orElse(null);
+            }
+
+            if (match == null && skelKey.length() >= 5) {
+                match = allItems.stream()
+                        .filter(c -> GroceryNameNormalizer.areCloseMatch(skelKey, c.getSkeletonKey()))
+                        .findFirst()
+                        .orElse(null);
+            }
+
+            if (match != null) {
+                resolved.put(rawName, new GrocerySuggestionDto(match));
+            }
+        }
+        return resolved;
+    }
 }

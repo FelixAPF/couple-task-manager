@@ -11,23 +11,28 @@
 }
 
 /* Soft Glow & Highlight Borders */
-:host(.today) .meal-card-root {
+:host(.today) .meal-card-root,
+.meal-card-root.today {
   box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.7), 0 10px 30px -5px rgba(245, 158, 11, 0.15) !important;
 }
 
-:host(.first) .meal-card-root {
+:host(.first) .meal-card-root,
+.meal-card-root.first {
   box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.6), 0 10px 30px -5px rgba(16, 185, 129, 0.15) !important;
 }
 
-:host(.last) .meal-card-root {
+:host(.last) .meal-card-root,
+.meal-card-root.last {
   box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.6), 0 10px 30px -5px rgba(99, 102, 241, 0.15) !important;
 }
 
-:host(.selected) .meal-card-root {
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.8), 0 12px 35px -5px rgba(59, 130, 246, 0.25) !important;
-  background-color: #f0f9ff !important;
+:host(.selected) .meal-card-root,
+.meal-card-root.selected {
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.85), 0 12px 35px -5px rgba(59, 130, 246, 0.28) !important;
+  background-color: #eff6ff !important;
 }
 
-:host-context(.dark) :host(.selected) .meal-card-root {
+:host-context(.dark) :host(.selected) .meal-card-root,
+:host-context(.dark) .meal-card-root.selected {
   background-color: rgba(30, 58, 138, 0.35) !important;
 }

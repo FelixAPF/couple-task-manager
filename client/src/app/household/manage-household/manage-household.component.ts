@@ -28,12 +28,14 @@ import { Router, RouterModule } from '@angular/router';
 import { TagModule } from 'primeng/tag';
 import { TooltipModule } from 'primeng/tooltip';
 import { ButtonModule } from 'primeng/button';
+import { SelectModule } from 'primeng/select';
 
 // App Services & Models
 import { HouseholdService } from '../../service/household.service';
 import { AuthService } from '../../service/auth.service';
 import { VersionControlService } from '../../service/version-control.service';
 import {
+  GroceryBatchPeriodMode,
   Household,
   HouseholdMember,
   HouseholdStatsDto,
@@ -72,6 +74,7 @@ export type StatPeriod = 'WEEK' | 'MONTH' | 'YEAR';
     TagModule,
     TooltipModule,
     ButtonModule,
+    SelectModule,
   ],
   templateUrl: './manage-household.component.html',
   styleUrls: ['./manage-household.component.css'],
@@ -101,6 +104,11 @@ export class ManageHouseholdComponent implements OnInit, OnDestroy {
     { label: 'Cette semaine', value: 'WEEK', icon: 'pi pi-calendar-minus' },
     { label: 'Ce mois-ci', value: 'MONTH', icon: 'pi pi-calendar' },
     { label: 'Cette année', value: 'YEAR', icon: 'pi pi-calendar-plus' },
+  ];
+
+  groceryBatchModeOptions: { label: string; value: GroceryBatchPeriodMode }[] = [
+    { label: 'Semaine actuelle par défaut', value: 'CURRENT_WEEK' },
+    { label: 'Répartition auto (Sem. 1 → Actuelle · Sem. 2 → Prochaine)', value: 'AUTO_SPLIT' },
   ];
 
   periodTitleLabel = computed(() => {
@@ -413,6 +421,38 @@ export class ManageHouseholdComponent implements OnInit, OnDestroy {
             detail:
               err?.error?.message ||
               'Impossible de mettre à jour le paramètre.',
+            life: 5000,
+          });
+        },
+      });
+  }
+
+  onGroceryBatchModeChange(mode: GroceryBatchPeriodMode): void {
+    if (!mode) return;
+    this.isUpdatingSettings.set(true);
+    this.householdService
+      .updateHouseholdSettings({ groceryBatchPeriodMode: mode })
+      .pipe(
+        takeUntil(this.destroy$),
+        finalize(() => this.isUpdatingSettings.set(false))
+      )
+      .subscribe({
+        next: () => {
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Succès',
+            detail: 'Mode de période épicerie mis à jour.',
+            life: 3000,
+          });
+        },
+        error: (err) => {
+          console.error('Error updating grocery period mode:', err);
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Erreur',
+            detail:
+              err?.error?.message ||
+              'Impossible de mettre à jour ce paramètre.',
             life: 5000,
           });
         },

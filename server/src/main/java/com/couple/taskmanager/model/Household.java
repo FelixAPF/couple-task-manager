@@ -39,6 +39,9 @@ public class Household {
     private Boolean enableTasks = true;
     private Boolean enableShoppingList = true;
 
+    @Column(name = "grocery_batch_period_mode")
+    private String groceryBatchPeriodMode = "CURRENT_WEEK";
+
     @OneToMany
     @JsonManagedReference("household-way-to-care")
     private List<WayToCare> waysToCare;

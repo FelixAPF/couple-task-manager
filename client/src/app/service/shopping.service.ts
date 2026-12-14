@@ -35,6 +35,15 @@ export class ShoppingService {
     return this.http.post<ShoppingItem[]>(`${this.baseUrl}/batch`, items);
   }
 
+  matchStoresForIngredients(
+    ingredientNames: string[]
+  ): Observable<Record<string, GrocerySuggestion>> {
+    return this.http.post<Record<string, GrocerySuggestion>>(
+      `${this.baseUrl}/match-stores`,
+      ingredientNames
+    );
+  }
+
   deleteShoppingItem(shoppingItemId: number): Observable<ShoppingItem>{
     return this.http.delete<ShoppingItem>(`${this.baseUrl}/${shoppingItemId}`);
   }

@@ -20,6 +20,7 @@ public class MealDto {
     private HouseholdMemberDto assignedUser;
     private Boolean isThawingNeeded;
     private Boolean isThawed;
+    private Boolean ingredientsPurchased;
 
     public MealDto(Meal meal){
         this.id = meal.getId();
@@ -28,6 +29,7 @@ public class MealDto {
         this.recipe = new RecipeDto(meal.getRecipe());
         this.isThawingNeeded = meal.getIsThawingNeeded();
         this.isThawed = Boolean.TRUE.equals(meal.getIsThawed());
+        this.ingredientsPurchased = Boolean.TRUE.equals(meal.getIngredientsPurchased());
 
         CTMUser user = meal.getAssignedUser();
         if (user != null) {

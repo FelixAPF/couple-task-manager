@@ -74,4 +74,14 @@ public class MealController extends GenericController<Meal, MealDto, MealService
     public MealDto markMealAsThawed(@PathVariable("id") Long id, @AuthenticationPrincipal UserDetails userDetails) {
         return this.service.markMealAsThawed(id, (CTMUser) userDetails);
     }
+
+    @PostMapping("/mark-ingredients-purchased")
+    public List<MealDto> markIngredientsPurchased(
+            @RequestBody MarkIngredientsPurchasedRequest request,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        boolean purchased = request.purchased() == null || request.purchased();
+        return this.service.markIngredientsPurchased(request.mealIds(), purchased, (CTMUser) userDetails);
+    }
+
+    public record MarkIngredientsPurchasedRequest(List<Long> mealIds, Boolean purchased) {}
 }

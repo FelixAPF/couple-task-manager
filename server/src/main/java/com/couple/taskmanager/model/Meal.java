@@ -28,6 +28,9 @@ public class Meal {
     @Column(columnDefinition = "boolean default false")
     private Boolean isThawed = false;
 
+    @Column(columnDefinition = "boolean default false")
+    private Boolean ingredientsPurchased = false;
+
     private Date date;
     private String location;
 

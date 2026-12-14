@@ -331,6 +331,10 @@ public class HouseholdService {
         if(newEnableShoppingList != null && !newEnableShoppingList.equals(household.getEnableShoppingList())){
             household.setEnableShoppingList(newEnableShoppingList);
         }
+        String newGroceryMode = updateHouseholdSettingsDto.getGroceryBatchPeriodMode();
+        if (newGroceryMode != null && ("CURRENT_WEEK".equals(newGroceryMode) || "AUTO_SPLIT".equals(newGroceryMode))) {
+            household.setGroceryBatchPeriodMode(newGroceryMode);
+        }
         return new HouseholdDto(repository.save(household));
     }
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AdminUserDto } from '../service/admin.service';
 import {
+  canConfirmUserDeletion,
   computeLoginMetrics,
   formatLastLoginRelative,
   getLastLoginSeverity,
@@ -57,5 +58,19 @@ describe('admin-login.utils', () => {
     expect(metrics.activeLast7d).toBe(2);
     expect(metrics.neverLoggedIn).toBe(1);
     expect(metrics.recentUsers.map((u) => u.name)).toEqual(['Alice', 'Bob', 'Dave']);
+  });
+
+  it('validates explicit email confirmation and blocks self or admin deletion', () => {
+    const target = makeUser(5, 'TestBot', null);
+    target.email = 'TestAccount@example.com';
+
+    expect(canConfirmUserDeletion(target, 'testaccount@example.com', 'admin@example.com')).toBe(true);
+    expect(canConfirmUserDeletion(target, 'wrong@example.com', 'admin@example.com')).toBe(false);
+    expect(canConfirmUserDeletion(target, '', 'admin@example.com')).toBe(false);
+    expect(canConfirmUserDeletion(target, 'TestAccount@example.com', 'testaccount@example.com')).toBe(false);
+
+    target.role = 'ADMIN';
+    expect(canConfirmUserDeletion(target, 'TestAccount@example.com', 'admin@example.com')).toBe(false);
+    expect(canConfirmUserDeletion(null, 'anything', 'admin@example.com')).toBe(false);
   });
 });

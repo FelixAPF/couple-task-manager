@@ -38,6 +38,7 @@ class AdminServiceTest {
     @Mock private VersionService versionService;
     @Mock private BlindBoxService blindBoxService;
     @Mock private FirebaseMessagingService firebaseMessagingService;
+    @Mock private CTMUserService ctmUserService;
 
     private AdminService adminService;
     private CTMUser adminUser;
@@ -61,6 +62,7 @@ class AdminServiceTest {
                 versionService,
                 blindBoxService,
                 firebaseMessagingService,
+                ctmUserService,
                 "gemini-test-key"
         );
 
@@ -167,5 +169,24 @@ class AdminServiceTest {
         assertEquals(2, users.size());
         assertEquals(loginInstant, users.get(0).getLastLoginAt());
         assertNull(users.get(1).getLastLoginAt());
+    }
+
+    @Test
+    void preventsDeletingSelfOrAdminAndDeletesRegularUser() {
+        when(userRepository.findById(10L)).thenReturn(Optional.of(adminUser));
+        assertThrows(IllegalArgumentException.class, () -> adminService.deleteUser(10L, adminUser));
+
+        CTMUser otherAdmin = new CTMUser();
+        otherAdmin.setId(30L);
+        otherAdmin.setEmail("otheradmin@example.com");
+        otherAdmin.setRole(UserRole.ADMIN);
+        when(userRepository.findById(30L)).thenReturn(Optional.of(otherAdmin));
+        assertThrows(IllegalArgumentException.class, () -> adminService.deleteUser(30L, adminUser));
+
+        when(userRepository.findById(20L)).thenReturn(Optional.of(regularUser));
+        AdminActionResultDto result = adminService.deleteUser(20L, adminUser);
+        assertEquals(1, result.getAffectedCount());
+        assertTrue(result.getMessage().contains("partner@example.com"));
+        verify(ctmUserService).deleteUserAccount(20L, regularUser);
     }
 }

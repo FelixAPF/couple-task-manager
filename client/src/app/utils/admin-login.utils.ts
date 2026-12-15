@@ -108,3 +108,16 @@ export function computeLoginMetrics(users: AdminUserDto[], now = Date.now()): Ad
 
   return { activeLast24h, activeLast7d, neverLoggedIn, recentUsers };
 }
+
+export function canConfirmUserDeletion(
+  user: AdminUserDto | null | undefined,
+  confirmationInput: string,
+  currentUserEmail: string
+): boolean {
+  if (!user || !user.email) return false;
+  if (user.role === 'ADMIN') return false;
+  if (user.email.trim().toLowerCase() === (currentUserEmail || '').trim().toLowerCase()) {
+    return false;
+  }
+  return confirmationInput.trim().toLowerCase() === user.email.trim().toLowerCase();
+}

@@ -19,6 +19,7 @@ import { SharedModule } from '../../shared.module';
 import {
   AdminLoginMetrics,
   UserSortOrder,
+  canConfirmUserDeletion,
   computeLoginMetrics,
   formatLastLoginRelative,
   getLastLoginSeverity,
@@ -74,6 +75,10 @@ export class AdminDashboardComponent implements OnInit {
   };
   sendingBroadcast = false;
   cleaningTokens = false;
+  deleteUserDialogVisible = false;
+  userPendingDelete: AdminUserDto | null = null;
+  deleteConfirmationInput = '';
+  deletingUser = false;
 
   readonly moduleOptions: ModuleToggleOption[] = [
     { key: 'enableTasks', label: 'Tâches', icon: 'pi pi-check-square' },
@@ -410,6 +415,70 @@ export class AdminDashboardComponent implements OnInit {
               detail: 'Impossible de révoquer les sessions.',
             });
           },
+        });
+      },
+    });
+  }
+
+  openDeleteUserDialog(user: AdminUserDto): void {
+    if (user.role === 'ADMIN' || user.email === this.currentUserEmail) {
+      return;
+    }
+    this.userPendingDelete = user;
+    this.deleteConfirmationInput = '';
+    this.deletingUser = false;
+    this.deleteUserDialogVisible = true;
+  }
+
+  closeDeleteUserDialog(): void {
+    if (this.deletingUser) return;
+    this.deleteUserDialogVisible = false;
+    this.userPendingDelete = null;
+    this.deleteConfirmationInput = '';
+  }
+
+  get isDeleteConfirmationValid(): boolean {
+    return canConfirmUserDeletion(
+      this.userPendingDelete,
+      this.deleteConfirmationInput,
+      this.currentUserEmail
+    );
+  }
+
+  get pendingDeleteHouseholdMemberCount(): number {
+    const hid = this.userPendingDelete?.householdId;
+    if (!hid) return 0;
+    return this.households.find((h) => h.id === hid)?.usersCount ?? 0;
+  }
+
+  confirmDeleteUser(): void {
+    const target = this.userPendingDelete;
+    if (!target || !this.isDeleteConfirmationValid || this.deletingUser) {
+      return;
+    }
+
+    this.deletingUser = true;
+    this.adminService.deleteUser(target.id).subscribe({
+      next: (res) => {
+        this.deletingUser = false;
+        this.deleteUserDialogVisible = false;
+        this.userPendingDelete = null;
+        this.deleteConfirmationInput = '';
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Utilisateur supprimé',
+          detail: res.message || `${target.email} a été supprimé.`,
+        });
+        this.loadAll();
+      },
+      error: (err) => {
+        this.deletingUser = false;
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Suppression impossible',
+          detail:
+            err?.error?.message ||
+            `Impossible de supprimer ${target.email}.`,
         });
       },
     });

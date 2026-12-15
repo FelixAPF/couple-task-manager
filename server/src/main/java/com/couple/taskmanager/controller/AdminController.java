@@ -88,6 +88,13 @@ public class AdminController {
         return ResponseEntity.ok(adminService.revokeUserSessions(id));
     }
 
+    @DeleteMapping("/users/{id}")
+    public ResponseEntity<AdminActionResultDto> deleteUser(
+            @PathVariable Long id,
+            @AuthenticationPrincipal CTMUser actor) {
+        return ResponseEntity.ok(adminService.deleteUser(id, actor));
+    }
+
     @PostMapping("/notifications/broadcast")
     public ResponseEntity<AdminActionResultDto> sendBroadcast(@RequestBody AdminBroadcastRequest request) {
         return ResponseEntity.ok(adminService.sendBroadcastNotification(request));

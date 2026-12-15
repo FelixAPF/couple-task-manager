@@ -202,6 +202,35 @@ public class CTMUserService implements UserDetailsService {
             managedUser.getTaskLists().clear();
         }
 
+        // Clean up user-scoped sessions, integrations, blind-box, finance, and activity links
+        entityManager.createQuery("DELETE FROM RefreshToken r WHERE r.user.id = :uid").setParameter("uid", userId).executeUpdate();
+        entityManager.createQuery("DELETE FROM SpotifyConnection s WHERE s.user.id = :uid").setParameter("uid", userId).executeUpdate();
+        entityManager.createQuery("DELETE FROM UserKeyInventory k WHERE k.user.id = :uid").setParameter("uid", userId).executeUpdate();
+        entityManager.createQuery("DELETE FROM UserCollectionItem c WHERE c.user.id = :uid").setParameter("uid", userId).executeUpdate();
+        entityManager.createQuery("DELETE FROM PersonalExpense pe WHERE pe.user.id = :uid").setParameter("uid", userId).executeUpdate();
+        entityManager.createQuery("DELETE FROM PersonalExpensePreset pep WHERE pep.user.id = :uid").setParameter("uid", userId).executeUpdate();
+        entityManager.createQuery("DELETE FROM PaycheckConfig pc WHERE pc.user.id = :uid").setParameter("uid", userId).executeUpdate();
+        entityManager.createQuery("DELETE FROM BankAccount ba WHERE ba.user.id = :uid").setParameter("uid", userId).executeUpdate();
+        entityManager.createQuery("DELETE FROM PendingTransfer pt WHERE pt.fromUser.id = :uid OR pt.toUser.id = :uid").setParameter("uid", userId).executeUpdate();
+        entityManager.createQuery("UPDATE PendingTransfer pt SET pt.createdBy = null WHERE pt.createdBy.id = :uid").setParameter("uid", userId).executeUpdate();
+        entityManager.createQuery("UPDATE PendingTransfer pt SET pt.markedPaidBy = null WHERE pt.markedPaidBy.id = :uid").setParameter("uid", userId).executeUpdate();
+        entityManager.createQuery("UPDATE PendingTransfer pt SET pt.validatedBy = null WHERE pt.validatedBy.id = :uid").setParameter("uid", userId).executeUpdate();
+        entityManager.createQuery("DELETE FROM FoodIntakeUnit f WHERE f.assignee.id = :uid").setParameter("uid", userId).executeUpdate();
+        entityManager.createQuery("DELETE FROM FoodIntakeUnitGoal fg WHERE fg.assignee.id = :uid").setParameter("uid", userId).executeUpdate();
+        entityManager.createQuery("DELETE FROM WayToCare w WHERE w.assignee.id = :uid").setParameter("uid", userId).executeUpdate();
+        entityManager.createQuery("DELETE FROM Item i WHERE i.assignee.id = :uid").setParameter("uid", userId).executeUpdate();
+        entityManager.createQuery("DELETE FROM TaskHistory th WHERE th.completedBy.id = :uid").setParameter("uid", userId).executeUpdate();
+        entityManager.createQuery("DELETE FROM TaskAssign ta WHERE ta.assignee.id = :uid").setParameter("uid", userId).executeUpdate();
+        entityManager.createQuery("DELETE FROM TripItem ti WHERE ti.user.id = :uid").setParameter("uid", userId).executeUpdate();
+        entityManager.createNativeQuery("DELETE FROM trip_participants WHERE user_id = :uid").setParameter("uid", userId).executeUpdate();
+        entityManager.createQuery("UPDATE Task t SET t.assignee = null WHERE t.assignee.id = :uid").setParameter("uid", userId).executeUpdate();
+        entityManager.createQuery("UPDATE Task t SET t.claimedBy = null WHERE t.claimedBy.id = :uid").setParameter("uid", userId).executeUpdate();
+        entityManager.createQuery("UPDATE Meal m SET m.assignedUser = null WHERE m.assignedUser.id = :uid").setParameter("uid", userId).executeUpdate();
+        entityManager.createQuery("UPDATE ReceiptItem ri SET ri.assignee = null WHERE ri.assignee.id = :uid").setParameter("uid", userId).executeUpdate();
+        entityManager.createQuery("UPDATE ElectricityTransaction et SET et.user = null WHERE et.user.id = :uid").setParameter("uid", userId).executeUpdate();
+        entityManager.createQuery("UPDATE GroceryTransaction gt SET gt.user = null WHERE gt.user.id = :uid").setParameter("uid", userId).executeUpdate();
+        entityManager.createQuery("UPDATE HouseholdTransaction ht SET ht.user = null WHERE ht.user.id = :uid").setParameter("uid", userId).executeUpdate();
+
         // 3. Gestion du Foyer
         Household household = managedUser.getHousehold();
         if (household != null) {
@@ -209,12 +238,18 @@ public class CTMUserService implements UserDetailsService {
             household.getUsers().remove(managedUser);
             managedUser.setHousehold(null);
 
-            // REMOVED: Native Query "DELETE FROM household_users"
-            // Reason: This relation is mapped via foreign key in CTMUser table, no join table exists.
-
-            // Check if household is empty and delete or save
+            // Check if household is empty and delete only when no shared household rows remain
             if (household.getUsers().isEmpty()) {
-                householdRepository.delete(household);
+                Long hid = household.getId();
+                boolean hasSharedData =
+                        recipeRepository.countByHouseholdId(hid) > 0
+                        || taskRepository.countByHouseholdId(hid) > 0
+                        || mealRepository.countByHouseholdId(hid) > 0;
+                if (!hasSharedData) {
+                    householdRepository.delete(household);
+                } else {
+                    householdRepository.save(household);
+                }
             } else {
                 householdRepository.save(household);
             }

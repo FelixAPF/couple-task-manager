@@ -196,6 +196,12 @@ export class AdminService {
     );
   }
 
+  deleteUser(userId: number): Observable<AdminActionResultDto> {
+    return this.http.delete<AdminActionResultDto>(
+      `${this.baseUrl}/users/${userId}`
+    );
+  }
+
   sendBroadcast(
     request: AdminBroadcastRequest
   ): Observable<AdminActionResultDto> {

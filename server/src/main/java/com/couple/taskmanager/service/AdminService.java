@@ -35,6 +35,7 @@ public class AdminService {
     private final VersionService versionService;
     private final BlindBoxService blindBoxService;
     private final FirebaseMessagingService firebaseMessagingService;
+    private final CTMUserService userService;
     private final String geminiApiKey;
 
     public AdminService(
@@ -52,6 +53,7 @@ public class AdminService {
             VersionService versionService,
             BlindBoxService blindBoxService,
             FirebaseMessagingService firebaseMessagingService,
+            CTMUserService userService,
             @Value("${gemini.api.key:}") String geminiApiKey) {
         this.householdRepository = householdRepository;
         this.userRepository = userRepository;
@@ -67,6 +69,7 @@ public class AdminService {
         this.versionService = versionService;
         this.blindBoxService = blindBoxService;
         this.firebaseMessagingService = firebaseMessagingService;
+        this.userService = userService;
         this.geminiApiKey = geminiApiKey;
     }
 
@@ -175,6 +178,21 @@ public class AdminService {
                 .orElseThrow(() -> new NoSuchElementException("User not found"));
         int revoked = refreshTokenRepository.deleteByUser(user);
         return new AdminActionResultDto("Sessions revoked for " + user.getEmail(), revoked);
+    }
+
+    @Transactional
+    public AdminActionResultDto deleteUser(Long userId, CTMUser actor) {
+        CTMUser target = userRepository.findById(userId)
+                .orElseThrow(() -> new NoSuchElementException("User not found"));
+        if (actor != null && actor.getId().equals(userId)) {
+            throw new IllegalArgumentException("Impossible de supprimer votre propre compte.");
+        }
+        if (target.getRole() == UserRole.ADMIN) {
+            throw new IllegalArgumentException("Impossible de supprimer un administrateur directement. Rétrogradez-le d'abord en utilisateur.");
+        }
+        String email = target.getEmail();
+        userService.deleteUserAccount(userId, target);
+        return new AdminActionResultDto("Utilisateur supprimé : " + email, 1);
     }
 
     @Transactional

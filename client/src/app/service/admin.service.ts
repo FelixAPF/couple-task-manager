@@ -88,6 +88,47 @@ export interface AdminActionResultDto {
   affectedCount: number;
 }
 
+export interface GeminiUserUsageSummary {
+  userId: number | null;
+  userName: string;
+  userEmail: string | null;
+  requestCount: number;
+  totalTokens: number;
+  lastRequestAt: string | null;
+}
+
+export interface GeminiRequestLogItem {
+  id: number;
+  createdAt: string;
+  userId: number | null;
+  userName: string | null;
+  userEmail: string | null;
+  householdName: string | null;
+  feature: string;
+  modelName: string;
+  promptSummary: string | null;
+  promptTokens: number;
+  candidatesTokens: number;
+  totalTokens: number;
+  httpStatus: number | null;
+  success: boolean;
+  durationMs: number | null;
+  errorMessage: string | null;
+}
+
+export interface AdminGeminiMonitorDto {
+  totalRequests: number;
+  successCount: number;
+  errorCount: number;
+  requestsLast24h: number;
+  totalTokens: number;
+  promptTokens: number;
+  candidatesTokens: number;
+  tokensLast24h: number;
+  userSummaries: GeminiUserUsageSummary[];
+  logs: GeminiRequestLogItem[];
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -175,5 +216,9 @@ export class AdminService {
       `${this.baseUrl}/settings/partner-inspection?enabled=${enabled}`,
       {}
     );
+  }
+
+  getGeminiUsage(): Observable<AdminGeminiMonitorDto> {
+    return this.http.get<AdminGeminiMonitorDto>(`${this.baseUrl}/gemini-usage`);
   }
 }

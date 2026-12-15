@@ -14,6 +14,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.client.RestTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -44,6 +45,9 @@ public class RecipeAIParserService {
 
     @Autowired
     private OllamaClientService ollamaClientService;
+
+    @Autowired(required = false)
+    private GeminiUsageService geminiUsageService;
 
     private final RestTemplate restTemplate = new RestTemplate();
 
@@ -101,7 +105,7 @@ public class RecipeAIParserService {
                 "Set category to ONE OF: PATES, SANDWICH, BURGER, VIANDE, SANTE, SALADE, POULET, BOEUF, WRAP, SOUPE, FRUITS_DE_MER, ENTREE, POISSON, TREMPETTE, AUTRE. " +
                 "Make sure that ingredients start with capital letters. Try to extract a valid imageUrl if visible, otherwise set to null.";
 
-        return processSingleRecipeImage(callOllamaSingle(promptText, base64Image, 0.2));
+        return processSingleRecipeImage(callOllamaSingle(promptText, base64Image, 0.2), "RECIPE_IMPORT_IMAGE");
     }
 
     public RecipeDto parseRecipeFromUrl(String urlString) {
@@ -111,7 +115,7 @@ public class RecipeAIParserService {
             // 1. Fast, 100% exact path: parse JSON-LD directly in Java
             RecipeDto jsonLdRecipe = parseRecipeFromJsonLd(doc);
             if (jsonLdRecipe != null) {
-                return processSingleRecipeImage(jsonLdRecipe);
+                return processSingleRecipeImage(jsonLdRecipe, "RECIPE_IMPORT_URL");
             }
 
             // 2. Fallback: scrape raw text for sites without JSON-LD
@@ -142,7 +146,7 @@ public class RecipeAIParserService {
             %s
             """.formatted(urlString, trimmedContent);
 
-            return processSingleRecipeImage(callOllamaSingle(prompt, null, 0.2));
+            return processSingleRecipeImage(callOllamaSingle(prompt, null, 0.2), "RECIPE_IMPORT_URL");
         } catch (Exception e) {
             e.printStackTrace();
             throw new RuntimeException("Smart Import Failed: " + e.getMessage(), e);
@@ -461,11 +465,11 @@ public class RecipeAIParserService {
                 "Random seed to ensure variety across calls: " + randomSeed;
 
         List<RecipeDto> recipes = callOllamaList(prompt);
-        generateAndAttachImages(recipes);
+        generateAndAttachImages(recipes, "RECIPE_BULK_IMAGE");
         return recipes;
     }
 
-    private RecipeDto processSingleRecipeImage(RecipeDto recipe) {
+    private RecipeDto processSingleRecipeImage(RecipeDto recipe, String feature) {
         if (recipe != null && recipe.getImageUrl() != null && recipe.getImageUrl().startsWith("http")) {
             String localFileName = fileService.storeFromUrl(recipe.getImageUrl());
             if (localFileName != null) {
@@ -474,16 +478,20 @@ public class RecipeAIParserService {
                 recipe.setImageUrl(null);
             }
         } else if (recipe != null && recipe.getName() != null) {
-            String localImageUrl = generateRecipeImage(recipe.getName());
+            String localImageUrl = generateRecipeImage(recipe.getName(), feature);
             recipe.setImageUrl(localImageUrl);
         }
         return recipe;
     }
 
     public void generateAndAttachImages(List<RecipeDto> recipes) {
+        generateAndAttachImages(recipes, "RECIPE_BULK_IMAGE");
+    }
+
+    public void generateAndAttachImages(List<RecipeDto> recipes, String feature) {
         for (RecipeDto recipe : recipes) {
             if (recipe.getName() != null && !recipe.getName().isBlank()) {
-                String localImageUrl = generateRecipeImage(recipe.getName());
+                String localImageUrl = generateRecipeImage(recipe.getName(), feature);
                 recipe.setImageUrl(localImageUrl);
             }
         }
@@ -502,8 +510,13 @@ public class RecipeAIParserService {
         }
     }
 
-    // --- GEMINI IMAGE GENERATION (Unchanged) ---
+    // --- GEMINI IMAGE GENERATION ---
     public String generateRecipeImage(String dishName) {
+        return generateRecipeImage(dishName, "RECIPE_IMAGE");
+    }
+
+    public String generateRecipeImage(String dishName, String feature) {
+        long startMs = System.currentTimeMillis();
         try {
             String prompt = "Generate a photorealistic, appetizing food photography image of this finished, "
                     + "plated dish: \"" + dishName + "\". Professional lighting, shallow depth of field, "
@@ -526,11 +539,69 @@ public class RecipeAIParserService {
 
             String urlWithKey = imagenUrl + "?key=" + apiKey;
             ResponseEntity<String> response = restTemplate.postForEntity(urlWithKey, entity, String.class);
+            long durationMs = System.currentTimeMillis() - startMs;
+            String body = response.getBody();
+            JsonNode responseRoot = parseJsonSafely(body);
+            String savedUrl = saveGeneratedImageFromResponse(body);
 
-            return saveGeneratedImageFromResponse(response.getBody());
+            if (geminiUsageService != null) {
+                geminiUsageService.recordRequest(
+                        feature,
+                        imagenUrl,
+                        dishName,
+                        responseRoot,
+                        response.getStatusCode().value(),
+                        savedUrl != null,
+                        durationMs,
+                        savedUrl != null ? null : "Réponse Gemini sans image générée."
+                );
+            }
+
+            return savedUrl;
+        } catch (RestClientResponseException e) {
+            long durationMs = System.currentTimeMillis() - startMs;
+            if (geminiUsageService != null) {
+                geminiUsageService.recordRequest(
+                        feature,
+                        imagenUrl,
+                        dishName,
+                        parseJsonSafely(e.getResponseBodyAsString()),
+                        e.getStatusCode().value(),
+                        false,
+                        durationMs,
+                        e.getResponseBodyAsString()
+                );
+            }
+            System.err.println("==== GEMINI IMAGE GENERATION HTTP ERROR (dish: " + dishName + ") ====");
+            e.printStackTrace();
+            return null;
         } catch (Exception e) {
+            long durationMs = System.currentTimeMillis() - startMs;
+            if (geminiUsageService != null) {
+                geminiUsageService.recordRequest(
+                        feature,
+                        imagenUrl,
+                        dishName,
+                        null,
+                        null,
+                        false,
+                        durationMs,
+                        e.getMessage()
+                );
+            }
             System.err.println("==== GEMINI IMAGE GENERATION ERROR (dish: " + dishName + ") ====");
             e.printStackTrace();
+            return null;
+        }
+    }
+
+    private JsonNode parseJsonSafely(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return null;
+        }
+        try {
+            return objectMapper.readTree(raw);
+        } catch (Exception ignored) {
             return null;
         }
     }

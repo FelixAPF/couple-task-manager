@@ -5,6 +5,7 @@ import com.couple.taskmanager.model.dto.AdminMetricDto;
 import com.couple.taskmanager.model.dto.admin.*;
 import com.couple.taskmanager.service.AdminService;
 import com.couple.taskmanager.service.BlindBoxService;
+import com.couple.taskmanager.service.GeminiUsageService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -19,10 +20,20 @@ public class AdminController {
 
     private final AdminService adminService;
     private final BlindBoxService blindBoxService;
+    private final GeminiUsageService geminiUsageService;
 
-    public AdminController(AdminService adminService, BlindBoxService blindBoxService) {
+    public AdminController(
+            AdminService adminService,
+            BlindBoxService blindBoxService,
+            GeminiUsageService geminiUsageService) {
         this.adminService = adminService;
         this.blindBoxService = blindBoxService;
+        this.geminiUsageService = geminiUsageService;
+    }
+
+    @GetMapping("/gemini-usage")
+    public ResponseEntity<AdminGeminiMonitorDto> getGeminiUsage() {
+        return ResponseEntity.ok(geminiUsageService.getMonitorSummary());
     }
 
     @GetMapping("/metrics")

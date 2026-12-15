@@ -1,20 +1,23 @@
 import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { forkJoin } from 'rxjs';
+import { forkJoin, of } from 'rxjs';
+import { catchError } from 'rxjs/operators';
 import { ChartModule } from 'primeng/chart';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import {
   AdminBroadcastRequest,
+  AdminGeminiMonitorDto,
   AdminHouseholdDto,
   AdminHouseholdModules,
   AdminOverviewDto,
   AdminService,
   AdminUserDto,
+  GeminiRequestLogItem,
 } from '../../service/admin.service';
 import { AuthService } from '../../service/auth.service';
 import { SharedModule } from '../../shared.module';
 
-export type AdminSectionTab = 'overview' | 'households' | 'users' | 'system';
+export type AdminSectionTab = 'overview' | 'households' | 'users' | 'gemini' | 'system';
 
 interface ModuleToggleOption {
   key: keyof AdminHouseholdModules;
@@ -39,10 +42,13 @@ export class AdminDashboardComponent implements OnInit {
   overview: AdminOverviewDto | null = null;
   households: AdminHouseholdDto[] = [];
   users: AdminUserDto[] = [];
+  geminiMonitor: AdminGeminiMonitorDto | null = null;
 
   householdSearch = '';
   userSearch = '';
   userRoleFilter: 'ALL' | 'ADMIN' | 'USER' = 'ALL';
+  geminiSearch = '';
+  geminiStatusFilter: 'ALL' | 'SUCCESS' | 'ERROR' = 'ALL';
 
   expandedHouseholdId: number | null = null;
   pointsDeltaByUser: Record<number, number> = {};
@@ -75,6 +81,12 @@ export class AdminDashboardComponent implements OnInit {
     { label: 'Tous les rôles', value: 'ALL' },
     { label: 'Admins', value: 'ADMIN' },
     { label: 'Utilisateurs', value: 'USER' },
+  ];
+
+  readonly geminiStatusFilterOptions = [
+    { label: 'Tous les statuts', value: 'ALL' },
+    { label: 'Réussis', value: 'SUCCESS' },
+    { label: 'Erreurs', value: 'ERROR' },
   ];
 
   readonly broadcastScopes = [
@@ -110,11 +122,13 @@ export class AdminDashboardComponent implements OnInit {
       overview: this.adminService.getOverview(),
       households: this.adminService.getHouseholds(),
       users: this.adminService.getUsers(),
+      geminiMonitor: this.adminService.getGeminiUsage().pipe(catchError(() => of(null))),
     }).subscribe({
-      next: ({ overview, households, users }) => {
+      next: ({ overview, households, users, geminiMonitor }) => {
         this.overview = overview;
         this.households = households;
         this.users = users;
+        this.geminiMonitor = geminiMonitor;
         for (const u of users) {
           if (this.pointsDeltaByUser[u.id] === undefined) {
             this.pointsDeltaByUser[u.id] = 10;
@@ -163,6 +177,41 @@ export class AdminDashboardComponent implements OnInit {
         u.householdName?.toLowerCase().includes(q)
       );
     });
+  }
+
+  get filteredGeminiLogs(): GeminiRequestLogItem[] {
+    const logs = this.geminiMonitor?.logs || [];
+    const q = this.geminiSearch.trim().toLowerCase();
+    return logs.filter((log) => {
+      if (this.geminiStatusFilter === 'SUCCESS' && !log.success) return false;
+      if (this.geminiStatusFilter === 'ERROR' && log.success) return false;
+      if (!q) return true;
+      return (
+        log.userName?.toLowerCase().includes(q) ||
+        log.userEmail?.toLowerCase().includes(q) ||
+        log.householdName?.toLowerCase().includes(q) ||
+        log.promptSummary?.toLowerCase().includes(q) ||
+        log.modelName?.toLowerCase().includes(q) ||
+        log.feature?.toLowerCase().includes(q)
+      );
+    });
+  }
+
+  formatGeminiFeature(feature: string): string {
+    switch (feature) {
+      case 'RECIPE_SINGLE_IMAGE':
+        return 'Image recette';
+      case 'RECIPE_IMPORT_IMAGE':
+        return 'Import photo recette';
+      case 'RECIPE_IMPORT_URL':
+        return 'Import URL recette';
+      case 'RECIPE_BULK_IMAGE':
+        return 'Recettes IA en lot';
+      case 'RECIPE_IMAGE':
+        return 'Génération image';
+      default:
+        return feature || 'Gemini API';
+    }
   }
 
   get householdSelectOptions() {

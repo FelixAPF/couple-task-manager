@@ -40,7 +40,7 @@ public class RecipeController extends GenericController<Recipe, RecipeDto, Recip
 
     @GetMapping(value = "/ai/generate-single-image", produces = MediaType.APPLICATION_JSON_VALUE)
     public ResponseEntity<Map<String, String>> generateSingleImage(@RequestParam("name") String name) {
-        String imageUrl = aiParserService.generateRecipeImage(name);
+        String imageUrl = aiParserService.generateRecipeImage(name, "RECIPE_SINGLE_IMAGE");
         if (imageUrl == null) {
             return ResponseEntity.internalServerError().build();
         }

@@ -16,6 +16,14 @@ import {
 } from '../../service/admin.service';
 import { AuthService } from '../../service/auth.service';
 import { SharedModule } from '../../shared.module';
+import {
+  AdminLoginMetrics,
+  UserSortOrder,
+  computeLoginMetrics,
+  formatLastLoginRelative,
+  getLastLoginSeverity,
+  sortAdminUsers,
+} from '../../utils/admin-login.utils';
 
 export type AdminSectionTab = 'overview' | 'households' | 'users' | 'gemini' | 'system';
 
@@ -47,6 +55,7 @@ export class AdminDashboardComponent implements OnInit {
   householdSearch = '';
   userSearch = '';
   userRoleFilter: 'ALL' | 'ADMIN' | 'USER' = 'ALL';
+  userSortOrder: UserSortOrder = 'RECENT_LOGIN';
   geminiSearch = '';
   geminiStatusFilter: 'ALL' | 'SUCCESS' | 'ERROR' = 'ALL';
 
@@ -81,6 +90,13 @@ export class AdminDashboardComponent implements OnInit {
     { label: 'Tous les rôles', value: 'ALL' },
     { label: 'Admins', value: 'ADMIN' },
     { label: 'Utilisateurs', value: 'USER' },
+  ];
+
+  readonly userSortOptions: { label: string; value: UserSortOrder }[] = [
+    { label: 'Connexion récente', value: 'RECENT_LOGIN' },
+    { label: 'Plus ancienne d’abord', value: 'OLDEST_LOGIN' },
+    { label: 'Nom (A-Z)', value: 'NAME' },
+    { label: 'Ordre par défaut', value: 'DEFAULT' },
   ];
 
   readonly geminiStatusFilterOptions = [
@@ -166,7 +182,7 @@ export class AdminDashboardComponent implements OnInit {
 
   get filteredUsers(): AdminUserDto[] {
     const q = this.userSearch.trim().toLowerCase();
-    return this.users.filter((u) => {
+    const filtered = this.users.filter((u) => {
       if (this.userRoleFilter !== 'ALL' && u.role !== this.userRoleFilter) {
         return false;
       }
@@ -177,6 +193,19 @@ export class AdminDashboardComponent implements OnInit {
         u.householdName?.toLowerCase().includes(q)
       );
     });
+    return sortAdminUsers(filtered, this.userSortOrder);
+  }
+
+  get loginMetrics(): AdminLoginMetrics {
+    return computeLoginMetrics(this.users);
+  }
+
+  formatLastLoginRelative(iso?: string | null): string {
+    return formatLastLoginRelative(iso);
+  }
+
+  getLastLoginSeverity(iso?: string | null): 'success' | 'info' | 'warn' | 'secondary' {
+    return getLastLoginSeverity(iso);
   }
 
   get filteredGeminiLogs(): GeminiRequestLogItem[] {

@@ -46,6 +46,7 @@ public class AuthController {
             CTMUser user = (CTMUser) authentication.getPrincipal();
             String token = jwtUtils.generateToken(user.getEmail(), user.getRole().name());
             RefreshToken refreshToken = refreshTokenService.createRefreshToken(user.getEmail());
+            userService.recordLastLogin(user.getId());
 
             return ResponseEntity.ok(new JwtResponse(token, refreshToken.getToken()));
         } else {
@@ -75,6 +76,7 @@ public class AuthController {
 
                     // Rotate ONLY this device's refresh token so other devices stay signed in
                     RefreshToken rotatedToken = refreshTokenService.rotateRefreshToken(existingToken);
+                    userService.recordLastLogin(user.getId());
 
                     return ResponseEntity.ok(new JwtResponse(token, rotatedToken.getToken()));
                 })

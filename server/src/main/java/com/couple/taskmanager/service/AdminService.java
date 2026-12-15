@@ -272,7 +272,8 @@ public class AdminService {
                 user.getRewardColor(),
                 user.getImageUrl(),
                 refreshTokenRepository.countByUserId(user.getId()),
-                deviceTokenRepository.countByUserId(user.getId())
+                deviceTokenRepository.countByUserId(user.getId()),
+                user.getLastLoginAt()
         );
     }
 }

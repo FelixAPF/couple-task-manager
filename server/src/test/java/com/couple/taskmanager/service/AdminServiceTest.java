@@ -151,4 +151,21 @@ class AdminServiceTest {
         AdminActionResultDto cleanup = adminService.cleanupExpiredTokens();
         assertEquals(4, cleanup.getAffectedCount());
     }
+
+    @Test
+    void mapsLastLoginAtForAdminUsers() {
+        Instant loginInstant = Instant.parse("2026-12-15T15:30:00Z");
+        adminUser.setLastLoginAt(loginInstant);
+        regularUser.setLastLoginAt(null);
+
+        when(userRepository.findAll()).thenReturn(List.of(adminUser, regularUser));
+        when(refreshTokenRepository.countByUserId(10L)).thenReturn(2L);
+        when(refreshTokenRepository.countByUserId(20L)).thenReturn(0L);
+        when(deviceTokenRepository.countByUserId(any())).thenReturn(1L);
+
+        List<AdminUserDto> users = adminService.getUsers();
+        assertEquals(2, users.size());
+        assertEquals(loginInstant, users.get(0).getLastLoginAt());
+        assertNull(users.get(1).getLastLoginAt());
+    }
 }

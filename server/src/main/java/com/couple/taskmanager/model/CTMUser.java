@@ -10,6 +10,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.Date;
 import java.util.List;
@@ -41,6 +42,8 @@ public class CTMUser implements UserDetails {
     private Integer rewardPoints = 0;
 
     private Double proratedPercentage = 50.0;
+
+    private Instant lastLoginAt;
 
     @ManyToOne
     @JsonBackReference("household-users")

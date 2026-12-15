@@ -15,6 +15,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.*;
 
 @Service
@@ -221,6 +222,13 @@ public class CTMUserService implements UserDetailsService {
 
         // 4. Suppression finale
         ctmUserRepository.delete(managedUser);
+    }
+
+    @Transactional
+    public void recordLastLogin(Long userId) {
+        if (userId != null) {
+            ctmUserRepository.updateLastLoginAt(userId, Instant.now());
+        }
     }
 
     @Override

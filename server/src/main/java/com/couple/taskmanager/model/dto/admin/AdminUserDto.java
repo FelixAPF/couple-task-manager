@@ -4,6 +4,8 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.time.Instant;
+
 @Data
 @NoArgsConstructor
 @AllArgsConstructor
@@ -19,4 +21,5 @@ public class AdminUserDto {
     private String imageUrl;
     private long activeSessionsCount;
     private long pushDevicesCount;
+    private Instant lastLoginAt;
 }

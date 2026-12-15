@@ -73,6 +73,7 @@ export interface AdminUserDto {
   imageUrl?: string;
   activeSessionsCount: number;
   pushDevicesCount: number;
+  lastLoginAt?: string | null;
 }
 
 export interface AdminBroadcastRequest {

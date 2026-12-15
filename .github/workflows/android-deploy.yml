@@ -218,7 +218,8 @@ jobs:
           (cd client/dist/client/browser && zip -qr /tmp/ota-bundle.zip .)
           mkdir -p client/dist/client/browser/ota
           mv /tmp/ota-bundle.zip client/dist/client/browser/ota/bundle.zip
-          printf '{"version":"%s","url":"https://coupletaskmanager.com/ota/bundle.zip"}\n' "$APP_VERSION" > client/dist/client/browser/ota/version.json
+          BUNDLE_SHA256=$(sha256sum client/dist/client/browser/ota/bundle.zip | awk '{print $1}')
+          printf '{"version":"%s","url":"https://coupletaskmanager.com/ota/bundle.zip","checksum":"%s"}\n' "$APP_VERSION" "$BUNDLE_SHA256" > client/dist/client/browser/ota/version.json
 
       - name: Set up Docker Buildx
         if: needs.prepare.outputs.run_frontend == 'true'

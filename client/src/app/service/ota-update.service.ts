@@ -1,13 +1,12 @@
-import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { Injectable } from '@angular/core';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import { BundleInfo, CapacitorUpdater } from '@capgo/capacitor-updater';
-import { firstValueFrom } from 'rxjs';
 import { isNewerVersion } from '../utils/version.utils';
 
 export interface OtaManifest {
   version: string;
   url: string;
+  checksum?: string;
 }
 
 export interface OtaReadyState {
@@ -24,8 +23,6 @@ export class OtaUpdateService {
   private readyVersion: string | null = null;
   private checkInFlight: Promise<OtaReadyState | null> | null = null;
   private notifiedReady = false;
-
-  constructor(private http: HttpClient) {}
 
   async notifyAppReady(): Promise<void> {
     if (!Capacitor.isNativePlatform() || this.notifiedReady) {
@@ -65,16 +62,31 @@ export class OtaUpdateService {
 
   private async runCheckAndPrepare(currentClientVersion: string): Promise<OtaReadyState | null> {
     try {
-      const manifest = await firstValueFrom(
-        this.http.get<OtaManifest>(`${this.manifestUrl}?t=${Date.now()}`, {
-          headers: new HttpHeaders({
-            'Cache-Control': 'no-cache, no-store, must-revalidate',
-            Pragma: 'no-cache',
-          }),
-        })
-      );
+      // Use CapacitorHttp (native Android/iOS HTTP) instead of Angular HttpClient so
+      // Capacitor's WebViewLocalServer (hostname: coupletaskmanager.com) does not intercept
+      // /ota/version.json locally from APK assets.
+      const response = await CapacitorHttp.get({
+        url: `${this.manifestUrl}?t=${Date.now()}`,
+        headers: {
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          Pragma: 'no-cache',
+        },
+        responseType: 'json',
+        connectTimeout: 10000,
+        readTimeout: 10000,
+      });
 
-      if (!manifest?.version || !manifest?.url) {
+      if (response.status < 200 || response.status >= 300) {
+        return null;
+      }
+
+      const rawData = response.data;
+      const manifest: OtaManifest | null =
+        typeof rawData === 'string'
+          ? (JSON.parse(rawData) as OtaManifest)
+          : (rawData as OtaManifest | null);
+
+      if (!manifest?.version || !manifest?.url || !manifest?.checksum) {
         return null;
       }
 
@@ -102,6 +114,7 @@ export class OtaUpdateService {
         bundle = await CapacitorUpdater.download({
           url: manifest.url,
           version: manifest.version,
+          checksum: manifest.checksum,
         });
       }
 

@@ -9,6 +9,7 @@ android {
 
 dependencies {
     implementation project(':capacitor-app')
+    implementation project(':capacitor-browser')
     implementation project(':capacitor-camera')
     implementation project(':capacitor-haptics')
     implementation project(':capacitor-preferences')
@@ -16,6 +17,7 @@ dependencies {
     implementation project(':capacitor-status-bar')
     implementation project(':capawesome-capacitor-app-update')
     implementation project(':capgo-capacitor-native-biometric')
+    implementation project(':capgo-capacitor-updater')
 
 }
 

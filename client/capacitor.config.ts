@@ -13,6 +13,12 @@ const config: CapacitorConfig = {
     // REMPLACEZ ICI par le domaine que vous utilisez en production  },
 
   plugins: {
+    CapacitorUpdater: {
+      autoUpdate: false,
+      statsUrl: '',
+      appReadyTimeout: 10000,
+      resetWhenUpdate: true
+    },
     StatusBar: {
       style: Style.Light,
       backgroundColor: '#000000'

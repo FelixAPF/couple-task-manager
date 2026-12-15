@@ -33,6 +33,7 @@
     "@capacitor/status-bar": "^9.0.0",
     "@capawesome/capacitor-app-update": "^8.1.1",
     "@capgo/capacitor-native-biometric": "^9.0.0",
+    "@capgo/capacitor-updater": "^9.1.2",
     "@colsen1991/ngx-translate-extract-marker": "^3.0.1",
     "@fortawesome/angular-fontawesome": "^5.1.0",
     "@fortawesome/fontawesome-free": "^6.7.2",

@@ -22,6 +22,7 @@ import { PluginListenerHandle } from '@capacitor/core';
 import { DialogService, DynamicDialogRef } from 'primeng/dynamicdialog';
 import { routeAnimations } from './animations';
 import { VersionControlService } from './service/version-control.service';
+import { OtaUpdateService } from './service/ota-update.service';
 import {
   asyncScheduler,
   delay,
@@ -59,6 +60,9 @@ export class AppComponent implements OnInit, OnDestroy {
   outdatedVersion: boolean = false;
   acknowledgeUpdate: boolean = false;
   showUpdateDialog: boolean = false;
+  otaReadyVersion: string | null = null;
+  restartingForUpdate: boolean = false;
+  private dismissedOtaVersion: string | null = null;
   showThawDialog: boolean = false;
   pendingThawMeals: Meal[] = [];
   markingThawMealId: number | null = null;
@@ -77,6 +81,7 @@ export class AppComponent implements OnInit, OnDestroy {
     private dialogService: DialogService,
     private zone: NgZone,
     private versionService: VersionControlService,
+    private otaUpdateService: OtaUpdateService,
     private pushNotificationService: PushNotificationService,
     private householdService: HouseholdService,
     private mealService: MealService,
@@ -99,8 +104,67 @@ export class AppComponent implements OnInit, OnDestroy {
 
   public async openAppStore(): Promise<void> {
     await AppUpdate.openAppStore();
-    this.showUpdateDialog = false; // Close dialog on action
+    this.showUpdateDialog = false;
   }
+
+  public async onUpdateActionClick(): Promise<void> {
+    if (this.otaReadyVersion) {
+      await this.restartToApplyUpdate();
+    } else {
+      await this.openAppStore();
+    }
+  }
+
+  public async restartToApplyUpdate(): Promise<void> {
+    if (this.restartingForUpdate) return;
+    this.restartingForUpdate = true;
+    try {
+      await this.otaUpdateService.applyAndRestart();
+    } finally {
+      this.restartingForUpdate = false;
+      this.showUpdateDialog = false;
+    }
+  }
+
+  public dismissUpdateDialog(): void {
+    this.showUpdateDialog = false;
+    if (this.otaReadyVersion) {
+      this.dismissedOtaVersion = this.otaReadyVersion;
+    }
+  }
+
+  private checkForAppUpdates(): void {
+    if (!this.platform.ANDROID) return;
+
+    void this.otaUpdateService
+      .checkAndPrepareUpdate(ClientVersion.version)
+      .then((ready) => {
+        if (ready) {
+          this.zone.run(() => {
+            this.otaReadyVersion = ready.version;
+            this.outdatedVersion = true;
+            this.acknowledgeUpdate = false;
+            if (this.dismissedOtaVersion !== ready.version) {
+              this.showUpdateDialog = true;
+            }
+          });
+          return;
+        }
+
+        // Fallback to Play Store prompt only when no OTA bundle could handle a newer server release
+        if (!this.otaReadyVersion) {
+          this.subscription.add(
+            this.versionService.retrieveVersion().subscribe((version) => {
+              if (isNewerVersion(version, ClientVersion.version)) {
+                this.outdatedVersion = true;
+                this.showUpdateDialog = true;
+              }
+            })
+          );
+        }
+      });
+  }
+
   ngOnInit() {
     this.updateAuthRouteFlag(this.router.url);
     this.subscription.add(
@@ -112,15 +176,10 @@ export class AppComponent implements OnInit, OnDestroy {
     this.checkScreenWidth();
     this.setupBackButtonListener();
 
-    this.subscription.add(
-      this.versionService.retrieveVersion().subscribe((version) => {
-        if (!this.platform.ANDROID) return;
-        if (isNewerVersion(version, ClientVersion.version)) {
-          this.outdatedVersion = true;
-          this.showUpdateDialog = true;
-        }
-      })
-    );
+    if (this.platform.ANDROID) {
+      void this.otaUpdateService.notifyAppReady();
+      this.checkForAppUpdates();
+    }
 
     if (this.platform.ANDROID) {
       this.setStatusBarBackgroundColor();
@@ -145,8 +204,13 @@ export class AppComponent implements OnInit, OnDestroy {
 
     if (this.platform.ANDROID) {
       App.addListener('appStateChange', ({ isActive }) => {
-        if (isActive && this.isAuthenticated) {
-          this.zone.run(() => this.refreshPendingThawMeals());
+        if (isActive) {
+          this.zone.run(() => {
+            this.checkForAppUpdates();
+            if (this.isAuthenticated) {
+              this.refreshPendingThawMeals();
+            }
+          });
         }
       }).then((listener) => {
         this.appStateListener = listener;

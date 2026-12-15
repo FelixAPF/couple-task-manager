@@ -6,10 +6,10 @@ import {
   ChangeDetectionStrategy,
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormBuilder, FormGroup, ReactiveFormsModule } from '@angular/forms';
+import { FormBuilder, FormGroup, FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { SharedModule } from '../../shared.module';
 import { TaskService } from '../../service/task-service.service';
-import { Task } from '../../model/task';
+import { Frequency, Room, Task } from '../../model/task';
 import { HouseholdService } from '../../service/household.service';
 import { HouseholdMember } from '../../model/household';
 import { ConfirmationService, MessageService } from 'primeng/api';
@@ -17,6 +17,14 @@ import confetti from 'canvas-confetti';
 import { TaskHistoryDto } from '../../model/task-history';
 import { ProcedureExecutionComponent } from '../procedure-execution/procedure-execution.component';
 import { DialogService } from 'primeng/dynamicdialog';
+import {
+  filterDashboardTasks,
+  formatTaskFrequency,
+  formatTaskRoom,
+  isTaskDueToday,
+  isTaskOverdue,
+  TaskQuickFilter,
+} from '../../utils/task-search.utils';
 
 @Component({
   selector: 'app-my-tasks',
@@ -24,6 +32,7 @@ import { DialogService } from 'primeng/dynamicdialog';
   imports: [
     SharedModule,
     CommonModule,
+    FormsModule,
     ReactiveFormsModule,
   ],
   templateUrl: './my-tasks.component.html',
@@ -41,6 +50,42 @@ export class MyTasksComponent implements OnInit {
   today: Date = new Date();
   todayCompleted: TaskHistoryDto[] = [];
   formGroup!: FormGroup;
+  searchQuery = '';
+  quickFilter: TaskQuickFilter = 'ALL';
+
+  get filteredTasks(): Task[] {
+    return filterDashboardTasks(
+      this.tasks,
+      this.searchQuery,
+      this.quickFilter,
+      this.selectedAssignee?.id
+    );
+  }
+
+  get overdueCount(): number {
+    return this.tasks.filter((t) => isTaskOverdue(t.dueDate)).length;
+  }
+
+  get dueTodayCount(): number {
+    return this.tasks.filter((t) => isTaskDueToday(t.dueDate)).length;
+  }
+
+  get myTasksCount(): number {
+    const id = this.selectedAssignee?.id;
+    return this.tasks.filter(
+      (t) =>
+        (t.assignee?.id != null && t.assignee.id === id) ||
+        (!t.assignee && t.claimedBy?.id != null && t.claimedBy.id === id)
+    ).length;
+  }
+
+  get availableTasksCount(): number {
+    return this.tasks.filter((t) => !t.assignee && !t.claimedBy).length;
+  }
+
+  get currentHorizon(): string {
+    return this.formGroup?.get('displayDuration')?.value || 'MONTH';
+  }
 
   get options() {
     return [
@@ -176,11 +221,37 @@ export class MyTasksComponent implements OnInit {
   }
 
   datePastDeadline(dueDate: any): boolean {
-    if (!dueDate) return false;
-    // Strip time for a fair day-to-day comparison
-    const todayAtMidnight = new Date();
-    todayAtMidnight.setHours(0, 0, 0, 0);
-    return new Date(dueDate) < todayAtMidnight;
+    return isTaskOverdue(dueDate);
+  }
+
+  isDueToday(dueDate: any): boolean {
+    return isTaskDueToday(dueDate);
+  }
+
+  formatRoom(room: Room | string | undefined): string {
+    return formatTaskRoom(room);
+  }
+
+  formatFrequency(freq: Frequency | string | undefined): string {
+    return formatTaskFrequency(freq);
+  }
+
+  setQuickFilter(filter: TaskQuickFilter): void {
+    this.quickFilter = filter;
+  }
+
+  clearSearch(): void {
+    this.searchQuery = '';
+  }
+
+  clearFilters(): void {
+    this.searchQuery = '';
+    this.quickFilter = 'ALL';
+  }
+
+  expandHorizonToYear(): void {
+    this.formGroup.get('displayDuration')?.setValue('YEAR');
+    this.loadDashboardTasks();
   }
 
   startProcedure(task: Task): void {

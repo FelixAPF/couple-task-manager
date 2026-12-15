@@ -28,7 +28,7 @@ public class ThawingReminderJob {
 
     // Starts alerting for tomorrow's meals at 5:00 PM Toronto time and repeats hourly until marked thawed
     @Scheduled(cron = "0 0 * * * *", zone = "America/Toronto")
-    @Transactional(readOnly = true)
+    @Transactional
     public void checkThawingNeeded() {
         ZonedDateTime nowToronto = ZonedDateTime.now(MealService.TORONTO_ZONE);
         Date[] bounds = mealService.getActiveThawWindowBounds(nowToronto);
@@ -37,35 +37,39 @@ public class ThawingReminderJob {
         List<Meal> meals = mealRepository.findPendingThawMealsBetween(bounds[0], bounds[1]);
 
         for (Meal meal : meals) {
-            String recipeName = meal.getRecipe() != null ? meal.getRecipe().getName() : "Repas inconnu";
-            LocalDate mealLocalDate = meal.getDate() != null
-                    ? meal.getDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate()
-                    : torontoToday.plusDays(1);
-            boolean isForToday = !mealLocalDate.isAfter(torontoToday);
+            try {
+                String recipeName = meal.getRecipe() != null ? meal.getRecipe().getName() : "Repas inconnu";
+                LocalDate mealLocalDate = meal.getDate() != null
+                        ? meal.getDate().toInstant().atZone(ZoneId.systemDefault()).toLocalDate()
+                        : torontoToday.plusDays(1);
+                boolean isForToday = !mealLocalDate.isAfter(torontoToday);
 
-            String title = "Décongélation requise ❄️";
-            String message = isForToday
-                    ? "Pour aujourd'hui : " + recipeName + " (confirmez dès que c'est sorti !)"
-                    : "Pour demain : " + recipeName;
+                String title = "Décongélation requise ❄️";
+                String message = isForToday
+                        ? "Pour aujourd'hui : " + recipeName + " (confirmez dès que c'est sorti !)"
+                        : "Pour demain : " + recipeName;
 
-            if (meal.getAssignedUser() != null) {
-                notificationService.sendNotificationWithNavigation(
-                        meal.getAssignedUser(),
-                        title,
-                        message,
-                        "MEAL",
-                        meal.getId()
-                );
-            } else if (meal.getHousehold() != null && meal.getHousehold().getUsers() != null) {
-                for (CTMUser user : meal.getHousehold().getUsers()) {
+                if (meal.getAssignedUser() != null) {
                     notificationService.sendNotificationWithNavigation(
-                            user,
+                            meal.getAssignedUser(),
                             title,
                             message,
                             "MEAL",
                             meal.getId()
                     );
+                } else if (meal.getHousehold() != null && meal.getHousehold().getUsers() != null) {
+                    for (CTMUser user : meal.getHousehold().getUsers()) {
+                        notificationService.sendNotificationWithNavigation(
+                                user,
+                                title,
+                                message,
+                                "MEAL",
+                                meal.getId()
+                        );
+                    }
                 }
+            } catch (Exception e) {
+                System.err.println("Failed to send thawing reminder for meal " + meal.getId() + ": " + e.getMessage());
             }
         }
     }

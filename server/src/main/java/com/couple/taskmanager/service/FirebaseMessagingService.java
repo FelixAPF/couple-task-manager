@@ -13,6 +13,8 @@ import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Date;
 import java.util.List;
@@ -55,7 +57,10 @@ public class FirebaseMessagingService {
     }
 
     // --- NEW METHOD (Saves to DB + Push) ---
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void sendNotificationWithNavigation(CTMUser user, String title, String body, String type, Long referenceId) {
+        if (user == null) return;
+
         // 1. Persist Notification to Database
         Notification dbNotification = new Notification();
         dbNotification.setUser(user);
@@ -68,6 +73,8 @@ public class FirebaseMessagingService {
         notificationRepository.save(dbNotification);
 
         // 2. Send Firebase Push Notification
+        if (FirebaseApp.getApps().isEmpty()) return;
+
         List<String> tokens = tokenRepository.findAllByUser(user).stream()
                 .map(DeviceToken::getToken)
                 .collect(Collectors.toList());
@@ -101,9 +108,9 @@ public class FirebaseMessagingService {
                 List<SendResponse> responses = response.getResponses();
                 for (int i = 0; i < responses.size(); i++) {
                     if (!responses.get(i).isSuccessful()) {
-                        String errorCode = responses.get(i).getException().getMessagingErrorCode().name();
-                        if ("UNREGISTERED".equals(errorCode) || "INVALID_ARGUMENT".equals(errorCode)) {
-                            // Create a deleteByToken method in your DeviceTokenRepository
+                        FirebaseMessagingException fme = responses.get(i).getException();
+                        MessagingErrorCode errorCode = fme != null ? fme.getMessagingErrorCode() : null;
+                        if (errorCode == MessagingErrorCode.UNREGISTERED || errorCode == MessagingErrorCode.INVALID_ARGUMENT) {
                             String deadToken = tokens.get(i);
                             tokenRepository.deleteByToken(deadToken);
                         }

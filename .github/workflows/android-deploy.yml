@@ -2,144 +2,238 @@ name: Build Docker Images & Deploy Android
 
 on:
   push:
-    branches: [ main ] # Trigger workflow on pushes to the main branch
+    branches: [ main ]
   workflow_dispatch:
+    inputs:
+      deploy_backend:
+        description: 'Run backend tests and build/push backend Docker image'
+        type: boolean
+        default: true
+      deploy_frontend_android:
+        description: 'Build/push frontend Docker image and deploy Android AAB'
+        type: boolean
+        default: true
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
-  contents: write # Needed so the action can push the updated version files back to GitHub
+  contents: read
 
 jobs:
-  build-and-deploy:
+  prepare:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write # Needed to push [skip ci] version-bump commits back to main
+    outputs:
+      run_backend: ${{ steps.targets.outputs.backend }}
+      run_frontend: ${{ steps.targets.outputs.frontend }}
+      target_sha: ${{ steps.version_bump.outputs.target_sha }}
+      app_version: ${{ steps.version_bump.outputs.app_version }}
+
     steps:
-    # --- Initial Setup ---
-    - name: Checkout Repository Code
-      uses: actions/checkout@v4
+      - name: Checkout Repository Code
+        uses: actions/checkout@v4
 
-    # --- NEW: Version Parsing & Auto-Update ---
-    - name: Parse Commit Message and Update Version
-      id: version_bump
-      run: |
-        COMMIT_MSG="${{ github.event.head_commit.message }}"
-        echo "Commit message: $COMMIT_MSG"
-        
-        # Regex to capture V2.39 or V2.39.1 etc. at the beginning of the commit message
-        if [[ "$COMMIT_MSG" =~ ^V([0-9]+(\.[0-9]+)+) ]]; then
-          NEW_VERSION="${BASH_REMATCH[1]}"
-          echo "Detected version $NEW_VERSION from commit message!"
-          
-          # Update build.gradle
-          sed -i -E 's/(versionName\s+")[^"]+("\s*)/\1'"$NEW_VERSION"'\2/' client/android/app/build.gradle
-          
-          # Update version.json using jq
-          jq '.version = "'"$NEW_VERSION"'"' client/version.json > tmp.json && mv tmp.json client/version.json
-          
-          # Embed version into backend build resources so GET /version matches the deployed build
-          printf 'app.version=%s\n' "$NEW_VERSION" > server/src/main/resources/version.properties
-          
-          # Commit and push changes back to the repository
-          git config --global user.name "github-actions[bot]"
-          git config --global user.email "github-actions[bot]@users.noreply.github.com"
-          git add client/android/app/build.gradle client/version.json server/src/main/resources/version.properties
-          
-          # Commit with [skip ci] so this push doesn't trigger the workflow again
-          git diff --quiet && git diff --staged --quiet || git commit -m "chore: bump version to $NEW_VERSION [skip ci]"
-          git push
-          
-          # Export to environment for later steps
-          echo "APP_VERSION=$NEW_VERSION" >> $GITHUB_ENV
-        else
-          echo "No version tag found in commit message. Using existing file versions."
-          # Extract existing version from build.gradle as fallback
-          FALLBACK_VERSION=$(grep -E '^\s*versionName\s+"[^"]+"' client/android/app/build.gradle | sed -n 's/.*versionName "\(.*\)".*/\1/p' | head -n 1)
-          echo "APP_VERSION=$FALLBACK_VERSION" >> $GITHUB_ENV
-        fi
+      - name: Detect Changed Paths
+        if: github.event_name == 'push'
+        id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            backend:
+              - 'server/**'
+              - '.github/workflows/android-deploy.yml'
+            frontend:
+              - 'client/**'
+              - '.github/workflows/android-deploy.yml'
 
-    - name: Create Google Services JSON File
-      run: |
-        echo "${{ secrets.ANDROID_GOOGLE_SERVICES_JSON_BASE64 }}" | base64 -d > client/android/app/google-services.json
+      - name: Resolve Target Jobs
+        id: targets
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "backend=${{ inputs.deploy_backend }}" >> "$GITHUB_OUTPUT"
+            echo "frontend=${{ inputs.deploy_frontend_android }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "backend=${{ steps.filter.outputs.backend }}" >> "$GITHUB_OUTPUT"
+            echo "frontend=${{ steps.filter.outputs.frontend }}" >> "$GITHUB_OUTPUT"
+          fi
 
-    - name: Create Server Firebase Key
-      run: |
-        echo "${{ secrets.SERVER_FIREBASE_JSON_BASE64 }}" | base64 -d > server/src/main/resources/firebase-service-account.json
+      - name: Parse Commit Message and Update Version
+        id: version_bump
+        env:
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          echo "Commit message: $COMMIT_MSG"
 
-    - name: Set up Node.js
-      uses: actions/setup-node@v4
-      with:
-        node-version: '24'
+          # Capture V2.39 or V2.39.1 etc. at the beginning of the commit message
+          if [[ "$COMMIT_MSG" =~ ^V([0-9]+(\.[0-9]+)+) ]]; then
+            NEW_VERSION="${BASH_REMATCH[1]}"
+            echo "Detected version $NEW_VERSION from commit message!"
 
-    - name: Set up JDK 21
-      uses: actions/setup-java@v4
-      with:
-        distribution: 'temurin'
-        java-version: '21'
+            sed -i -E 's/(versionName\s+")[^"]+("\s*)/\1'"$NEW_VERSION"'\2/' client/android/app/build.gradle
+            jq --arg v "$NEW_VERSION" '.version = $v' client/version.json > tmp.json && mv tmp.json client/version.json
+            printf 'app.version=%s\n' "$NEW_VERSION" > server/src/main/resources/version.properties
 
-    # --- Client Build ---
-    - name: Install Client Project Dependencies
-      run: npm install
-      working-directory: ./client
+            git config --global user.name "github-actions[bot]"
+            git config --global user.email "github-actions[bot]@users.noreply.github.com"
+            git add client/android/app/build.gradle client/version.json server/src/main/resources/version.properties
 
-    - name: Build Angular Web App
-      run: npx ng build --configuration=production
-      working-directory: ./client
-      
-    # --- Docker Setup & Build/Push ---
-    - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v3
+            if ! (git diff --quiet && git diff --staged --quiet); then
+              git commit -m "chore: bump version to $NEW_VERSION [skip ci]"
+              git pull --rebase origin main
+              git push origin HEAD:main
+            fi
 
-    - name: Log in to Docker Hub
-      uses: docker/login-action@v3
-      with:
-        username: ${{ secrets.DOCKERHUB_USERNAME }}
-        password: ${{ secrets.DOCKERHUB_TOKEN }} # Use the Access Token secret
+            APP_VERSION="$NEW_VERSION"
+          else
+            echo "No version tag found in commit message. Using existing file versions."
+            APP_VERSION=$(grep -E '^\s*versionName\s+"[^"]+"' client/android/app/build.gradle | sed -n 's/.*versionName "\(.*\)".*/\1/p' | head -n 1)
+          fi
 
-    - name: Build Java Backend with Maven
-      run: mvn package -DskipTests # Build the JAR, skip tests for speed
-      working-directory: ./server # Run Maven inside the 'server' directory
+          echo "app_version=$APP_VERSION" >> "$GITHUB_OUTPUT"
+          echo "target_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-    - name: Build and push Backend image
-      uses: docker/build-push-action@v6
-      with:
-        context: ./server # Assumes Dockerfile is in the 'server' directory
-        push: true
-        tags: felixapelletierr/couple-task-manager:latest # Your backend image tag
+  backend:
+    needs: prepare
+    if: needs.prepare.outputs.run_backend == 'true'
+    runs-on: ubuntu-latest
+    env:
+      APP_VERSION: ${{ needs.prepare.outputs.app_version }}
 
-    - name: Build and push Frontend image
-      uses: docker/build-push-action@v6
-      with:
-        context: ./client # Assumes Dockerfile is in the 'client' directory
-        push: true
-        tags: felixapelletierr/couple-task-manager-front-end:latest # Your frontend image tag
+    steps:
+      - name: Checkout Repository Code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.target_sha }}
 
-    # --- Start Android Build Steps ---
-    - name: Sync Capacitor Android Assets
-      run: npx cap sync android
-      working-directory: ./client
+      - name: Create Server Firebase Key
+        run: |
+          echo "${{ secrets.SERVER_FIREBASE_JSON_BASE64 }}" | base64 -d > server/src/main/resources/firebase-service-account.json
 
-    - name: Decode Keystore
-      run: |
-        mkdir -p client/android/app
-        echo "${{ secrets.ANDROID_SIGNING_KEY_STORE_BASE64 }}" | base64 --decode > client/android/app/release.jks
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'maven'
 
-    - name: Set execute permissions for gradlew
-      run: chmod +x gradlew
-      working-directory: ./client/android
+      - name: Run Backend Tests
+        working-directory: ./server
+        run: mvn test
 
-    - name: Build Android Release App Bundle
-      # Pass the GitHub run number as the versionCode property
-      run: ./gradlew bundleRelease -PversionCode=$((${{ github.run_number }} + 168))
-      working-directory: ./client/android
-      env:
-        SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
-        SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
-        SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
+      - name: Build Java Backend with Maven
+        working-directory: ./server
+        run: mvn package -DskipTests
 
-    # --- Upload to Google Play ---
-    - name: Upload Android App Bundle to Internal Testing
-      uses: r0adkll/upload-google-play@v1
-      with:
-        serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
-        packageName: com.couple.taskmanager
-        releaseFiles: client/android/app/build/outputs/bundle/release/*.aab
-        tracks: internal
-        status: completed
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push Backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./server
+          push: true
+          tags: felixapelletierr/couple-task-manager:latest
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+
+  frontend-and-android:
+    needs: prepare
+    if: needs.prepare.outputs.run_frontend == 'true'
+    runs-on: ubuntu-latest
+    env:
+      APP_VERSION: ${{ needs.prepare.outputs.app_version }}
+
+    steps:
+      - name: Checkout Repository Code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.prepare.outputs.target_sha }}
+
+      - name: Create Google Services JSON File
+        run: |
+          echo "${{ secrets.ANDROID_GOOGLE_SERVICES_JSON_BASE64 }}" | base64 -d > client/android/app/google-services.json
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: client/package-lock.json
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install Client Project Dependencies
+        working-directory: ./client
+        run: npm ci
+
+      - name: Run Client Utility Tests
+        working-directory: ./client
+        run: npx vitest run src/app/utils
+
+      - name: Build Angular Web App
+        working-directory: ./client
+        run: npx ng build --configuration=production
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push Frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./client
+          push: true
+          tags: felixapelletierr/couple-task-manager-front-end:latest
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
+
+      - name: Sync Capacitor Android Assets
+        working-directory: ./client
+        run: npx cap sync android
+
+      - name: Decode Keystore
+        run: |
+          mkdir -p client/android/app
+          echo "${{ secrets.ANDROID_SIGNING_KEY_STORE_BASE64 }}" | base64 --decode > client/android/app/release.jks
+
+      - name: Set execute permissions for gradlew
+        working-directory: ./client/android
+        run: chmod +x gradlew
+
+      - name: Build Android Release App Bundle
+        working-directory: ./client/android
+        run: ./gradlew bundleRelease -PversionCode=$((${{ github.run_number }} + 168))
+        env:
+          SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
+
+      - name: Upload Android App Bundle to Internal Testing
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.couple.taskmanager
+          releaseFiles: client/android/app/build/outputs/bundle/release/*.aab
+          tracks: internal
+          status: completed

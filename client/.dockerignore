@@ -1,0 +1,11 @@
+# Ignore everything in the build context by default
+*
+
+# Preserve nginx config and built Angular browser bundle only
+!nginx.conf
+!dist/
+dist/*
+!dist/client/
+dist/client/*
+!dist/client/browser/
+!dist/client/browser/**

@@ -1,0 +1,13 @@
+# Ignore everything in the build context by default
+*
+
+# Preserve Maven fat JAR(s) only (exclude target/classes, surefire-reports, *.jar.original, etc.)
+!target/
+target/*
+!target/*.jar
+
+# Preserve OCR runtime files copied by server/Dockerfile
+!ocr/
+ocr/*
+!ocr/requirements.txt
+!ocr/receipt_ocr.py

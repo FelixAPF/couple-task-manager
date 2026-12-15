@@ -24,6 +24,58 @@ public class ShoppingItemService implements IGenericService<ShoppingItem, Shoppi
     @Autowired
     GroceryCatalogService groceryCatalogService;
 
+    @Autowired
+    ShoppingReceiptRepository receipts;
+
+    public enum Action { ADD, MOVE, QUANTITY, BUY }
+    public record Change(UUID key, Long householdId, Long memberId, Action action, Long id,
+                         String name, Store store, Double quantity, ShoppingPeriod period) {}
+
+    @Transactional
+    public Long applyChange(Change change, CTMUser user) {
+        Long householdId = user.getHousehold().getId();
+        if (!householdId.equals(change.householdId()) || !user.getId().equals(change.memberId())
+                || change.key() == null || change.action() == null) {
+            throw new IllegalArgumentException("Invalid shopping change");
+        }
+        Household household = householdRepository.lockForShopping(householdId).orElseThrow();
+        String key = householdId + ":" + user.getId() + ":" + change.key();
+        var previous = receipts.findById(key);
+        if (previous.isPresent()) return previous.get().getResultId();
+
+        Long result;
+        if (change.action() == Action.ADD) {
+            if (change.name() == null || change.name().isBlank()) throw new IllegalArgumentException("Missing name");
+            ShoppingItem item = new ShoppingItem();
+            item.setName(change.name());
+            item.setStore(change.store());
+            item.setQuantity(change.quantity());
+            item.setPeriod(change.period());
+            result = createOrMergeItem(item, household).getId();
+        } else {
+            ShoppingItem item = repository.findByIdAndHouseholdId(change.id(), householdId).orElse(null);
+            // A partner may have already purchased or merged the row. Never resurrect it.
+            if (item == null || Boolean.TRUE.equals(item.getBought())) {
+                result = 0L;
+            } else {
+                result = item.getId();
+                switch (change.action()) {
+                    case BUY -> item.setBought(true);
+                    case MOVE -> result = movePeriod(item.getId(), change.period(), user).getId();
+                    case QUANTITY -> {
+                        if (change.quantity() == null || Math.abs(change.quantity()) != 1)
+                            throw new IllegalArgumentException("Expected a unit change");
+                        double quantity = item.getQuantity() == null ? 1 : item.getQuantity();
+                        item.setQuantity(Math.max(1, quantity + change.quantity()));
+                    }
+                    default -> throw new IllegalArgumentException("Unknown action");
+                }
+            }
+        }
+        receipts.save(new ShoppingReceipt(key, result));
+        return result;
+    }
+
     @Override
     public ShoppingItemDto get(Long id, Long householdId, CTMUser user) {
         return repository.findByIdAndHouseholdId(id, householdId).map(ShoppingItemDto::new)

@@ -12,6 +12,7 @@ import java.util.List;
 @AllArgsConstructor
 @NoArgsConstructor
 public class HouseholdDto {
+    private Long id;
     private String name;
     private String householdJoinKey;
     private List<HouseholdMemberDto> members;
@@ -37,6 +38,7 @@ public class HouseholdDto {
     private HouseholdMemberDto currentUser;
 
     public HouseholdDto(Household household) {
+        this.id = household.getId();
         this.name = household.getName();
         this.householdJoinKey = household.getHouseholdJoinKey();
         this.members = StreamUtils.mapToList(household.getUsers(), HouseholdMemberDto::new);

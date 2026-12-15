@@ -36,6 +36,33 @@ class ShoppingItemServiceTest {
     @Mock
     private GroceryCatalogService groceryCatalogService;
 
+    @Mock
+    private com.couple.taskmanager.repository.ShoppingReceiptRepository receipts;
+
+    @Test
+    void replayDoesNotApplyQuantityTwice() {
+        var item = new ShoppingItem(10L, "Milk", false, Store.MAXI, ItemType.GROCERY, 3.0,
+                ShoppingPeriod.CURRENT, null, household);
+        var change = new ShoppingItemService.Change(java.util.UUID.randomUUID(), 42L, 1L,
+                ShoppingItemService.Action.QUANTITY, 10L, null, null, 1.0, null);
+        when(householdRepository.lockForShopping(42L)).thenReturn(Optional.of(household));
+        when(repository.findByIdAndHouseholdId(10L, 42L)).thenReturn(Optional.of(item));
+        assertEquals(10L, service.applyChange(change, user));
+        var receipt = org.mockito.ArgumentCaptor.forClass(com.couple.taskmanager.model.ShoppingReceipt.class);
+        verify(receipts).save(receipt.capture());
+        when(receipts.findById(receipt.getValue().getOperationKey())).thenReturn(Optional.of(receipt.getValue()));
+        assertEquals(10L, service.applyChange(change, user));
+        assertEquals(4.0, item.getQuantity());
+    }
+
+    @Test
+    void skipAlreadyPurchasedItem() {
+        when(householdRepository.lockForShopping(42L)).thenReturn(Optional.of(household));
+        var change = new ShoppingItemService.Change(java.util.UUID.randomUUID(), 42L, 1L,
+                ShoppingItemService.Action.MOVE, 10L, null, null, null, ShoppingPeriod.UPCOMING);
+        assertEquals(0L, service.applyChange(change, user));
+    }
+
     @InjectMocks
     private ShoppingItemService service;
 

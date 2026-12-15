@@ -1,3 +1,4 @@
+import { DashboardLayout } from './dashboard-layout';
 import {
   Component,
   EventEmitter,
@@ -57,6 +58,9 @@ export function areTwoDatesEqual(date1: Date, date2: Date): boolean {
   providers: [DatePipe],
 })
 export class DashboardComponent {
+  readonly preferences = new DashboardLayout();
+  ngOnDestroy() { this.subscription.unsubscribe(); }
+
   expiredTasks: TaskWithCompletedDate[] = [];
   tasks: Task[] = [];
   completedTasks: TaskAssignment[] = [];
@@ -126,15 +130,16 @@ export class DashboardComponent {
 
   ngOnInit(): void {
     this.financeService.loadFinanceData();
-    this.householdService.currentUser$.subscribe((user) => {
+    this.subscription.add(this.householdService.currentUser$.subscribe((user) => {
       if (user?.name) {
         this.currentUserFirstName = user.name.trim().split(/\s+/)[0];
         this.currentUserAvatar = user.imageUrl || null;
       }
-    });
-    this.householdService.household$.subscribe((household) => {
+    }));
+    this.subscription.add(this.householdService.household$.subscribe((household) => {
       this.householdName = household?.name || null;
-    });
+      this.preferences.loadLayout(household?.id && household?.currentUser ? 'dashboard:v1:' + household.id + ':' + household.currentUser.id : '');
+    }));
     this.todayNormalizedDate.setHours(0, 0, 0, 0);
     this.formattedTodayDate =
       this.datePipe.transform(

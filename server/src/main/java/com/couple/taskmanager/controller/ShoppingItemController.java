@@ -14,6 +14,12 @@ import java.util.List;
 @RestController
 @RequestMapping("/shopping-list")
 public class ShoppingItemController extends GenericController<ShoppingItem, ShoppingItemDto, ShoppingItemService> {
+    @PostMapping("/changes")
+    public Long applyChange(@RequestBody ShoppingItemService.Change change,
+                            @AuthenticationPrincipal CTMUser user) {
+        return service.applyChange(change, user);
+    }
+
     @GetMapping("/name/suggestions")
     public List<String> getSuggestions(@AuthenticationPrincipal UserDetails userDetails) {
         return service.listNameSuggestions((CTMUser) userDetails);

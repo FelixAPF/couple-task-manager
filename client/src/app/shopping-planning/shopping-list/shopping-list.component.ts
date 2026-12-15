@@ -1,3 +1,4 @@
+import { ShoppingSyncService } from '../../service/shopping-sync.service';
 import {
   Component,
   computed,
@@ -55,12 +56,14 @@ export class ShoppingListComponent implements OnInit {
   public mainActionTooltipOptions = { showDelay: 500, hideDelay: 300 };
   public quantityButtonTooltipOptions = { showDelay: 700, hideDelay: 300 };
 
-  isAdding = signal(false);
+  readonly sync = inject(ShoppingSyncService);
+  readonly canMerge = computed(() => this.sync.ready() && !this.sync.busy() && !this.sync.offline()
+    && !this.sync.failed() && !this.sync.pending() && !this.isMerging());
   isMerging = signal(false);
   activePeriod = signal<ShoppingPeriod>(ShoppingPeriod.CURRENT);
   storeOptions: SelectItem[] = [];
   suggestions = signal<GrocerySuggestion[]>([]);
-  shoppingItemsFlat = signal<ShoppingItem[]>([]);
+  shoppingItemsFlat = this.sync.items;
 
   currentItemsCount = computed(() =>
     this.shoppingItemsFlat().filter(
@@ -142,26 +145,7 @@ export class ShoppingListComponent implements OnInit {
     }
   }
 
-  loadItems(): void {
-    this.shoppingService.retrieveShoppingListNotBought().subscribe({
-      next: (items) => {
-        this.shoppingItemsFlat.set(
-          items.map((item) => ({
-            ...item,
-            period: item.period ?? ShoppingPeriod.CURRENT,
-            quantity:
-              item.quantity === undefined ||
-              item.quantity === null ||
-              item.quantity < 1
-                ? 1
-                : item.quantity,
-          }))
-        );
-      },
-      error: (err) =>
-        this.handleError(err, "Impossible de charger la liste d'épicerie."),
-    });
-  }
+  loadItems(): void { void this.sync.sync(); }
 
   loadStoreOptions(): void {
     this.storeOptions = this.shoppingService
@@ -173,6 +157,10 @@ export class ShoppingListComponent implements OnInit {
   }
 
   searchNameSuggestions(event: AutoCompleteCompleteEvent): void {
+    if (this.sync.offline() || this.sync.failed()) {
+      this.suggestions.set([]);
+      return;
+    }
     this.shoppingService.searchSuggestions(event.query || '').subscribe({
       next: (results) => {
         this.suggestions.set(results);
@@ -221,7 +209,7 @@ export class ShoppingListComponent implements OnInit {
 
     if (this.addItemForm.invalid || !trimmedName) return;
 
-    this.isAdding.set(true);
+    if (this.isMerging()) return;
     const targetPeriod: ShoppingPeriod =
       formValue.period || this.activePeriod();
 
@@ -235,69 +223,18 @@ export class ShoppingListComponent implements OnInit {
       period: targetPeriod,
     };
 
-    this.shoppingService
-      .addShoppingItem(newItemPrototype)
-      .pipe(finalize(() => this.isAdding.set(false)))
-      .subscribe({
-        next: (addedItem) => {
-          const normalizedItem: ShoppingItem = {
-            ...addedItem,
-            period: addedItem.period ?? targetPeriod,
-            quantity: Math.max(1, addedItem.quantity || 1),
-          };
-
-          this.shoppingItemsFlat.update((currentItems) => {
-            const exists = currentItems.some((i) => i.id === normalizedItem.id);
-            if (exists) {
-              return currentItems.map((i) =>
-                i.id === normalizedItem.id ? normalizedItem : i
-              );
-            }
-            return [...currentItems, normalizedItem];
-          });
-
-          this.messageService.add({
-            severity: 'success',
-            summary: 'Ajouté',
-            detail: `"${normalizedItem.name}" ajouté (${
-              targetPeriod === ShoppingPeriod.UPCOMING
-                ? 'Prochaine période'
-                : 'Cette semaine'
-            }).`,
-          });
-
-          this.addItemForm.reset({
-            store: addedItem.store,
-            name: '',
-            quantity: 1,
-            period: this.activePeriod(),
-          });
-        },
-        error: (err) =>
-          this.handleError(err, "Impossible d'ajouter l'article."),
-      });
+    if (this.sync.add(newItemPrototype)) {
+      this.addItemForm.reset({ store: formValue.store, name: '', quantity: 1, period: this.activePeriod() });
+      this.messageService.add({ severity: 'success', summary: 'Ajouté', detail: trimmedName });
+    }
   }
 
-  moveItemPeriod(item: ShoppingItem, targetPeriod: ShoppingPeriod): void {
-    this.shoppingService.moveItemPeriod(item.id, targetPeriod).subscribe({
-      next: (updatedItem) => {
-        this.loadItems();
-        this.messageService.add({
-          severity: 'info',
-          summary: 'Déplacé',
-          detail: `"${updatedItem.name}" déplacé vers ${
-            targetPeriod === ShoppingPeriod.CURRENT
-              ? 'cette semaine'
-              : 'la prochaine période'
-          }.`,
-        });
-      },
-      error: (err) =>
-        this.handleError(err, "Impossible de déplacer l'article."),
-    });
+  moveItemPeriod(item: ShoppingItem, period: ShoppingPeriod): void {
+    if (!this.isMerging()) this.sync.edit(item.id, { action: 'MOVE', period });
   }
 
   confirmMergeUpcoming(): void {
+    if (!this.canMerge()) return;
     const count = this.upcomingItemsCount();
     if (count === 0) return;
 
@@ -314,19 +251,14 @@ export class ShoppingListComponent implements OnInit {
   }
 
   mergeUpcomingToCurrent(): void {
+    if (!this.canMerge()) return;
     this.isMerging.set(true);
     this.shoppingService
       .mergeUpcomingToCurrent()
       .pipe(finalize(() => this.isMerging.set(false)))
       .subscribe({
-        next: (items) => {
-          this.shoppingItemsFlat.set(
-            items.map((item) => ({
-              ...item,
-              period: item.period ?? ShoppingPeriod.CURRENT,
-              quantity: Math.max(1, item.quantity || 1),
-            }))
-          );
+        next: () => {
+          this.loadItems();
           this.setActivePeriod(ShoppingPeriod.CURRENT);
           this.messageService.add({
             severity: 'success',
@@ -342,94 +274,18 @@ export class ShoppingListComponent implements OnInit {
       });
   }
 
-  private _updateItemQuantity(item: ShoppingItem, newQuantity: number): void {
-    const quantityToUpdate = Math.max(1, newQuantity);
-    const originalQuantity = item.quantity;
-
-    item.quantity = quantityToUpdate;
-    this.shoppingItemsFlat.update((currentItems) =>
-      currentItems.map((i) =>
-        i.id === item.id ? { ...i, quantity: quantityToUpdate } : i
-      )
-    );
-
-    this.shoppingService.updateQuantity(item.id, quantityToUpdate).subscribe({
-      next: () => {
-        this.messageService.add({
-          severity: 'success',
-          summary: 'Quantité mise à jour',
-          detail: `"${item.name}" quantité: ${quantityToUpdate}.`,
-        });
-      },
-      error: (err) => {
-        item.quantity = originalQuantity;
-        this.shoppingItemsFlat.update((currentItems) =>
-          currentItems.map((i) =>
-            i.id === item.id ? { ...i, quantity: originalQuantity! } : i
-          )
-        );
-        this.handleError(
-          err,
-          `Impossible de mettre à jour la quantité pour "${item.name}".`
-        );
-      },
-    });
-  }
-
   incrementQuantity(item: ShoppingItem): void {
-    if (item.bought) return;
-    const currentQty =
-      item.quantity === undefined || item.quantity === null ? 0 : item.quantity;
-    this._updateItemQuantity(item, currentQty + 1);
+    if (!this.isMerging()) this.sync.edit(item.id, { action: 'QUANTITY', quantity: 1 });
   }
 
   decrementQuantity(item: ShoppingItem): void {
-    if (item.bought) return;
-    const currentQty =
-      item.quantity === undefined || item.quantity === null ? 1 : item.quantity;
-    if (currentQty <= 1) return;
-    this._updateItemQuantity(item, currentQty - 1);
+    if (!this.isMerging() && (item.quantity ?? 1) > 1) {
+      this.sync.edit(item.id, { action: 'QUANTITY', quantity: -1 });
+    }
   }
 
   toggleBoughtStatus(item: ShoppingItem): void {
-    const updatedItemState = { ...item, bought: !item.bought };
-
-    item.bought = updatedItemState.bought;
-    this.shoppingItemsFlat.update((currentItems) =>
-      currentItems.map((i) =>
-        i.id === item.id ? { ...i, bought: updatedItemState.bought } : i
-      )
-    );
-
-    this.shoppingService.updateShoppingItem(updatedItemState).subscribe({
-      next: (responseItem) => {
-        this.shoppingItemsFlat.update((currentItems) =>
-          currentItems.map((i) =>
-            i.id === responseItem.id ? { ...i, ...responseItem } : i
-          )
-        );
-        this.messageService.add({
-          severity: 'info',
-          summary: 'Statut modifié',
-          detail: `"${responseItem.name}" marqué comme ${
-            responseItem.bought ? 'acheté' : 'non acheté'
-          }.`,
-        });
-
-        if (responseItem.bought) {
-          setTimeout(() => this.loadItems(), 300);
-        }
-      },
-      error: (err) => {
-        item.bought = !updatedItemState.bought;
-        this.shoppingItemsFlat.update((currentItems) =>
-          currentItems.map((i) =>
-            i.id === item.id ? { ...i, bought: !updatedItemState.bought } : i
-          )
-        );
-        this.handleError(err, "Impossible de modifier le statut de l'article.");
-      },
-    });
+    if (!this.isMerging()) this.sync.edit(item.id, { action: 'BUY' });
   }
 
   private handleError(error: any, defaultMessage: string): void {

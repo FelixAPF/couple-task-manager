@@ -13,6 +13,34 @@
     <p-button type="button" icon="pi pi-calculator" label="Calculatrice" class="shrink-0" routerLink="/receipt-splitter" [outlined]="true" severity="secondary" [rounded]="true" size="small" styleClass="font-bold"></p-button>
   </div>
 
+  <div role="status" class="flex items-center justify-between gap-3 mb-4 px-4 py-2 rounded-2xl text-sm bg-surface-100 dark:bg-surface-900">
+    <div>
+      @if (sync.storageError()) {
+        <strong>Enregistrement local impossible. Actualisez la liste et réessayez.</strong>
+      } @else if (!sync.ready()) {
+        Connexion au foyer…
+      } @else if (sync.offline() || sync.failed()) {
+        <strong>{{ sync.offline() ? 'Hors ligne' : 'Synchronisation interrompue' }}</strong>
+        <div>{{ sync.fetched() ? 'Liste enregistrée sur cet appareil.' : 'Liste du foyer non téléchargée.' }}</div>
+        <div>La fusion des listes nécessite une connexion.</div>
+      } @else if (sync.busy()) {
+        Synchronisation…
+      } @else {
+        <i class="pi pi-check text-emerald-500 mr-1"></i> Liste synchronisée
+      }
+      @if (sync.pending()) {
+        <div>{{ sync.pending() }} modification(s) en attente</div>
+      }
+      @if (sync.skipped()) {
+        <div>Un article déjà acheté ou fusionné a été ignoré.</div>
+      }
+    </div>
+    <button type="button" [disabled]="sync.busy() || !sync.ready() || sync.offline()"
+      class="text-primary-500 font-semibold p-2 disabled:opacity-40" (click)="sync.sync()">
+      <i class="pi pi-refresh"></i> {{ sync.failed() ? 'Réessayer' : 'Actualiser' }}
+    </button>
+  </div>
+
   <!-- Period Switcher (Current vs Upcoming) -->
   <div class="flex p-1.5 bg-surface-100 dark:bg-surface-900 rounded-2xl border border-surface-200/80 dark:border-surface-700/80 w-full mb-5 shadow-inner">
     <button
@@ -71,7 +99,7 @@
         icon="pi pi-arrow-left"
         label="Transférer vers cette semaine"
         [loading]="isMerging()"
-        (click)="confirmMergeUpcoming()"
+        [disabled]="!canMerge()" (click)="confirmMergeUpcoming()"
         severity="warn"
         [rounded]="true"
         size="small"
@@ -143,14 +171,14 @@
         </div>
 
         <!-- Submit Button -->
-        <p-button type="submit" icon="pi pi-plus" aria-label="Ajouter" [loading]="isAdding()" [disabled]="isAdding() || addItemForm.invalid" class="shrink-0" [rounded]="true" styleClass="!w-12 !h-12 shadow-md shadow-primary-500/20 flex items-center justify-center"></p-button>
+        <p-button type="submit" icon="pi pi-plus" aria-label="Ajouter" [disabled]="!sync.ready() || isMerging() || addItemForm.invalid" class="shrink-0" [rounded]="true" styleClass="!w-12 !h-12 shadow-md shadow-primary-500/20 flex items-center justify-center"></p-button>
       </div>
 
     </div>
   </form>
 
   <!-- Empty State -->
-  @if (groupedShoppingList().length === 0 && !isAdding()) {
+  @if (groupedShoppingList().length === 0 && sync.fetched()) {
     <div class="flex flex-col items-center justify-center py-16 px-4 bg-white dark:bg-surface-800 rounded-3xl border border-dashed border-surface-300 dark:border-surface-600 shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)]">
       <div class="p-6 rounded-full mb-4"
         [ngClass]="activePeriod() === ShoppingPeriod.UPCOMING ? 'bg-amber-50 dark:bg-amber-900/20' : 'bg-emerald-50 dark:bg-emerald-900/20'">
@@ -170,7 +198,7 @@
           type="button"
           icon="pi pi-arrow-left"
           [label]="'Importer les ' + upcomingItemsCount() + ' article(s) à venir'"
-          (click)="confirmMergeUpcoming()"
+          [disabled]="!canMerge()" (click)="confirmMergeUpcoming()"
           [outlined]="true"
           severity="warn"
           [rounded]="true"

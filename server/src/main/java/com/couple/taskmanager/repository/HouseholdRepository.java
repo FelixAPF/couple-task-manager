@@ -15,6 +15,10 @@ import java.util.Optional;
 @Repository
 public interface HouseholdRepository extends JpaRepository<Household, Long> {
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT h FROM Household h WHERE h.id = :id")
+    Optional<Household> lockForShopping(@Param("id") Long id);
+
     @Query("SELECT h FROM Household h WHERE h.householdJoinKey = :token")
     Optional<Household> findByToken(@PathVariable("token") String token);
 

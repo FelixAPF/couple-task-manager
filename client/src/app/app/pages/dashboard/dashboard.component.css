@@ -1,0 +1,4 @@
+
+.dashboard-sections > * { grid-column: 1 / -1; min-width: 0; }
+.dashboard-sections > .dashboard-half:has(+ .dashboard-half),
+.dashboard-sections > .dashboard-half + .dashboard-half { grid-column: auto; }

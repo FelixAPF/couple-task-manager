@@ -24,7 +24,7 @@
               <i class="pi pi-check-square text-xs"></i>
               {{ tasks?.length || 0 }} tâche{{ (tasks?.length || 0) > 1 ? 's' : '' }} active{{ (tasks?.length || 0) > 1 ? 's' : '' }}
             </span>
-            @if (unpaidTransfersCount() > 0) {
+            @if (preferences.showTransfers() && unpaidTransfersCount() > 0) {
               <span class="opacity-50">•</span>
               <a routerLink="/finance/pending-transfers" class="inline-flex items-center gap-1.5 text-amber-200 hover:text-white underline-offset-2 hover:underline font-semibold">
                 <i class="pi pi-arrow-right-arrow-left text-xs"></i>
@@ -34,6 +34,10 @@
           </div>
         </div>
 
+        <button type="button" class="rounded-full bg-white/15 hover:bg-white/25 px-4 py-2 text-sm font-semibold cursor-pointer"
+          [attr.aria-expanded]="preferences.editing()" (click)="preferences.editing.set(!preferences.editing())">
+          <i class="pi pi-sliders-h mr-2"></i>{{ preferences.editing() ? 'Terminer' : 'Personnaliser' }}
+        </button>
         <!-- Household Avatars -->
         @if (householdMembers().length > 0) {
           <div class="flex items-center gap-3 self-start sm:self-center bg-white/10 backdrop-blur-md border border-white/15 rounded-2xl px-3.5 py-2">
@@ -99,6 +103,36 @@
     </div>
   </section>
 
+  @if (preferences.editing()) {
+    <section class="rounded-3xl border border-surface-200 dark:border-surface-700 p-5 bg-white dark:bg-surface-900">
+      <div class="flex items-center justify-between gap-3">
+        <h2 class="font-bold text-lg">Mon tableau de bord</h2>
+        <button type="button" class="text-primary-500 font-semibold py-2" (click)="preferences.customize(-1, 0)">Réinitialiser</button>
+      </div>
+      <p class="text-sm text-surface-500 mb-3">Choisissez et ordonnez les sections sur cet appareil. Les alertes apparaissent au besoin.</p>
+      @for (widget of preferences.layout(); track widget.id; let i = $index) {
+        <div class="flex items-center border-t border-surface-100 dark:border-surface-700">
+          <label class="flex items-center gap-3 grow py-3 cursor-pointer">
+            <input type="checkbox" class="size-5 accent-indigo-600" [checked]="widget.show" (change)="preferences.customize(i, 0)">
+            {{ preferences.labels[widget.id] }}
+          </label>
+          @for (step of preferences.directions; track step) {
+            <button type="button" class="size-11 rounded-full hover:bg-indigo-500/10 disabled:opacity-25"
+              [disabled]="!preferences.layout()[i + step]" [attr.aria-label]="(step < 0 ? 'Monter ' : 'Descendre ') + preferences.labels[widget.id]"
+              (click)="preferences.customize(i, step)">
+              <i class="pi" [class.pi-arrow-up]="step < 0" [class.pi-arrow-down]="step > 0"></i>
+            </button>
+          }
+        </div>
+      }
+      @if (!preferences.saved()) { <p role="alert">Préférences temporaires, stockage indisponible.</p> }
+    </section>
+  }
+  @if (!preferences.visible().length) { <p>Utilisez « Personnaliser » pour afficher vos sections.</p> }
+  <div class="dashboard-sections grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-6">
+    @for (widget of preferences.visible(); track widget.id) {
+      @switch (widget.id) {
+        @case ('approvals') {
   <!-- Pending Validation Alert Banner -->
   @if (pendingValidationsForMeCount() > 0) {
     <a routerLink="/finance/pending-transfers"
@@ -121,7 +155,8 @@
       </span>
     </a>
   }
-
+        }
+        @case ('trip') {
   <!-- Next Upcoming Trip Boarding Card -->
   @if (nextUpcomingTrip) {
     <section
@@ -175,6 +210,8 @@
     </section>
   }
 
+        }
+        @case ('overdue') {
   <!-- Overdue / Urgent Tasks Collapsible Alert -->
   @if (expiredTasks?.length) {
     <details class="group bg-white/95 dark:bg-surface-900/90 rounded-3xl shadow-sm border border-rose-200/80 dark:border-rose-900/50 overflow-hidden transition-all" open>
@@ -199,12 +236,10 @@
       </div>
     </details>
   }
-
-  <!-- Main Bento Grid: Meal of the Day + Household Finances -->
-  <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
-
+        }
+        @case ('meals') {
     <!-- Meal of the Day -->
-    <div class="lg:col-span-6">
+    <div class="dashboard-half">
       @if (todayMeals.length <= 1) {
         <app-meal-card
           [title]="'dashboard.meal-of-the-day' | translate"
@@ -309,9 +344,10 @@
         </div>
       </ng-template>
     </div>
-
+        }
+        @case ('finance') {
     <!-- Grocery Fund & Transfers Bento Widget -->
-    <div class="lg:col-span-6">
+    <div class="dashboard-half">
       <div class="h-full flex flex-col justify-between p-6 bg-white/95 dark:bg-surface-900/90 rounded-3xl shadow-sm border border-surface-200/70 dark:border-surface-800 relative overflow-hidden">
         <div class="pointer-events-none absolute -top-12 -right-12 w-40 h-40 rounded-full bg-emerald-500/10 blur-2xl"></div>
 
@@ -401,8 +437,8 @@
         </div>
       </div>
     </div>
-  </div>
-
+        }
+        @case ('completed') {
   <!-- Completed Tasks Collapsible Section -->
   @if (taskAssignments?.length) {
     <details
@@ -433,10 +469,14 @@
       </div>
     </details>
   }
-
+        }
+        @case ('tasks') {
   <!-- My Tasks Interactive Section -->
   <section class="pt-1">
     <app-my-tasks (taskCompleteEmitter)="refreshExpiredTasks($event)"></app-my-tasks>
   </section>
-
+        }
+      }
+    }
+  </div>
 </div>

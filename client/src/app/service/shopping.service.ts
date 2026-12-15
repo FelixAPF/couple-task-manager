@@ -4,6 +4,16 @@ import { Observable } from 'rxjs';
 import { environment } from '../environment';
 import { GrocerySuggestion, ShoppingItem, ShoppingPeriod, Store } from '../model/shopping-item';
 
+export interface ShoppingChange {
+  key: string;
+  id: number;
+  action: 'ADD' | 'BUY' | 'QUANTITY' | 'MOVE';
+  name?: string;
+  store?: Store;
+  quantity?: number;
+  period?: ShoppingPeriod;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -11,6 +21,10 @@ export class ShoppingService {
   readonly baseUrl: string = `${environment.apiUrl}shopping-list`;
   constructor(private http: HttpClient) { }
 
+
+  applyChange(change: ShoppingChange, householdId: number, memberId: number): Observable<number> {
+    return this.http.post<number>(this.baseUrl + '/changes', { ...change, householdId, memberId });
+  }
 
   retrieveShoppingItem(id: number): Observable<ShoppingItem> {
     return this.http.get<ShoppingItem>(`${this.baseUrl}/${id}`);

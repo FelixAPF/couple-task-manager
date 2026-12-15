@@ -268,7 +268,9 @@ public class HouseholdService {
         household.setUsers(users);
         user.setHousehold(household);
         userRepository.save(user);
-        return new HouseholdDto(repository.save(household));
+        HouseholdDto result = new HouseholdDto(repository.save(household));
+        result.setCurrentUser(new HouseholdMemberDto(user));
+        return result;
     }
 
     public void removeUserFromHousehold(Long userId, Long householdId) {
@@ -335,7 +337,9 @@ public class HouseholdService {
         if (newGroceryMode != null && ("CURRENT_WEEK".equals(newGroceryMode) || "AUTO_SPLIT".equals(newGroceryMode))) {
             household.setGroceryBatchPeriodMode(newGroceryMode);
         }
-        return new HouseholdDto(repository.save(household));
+        HouseholdDto result = new HouseholdDto(repository.save(household));
+        result.setCurrentUser(new HouseholdMemberDto(user));
+        return result;
     }
 
     public void increaseRewardPoints(Long memberId, CTMUser user) throws SystemException {

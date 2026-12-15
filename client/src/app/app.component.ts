@@ -1,3 +1,4 @@
+import { ShoppingSyncService } from './service/shopping-sync.service';
 import {
   Component,
   HostListener,
@@ -72,6 +73,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private readonly AUTH_ROUTES = ['/login', '/register', '/privacy-policy', '/server-error', '/spotify-callback'];
 
   constructor(
+    private shoppingSync: ShoppingSyncService,
     private translate: TranslateService,
     private loadingService: LoadingService,
     private primeng: PrimeNG,

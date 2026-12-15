@@ -1,3 +1,4 @@
+import { ShoppingListComponent } from './shopping-planning/shopping-list/shopping-list.component';
 import { Routes } from '@angular/router';
 import { LoginComponent } from './authentication/login/login.component';
 import { RegisterComponent } from './authentication/register/register.component';
@@ -103,10 +104,7 @@ export const routes: Routes = [
 
   {
     path: 'shopping-list',
-    loadComponent: () =>
-      import('./shopping-planning/shopping-list/shopping-list.component').then(
-        (m) => m.ShoppingListComponent
-      ),
+    component: ShoppingListComponent,
     canActivate: [authGuard],
   },
   {

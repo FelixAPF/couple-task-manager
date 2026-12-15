@@ -17,8 +17,6 @@ import { InputTextModule } from 'primeng/inputtext';
 import { SelectModule } from 'primeng/select';
 import { ToastModule } from 'primeng/toast';
 import { TooltipModule } from 'primeng/tooltip';
-import { firstValueFrom } from 'rxjs';
-import { HouseholdService } from '../../service/household.service';
 import {
   PlayableTrackInput,
   SpotTheYearGameStateDto,
@@ -34,29 +32,14 @@ export interface ProcessedTrack {
   albumName: string;
   year: string;
   yearNum: number;
+  spotifyYear?: string;
+  yearSource?: string;
   qrCodeDataUrl: string;
   spotifyUri: string;
   albumArtUrl: string;
   previewUrl?: string | null;
   durationMs?: number;
 }
-
-export interface HitsterPlayer {
-  id: string;
-  name: string;
-  colorIndex: number;
-  tokens: number;
-  timeline: ProcessedTrack[];
-}
-
-export interface TimelineSlot {
-  index: number;
-  label: string;
-  minYear: number;
-  maxYear: number;
-}
-
-export type GameMode = 'hitster' | 'free';
 
 @Component({
   selector: 'app-spot-the-year',
@@ -78,7 +61,6 @@ export type GameMode = 'hitster' | 'free';
 })
 export class SpotTheYearComponent implements OnInit, OnDestroy {
   public spotifyService = inject(SpotifyGameService);
-  private householdService = inject(HouseholdService);
   private messageService = inject(MessageService);
 
   // Setup & Playlists
@@ -88,19 +70,13 @@ export class SpotTheYearComponent implements OnInit, OnDestroy {
   public isLoadingTracks = signal<boolean>(false);
   public errorMessage = signal<string | null>(null);
   public showRedirectHelp = signal<boolean>(false);
-
-  // Mode & Players Setup
-  public gameMode = signal<GameMode>('hitster');
   public autoPlayOnDraw = signal<boolean>(true);
-  public targetCardsToWin = signal<number>(8);
-  public setupPlayers = signal<{ id: string; name: string; colorIndex: number }[]>([]);
-  public newPlayerName = '';
 
   // Saved DB game state
   public savedGameState = signal<SpotTheYearGameStateDto | null>(null);
   public isResumingSavedGame = signal<boolean>(false);
 
-  // Active Game State
+  // Active Deck State
   public isLoaded = signal<boolean>(false);
   public activePlaylistName = signal<string>('');
   public activePlaylistImage = signal<string | null>(null);
@@ -110,22 +86,16 @@ export class SpotTheYearComponent implements OnInit, OnDestroy {
   public streakCount = signal<number>(0);
   public showAllQrGrid = signal<boolean>(false);
 
-  // Hitster Timeline Game State
-  public players = signal<HitsterPlayer[]>([]);
-  public currentPlayerIndex = signal<number>(0);
-  public winnerPlayer = signal<HitsterPlayer | null>(null);
-
   // Modal / Card Draw State
   public isCardModalOpen = signal<boolean>(false);
   public selectedCard = signal<ProcessedTrack | null>(null);
   public isFlipped = signal<boolean>(false);
   public isPlaybackBusy = signal<boolean>(false);
+  public isResolvingOriginalYear = signal<boolean>(false);
   public showQrInModal = signal<boolean>(false);
   public hasStartedAudioInModal = signal<boolean>(false);
   public roundScored = signal<boolean>(false);
-  public selectedSlotIndex = signal<number | null>(null);
-  public bonusTitleArtistGuessed = signal<boolean>(false);
-  public lastPlacementCorrect = signal<boolean | null>(null);
+  private metadataInFlightPromise: Promise<void> | null = null;
 
   // Live service signals
   public connection = this.spotifyService.connection;
@@ -151,59 +121,6 @@ export class SpotTheYearComponent implements OnInit, OnDestroy {
     const cur = this.playbackProgressMs();
     if (!dur || dur <= 0) return 0;
     return Math.min(100, Math.max(0, Math.round((cur / dur) * 100)));
-  });
-
-  public activePlayer = computed(() => {
-    const list = this.players();
-    if (list.length === 0) return null;
-    return list[this.currentPlayerIndex() % list.length] ?? list[0];
-  });
-
-  /**
-   * Computes interactive placement gaps around the active player's sorted timeline cards.
-   */
-  public timelineSlots = computed<TimelineSlot[]>(() => {
-    const player = this.activePlayer();
-    const timeline = player?.timeline ?? [];
-    if (timeline.length === 0) {
-      return [
-        {
-          index: 0,
-          label: 'Placer comme 1re carte',
-          minYear: 0,
-          maxYear: 9999,
-        },
-      ];
-    }
-
-    const slots: TimelineSlot[] = [];
-    slots.push({
-      index: 0,
-      label: `Avant ${timeline[0].yearNum}`,
-      minYear: 0,
-      maxYear: timeline[0].yearNum,
-    });
-
-    for (let i = 0; i < timeline.length - 1; i++) {
-      const left = timeline[i].yearNum;
-      const right = timeline[i + 1].yearNum;
-      slots.push({
-        index: i + 1,
-        label: left === right ? `Ex-aequo ${left}` : `${left} – ${right}`,
-        minYear: left,
-        maxYear: right,
-      });
-    }
-
-    const lastYear = timeline[timeline.length - 1].yearNum;
-    slots.push({
-      index: timeline.length,
-      label: `Après ${lastYear}`,
-      minYear: lastYear,
-      maxYear: 9999,
-    });
-
-    return slots;
   });
 
   public deviceOptions = computed(() => {
@@ -247,8 +164,6 @@ export class SpotTheYearComponent implements OnInit, OnDestroy {
   }
 
   private async initializeView(): Promise<void> {
-    await this.initSetupPlayersFromHousehold();
-
     const conn = await this.spotifyService.loadPersistedConnection();
 
     try {
@@ -269,48 +184,6 @@ export class SpotTheYearComponent implements OnInit, OnDestroy {
     }
   }
 
-  private async initSetupPlayersFromHousehold(): Promise<void> {
-    if (this.setupPlayers().length > 0) return;
-    try {
-      const hh = await firstValueFrom(this.householdService.retrieveHousehold());
-      const members = hh?.members ?? [];
-      if (members.length > 0) {
-        this.setupPlayers.set(
-          members.map((m, i) => ({
-            id: `hh-${m.id}`,
-            name: m.name,
-            colorIndex: i % 4,
-          }))
-        );
-        return;
-      }
-    } catch {}
-
-    this.setupPlayers.set([
-      { id: 'p-1', name: 'Joueur 1', colorIndex: 0 },
-      { id: 'p-2', name: 'Joueur 2', colorIndex: 1 },
-    ]);
-  }
-
-  public addSetupPlayer(): void {
-    const trimmed = this.newPlayerName.trim();
-    if (!trimmed) return;
-    this.setupPlayers.update((prev) => [
-      ...prev,
-      {
-        id: `custom-${Date.now()}`,
-        name: trimmed,
-        colorIndex: prev.length % 4,
-      },
-    ]);
-    this.newPlayerName = '';
-  }
-
-  public removeSetupPlayer(id: string): void {
-    if (this.setupPlayers().length <= 1) return;
-    this.setupPlayers.update((prev) => prev.filter((p) => p.id !== id));
-  }
-
   public async connectSpotify(): Promise<void> {
     try {
       await this.spotifyService.startSpotifyLogin();
@@ -329,7 +202,6 @@ export class SpotTheYearComponent implements OnInit, OnDestroy {
     this.isLoaded.set(false);
     this.availableTracks.set([]);
     this.completedTracks.set([]);
-    this.players.set([]);
     this.messageService.add({
       severity: 'info',
       summary: 'Spotify déconnecté',
@@ -380,10 +252,9 @@ export class SpotTheYearComponent implements OnInit, OnDestroy {
     this.savedGameState.set(null);
     this.scoreCount.set(0);
     this.streakCount.set(0);
-    this.winnerPlayer.set(null);
     this.messageService.add({
       severity: 'info',
-      summary: 'Nouvelle partie prête',
+      summary: 'Nouvelle pioche prête',
       detail: 'Choisis une playlist ci-dessous pour démarrer.',
     });
   }
@@ -415,7 +286,6 @@ export class SpotTheYearComponent implements OnInit, OnDestroy {
     this.isLoadingTracks.set(true);
     this.availableTracks.set([]);
     this.completedTracks.set([]);
-    this.winnerPlayer.set(null);
 
     try {
       const [details, rawTracks] = await Promise.all([
@@ -466,13 +336,6 @@ export class SpotTheYearComponent implements OnInit, OnDestroy {
         this.streakCount.set(0);
       }
 
-      // Initialize Hitster players & starting timeline cards
-      if (this.gameMode() === 'hitster') {
-        this.dealStartingHitsterCards();
-      } else {
-        this.players.set([]);
-      }
-
       this.activePlaylistName.set(details.name || 'Playlist Spotify');
       this.activePlaylistImage.set(details.imageUrl || null);
       this.isLoaded.set(true);
@@ -488,30 +351,6 @@ export class SpotTheYearComponent implements OnInit, OnDestroy {
     } finally {
       this.isLoadingTracks.set(false);
     }
-  }
-
-  private dealStartingHitsterCards(): void {
-    const deck = [...this.availableTracks()];
-    const starterPlayers: HitsterPlayer[] = this.setupPlayers().map((p) => {
-      let starterTimeline: ProcessedTrack[] = [];
-      if (deck.length > 0) {
-        const idx = Math.floor(Math.random() * deck.length);
-        const [starter] = deck.splice(idx, 1);
-        starterTimeline = [starter];
-      }
-      return {
-        id: p.id,
-        name: p.name,
-        colorIndex: p.colorIndex,
-        tokens: 2,
-        timeline: starterTimeline,
-      };
-    });
-
-    this.availableTracks.set(deck);
-    this.players.set(starterPlayers);
-    this.currentPlayerIndex.set(0);
-    this.winnerPlayer.set(null);
   }
 
   private async buildProcessedTrack(raw: SpotifyTrackRaw): Promise<ProcessedTrack> {
@@ -536,6 +375,7 @@ export class SpotTheYearComponent implements OnInit, OnDestroy {
       albumName: raw.album?.name || '',
       year: yearStr,
       yearNum: Number.isFinite(parsedYear) ? parsedYear : 0,
+      spotifyYear: yearStr,
       qrCodeDataUrl: qrDataUrl,
       spotifyUri: uri,
       albumArtUrl: raw.album?.images?.[0]?.url || '',
@@ -549,7 +389,7 @@ export class SpotTheYearComponent implements OnInit, OnDestroy {
     if (available.length === 0) {
       this.messageService.add({
         severity: 'warn',
-        summary: 'Playlist terminée !',
+        summary: 'Pioche terminée !',
         detail: 'Toutes les cartes ont été tirées.',
       });
       return;
@@ -564,13 +404,12 @@ export class SpotTheYearComponent implements OnInit, OnDestroy {
 
     this.openCardModal(chosen, false);
 
-    // Pre-fetch audio preview quietly so it is instant even if SDK needs fallback
-    const prefetchPromise = this.spotifyService.prefetchTrackPreview(
-      this.toPlayable(chosen)
-    );
+    // Resolve audio preview + true original release year in parallel while listening
+    const metadataTask = this.enrichTrackMetadata(chosen);
+    this.trackMetadataTask(metadataTask);
 
     if (this.autoPlayOnDraw()) {
-      await prefetchPromise;
+      await metadataTask;
       await this.startPlaybackInternal(false);
     }
 
@@ -579,6 +418,56 @@ export class SpotTheYearComponent implements OnInit, OnDestroy {
 
   public reopenPlayedCard(card: ProcessedTrack): void {
     this.openCardModal(card, true);
+    if (!card.yearSource) {
+      this.trackMetadataTask(this.enrichTrackMetadata(card));
+    }
+  }
+
+  private trackMetadataTask(task: Promise<void>): void {
+    this.metadataInFlightPromise = task;
+    void task.finally(() => {
+      if (this.metadataInFlightPromise === task) {
+        this.metadataInFlightPromise = null;
+      }
+    });
+  }
+
+  private async enrichTrackMetadata(card: ProcessedTrack): Promise<void> {
+    try {
+      const meta = await this.spotifyService.resolveTrackMetadata(
+        this.toPlayable(card)
+      );
+      const resolvedYearNum = meta.originalYear
+        ? Number.parseInt(meta.originalYear, 10)
+        : 0;
+      const shouldUpdateYear =
+        Boolean(meta.originalYear) &&
+        Number.isFinite(resolvedYearNum) &&
+        resolvedYearNum > 0 &&
+        (card.yearNum <= 0 || resolvedYearNum <= card.yearNum);
+
+      const updated: ProcessedTrack = {
+        ...card,
+        previewUrl: card.previewUrl || meta.previewUrl || null,
+        year: shouldUpdateYear && meta.originalYear ? meta.originalYear : card.year,
+        yearNum: shouldUpdateYear ? resolvedYearNum : card.yearNum,
+        yearSource: meta.yearSource || 'spotify',
+      };
+
+      this.completedTracks.update((list) =>
+        list.map((t) => (t.id === card.id ? updated : t))
+      );
+
+      if (this.selectedCard()?.id === card.id) {
+        this.selectedCard.set(updated);
+        this.spotifyService.setMysteryMaskState(
+          !this.isFlipped(),
+          this.toPlayable(updated)
+        );
+      }
+    } catch {
+      // Keep Spotify fallback date silently on network failure
+    }
   }
 
   private openCardModal(card: ProcessedTrack, startRevealed: boolean): void {
@@ -587,21 +476,18 @@ export class SpotTheYearComponent implements OnInit, OnDestroy {
     this.hasStartedAudioInModal.set(false);
     this.showQrInModal.set(false);
     this.roundScored.set(startRevealed);
-    this.selectedSlotIndex.set(null);
-    this.bonusTitleArtistGuessed.set(false);
-    this.lastPlacementCorrect.set(null);
     this.spotifyService.setMysteryMaskState(!startRevealed, this.toPlayable(card));
     this.isCardModalOpen.set(true);
   }
 
-  public toggleCardFlip(): void {
+  public async toggleCardFlip(): Promise<void> {
     const next = !this.isFlipped();
-    // In Hitster mode, if player already chose a timeline slot, validate on flip
-    if (next && this.gameMode() === 'hitster' && !this.roundScored()) {
-      const slotIdx = this.selectedSlotIndex();
-      if (slotIdx !== null) {
-        void this.validateHitsterPlacement();
-        return;
+    if (next && this.metadataInFlightPromise) {
+      this.isResolvingOriginalYear.set(true);
+      try {
+        await this.metadataInFlightPromise;
+      } finally {
+        this.isResolvingOriginalYear.set(false);
       }
     }
 
@@ -610,71 +496,6 @@ export class SpotTheYearComponent implements OnInit, OnDestroy {
     if (card) {
       this.spotifyService.setMysteryMaskState(!next, this.toPlayable(card));
     }
-  }
-
-  public selectTimelineSlot(slotIndex: number, event?: Event): void {
-    event?.stopPropagation();
-    if (this.roundScored()) return;
-    this.selectedSlotIndex.set(slotIndex);
-  }
-
-  public async validateHitsterPlacement(event?: Event): Promise<void> {
-    event?.stopPropagation();
-    const card = this.selectedCard();
-    const slotIdx = this.selectedSlotIndex();
-    const player = this.activePlayer();
-    const slots = this.timelineSlots();
-
-    if (!card || !player || slotIdx === null || this.roundScored()) return;
-    const chosenSlot = slots[slotIdx];
-    if (!chosenSlot) return;
-
-    const isCorrect =
-      card.yearNum >= chosenSlot.minYear && card.yearNum <= chosenSlot.maxYear;
-
-    this.roundScored.set(true);
-    this.lastPlacementCorrect.set(isCorrect);
-    this.isFlipped.set(true);
-    this.spotifyService.setMysteryMaskState(false, this.toPlayable(card));
-
-    const earnedBonus = this.bonusTitleArtistGuessed() ? 1 : 0;
-
-    if (isCorrect) {
-      this.scoreCount.update((s) => s + 1);
-      this.streakCount.update((s) => s + 1);
-
-      this.players.update((list) =>
-        list.map((p) => {
-          if (p.id !== player.id) return p;
-          const updatedTimeline = [...p.timeline, card].sort(
-            (a, b) => a.yearNum - b.yearNum
-          );
-          return {
-            ...p,
-            tokens: p.tokens + earnedBonus,
-            timeline: updatedTimeline,
-          };
-        })
-      );
-
-      const updatedWinner = this.players().find(
-        (p) => p.id === player.id && p.timeline.length >= this.targetCardsToWin()
-      );
-      if (updatedWinner) {
-        this.winnerPlayer.set(updatedWinner);
-      }
-    } else {
-      this.streakCount.set(0);
-      if (earnedBonus > 0) {
-        this.players.update((list) =>
-          list.map((p) =>
-            p.id === player.id ? { ...p, tokens: p.tokens + earnedBonus } : p
-          )
-        );
-      }
-    }
-
-    await this.persistCurrentGame();
   }
 
   public async togglePlayback(event?: Event): Promise<void> {
@@ -738,16 +559,8 @@ export class SpotTheYearComponent implements OnInit, OnDestroy {
     await this.persistCurrentGame();
   }
 
-  public async advanceTurnAndDrawNext(): Promise<void> {
-    if (this.gameMode() === 'hitster' && this.players().length > 1) {
-      this.currentPlayerIndex.update((i) => (i + 1) % this.players().length);
-    }
+  public async drawNextCard(): Promise<void> {
     await this.cleanupModalState(false);
-
-    if (this.winnerPlayer()) {
-      this.isCardModalOpen.set(false);
-      return;
-    }
 
     if (this.availableTracks().length > 0) {
       await this.selectRandomCard();
@@ -757,13 +570,6 @@ export class SpotTheYearComponent implements OnInit, OnDestroy {
   }
 
   public async closeCardModal(): Promise<void> {
-    if (
-      this.gameMode() === 'hitster' &&
-      this.roundScored() &&
-      this.players().length > 1
-    ) {
-      this.currentPlayerIndex.update((i) => (i + 1) % this.players().length);
-    }
     this.isCardModalOpen.set(false);
     await this.cleanupModalState(false);
   }
@@ -782,8 +588,6 @@ export class SpotTheYearComponent implements OnInit, OnDestroy {
     this.isLoaded.set(false);
     this.availableTracks.set([]);
     this.completedTracks.set([]);
-    this.players.set([]);
-    this.winnerPlayer.set(null);
     this.scoreCount.set(0);
     this.streakCount.set(0);
     this.showAllQrGrid.set(false);
@@ -813,16 +617,6 @@ export class SpotTheYearComponent implements OnInit, OnDestroy {
     const min = Math.floor(totalSec / 60);
     const sec = totalSec % 60;
     return `${min}:${sec < 10 ? '0' : ''}${sec}`;
-  }
-
-  public getPlayerGradient(colorIndex: number): string {
-    const gradients = [
-      'from-indigo-500 to-violet-600',
-      'from-emerald-500 to-teal-600',
-      'from-rose-500 to-pink-600',
-      'from-amber-500 to-orange-600',
-    ];
-    return gradients[colorIndex % gradients.length];
   }
 
   private toPlayable(card: ProcessedTrack): PlayableTrackInput {

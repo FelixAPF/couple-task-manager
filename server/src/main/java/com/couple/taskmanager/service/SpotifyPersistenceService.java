@@ -24,12 +24,18 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
 import java.time.Duration;
+import java.time.Year;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Service
 @RequiredArgsConstructor
@@ -40,7 +46,11 @@ public class SpotifyPersistenceService {
     private static final String SPOTIFY_TOKEN_URL = "https://accounts.spotify.com/api/token";
     private static final String SPOTIFY_ME_URL = "https://api.spotify.com/v1/me";
     private static final String DEEZER_SEARCH_URL = "https://api.deezer.com/search?limit=5&q=";
-    private static final String ITUNES_SEARCH_URL = "https://itunes.apple.com/search?media=music&entity=song&limit=5&term=";
+    private static final String ITUNES_SEARCH_URL = "https://itunes.apple.com/search?media=music&entity=song&limit=15&term=";
+    private static final Pattern YEAR_PATTERN = Pattern.compile("^(\\d{4})");
+    private static final int MAX_YEAR_CACHE_SIZE = 2000;
+
+    private final Map<String, String> originalYearCache = new ConcurrentHashMap<>();
 
     private final SpotifyConnectionRepository connectionRepository;
     private final SpotTheYearGameStateRepository gameStateRepository;
@@ -300,6 +310,60 @@ public class SpotifyPersistenceService {
         return s == null || s.trim().isEmpty();
     }
 
+    public TrackMetadataResult resolveTrackMetadata(String title, String artist, String spotifyYear) {
+        if (isBlank(title)) {
+            return new TrackMetadataResult(null, null, spotifyYear, "spotify");
+        }
+        TrackPreviewResult preview = resolveTrackPreview(title, artist);
+        YearResolution original = resolveOriginalYear(title, artist, spotifyYear);
+        return new TrackMetadataResult(
+                preview.previewUrl(),
+                preview.source(),
+                original.year(),
+                original.source()
+        );
+    }
+
+    public YearResolution resolveOriginalYear(String title, String artist, String spotifyYear) {
+        String cleanFallback = extractFourDigitYear(spotifyYear);
+        int spotifyYearNum = parseYearInt(cleanFallback);
+
+        if (isBlank(title) || isBlank(artist)) {
+            return new YearResolution(cleanFallback, "spotify");
+        }
+
+        String cleanTitle = cleanSearchTerm(title);
+        String primaryArtist = extractPrimaryArtist(artist);
+        if (isBlank(cleanTitle) || isBlank(primaryArtist)) {
+            return new YearResolution(cleanFallback, "spotify");
+        }
+
+        String cacheKey = normalizeForMatch(cleanTitle) + "|" + normalizeArtist(primaryArtist);
+        String cachedYear = originalYearCache.get(cacheKey);
+        if (cachedYear != null) {
+            int cachedNum = parseYearInt(cachedYear);
+            if (spotifyYearNum <= 0 || (cachedNum > 0 && cachedNum <= spotifyYearNum)) {
+                return new YearResolution(cachedYear, cachedYear.equals(cleanFallback) ? "spotify" : "itunes-original");
+            }
+            return new YearResolution(cleanFallback, "spotify");
+        }
+
+        String combinedQuery = cleanTitle + " " + primaryArtist;
+        String rawItunesJson = fetchItunesSearchJson(combinedQuery);
+        String resolvedYear = parseEarliestItunesOriginalYear(rawItunesJson, title, primaryArtist, spotifyYearNum);
+
+        if (!isBlank(resolvedYear)) {
+            if (originalYearCache.size() >= MAX_YEAR_CACHE_SIZE) {
+                originalYearCache.clear();
+            }
+            originalYearCache.put(cacheKey, resolvedYear);
+            String source = resolvedYear.equals(cleanFallback) ? "spotify" : "itunes-original";
+            return new YearResolution(resolvedYear, source);
+        }
+
+        return new YearResolution(cleanFallback, "spotify");
+    }
+
     public TrackPreviewResult resolveTrackPreview(String title, String artist) {
         if (isBlank(title)) {
             return new TrackPreviewResult(null, null);
@@ -351,7 +415,7 @@ public class SpotifyPersistenceService {
         }
     }
 
-    protected String queryItunesPreview(String query, String expectedTitle, String expectedArtist) {
+    protected String fetchItunesSearchJson(String query) {
         try {
             String url = ITUNES_SEARCH_URL + URLEncoder.encode(query, StandardCharsets.UTF_8);
             HttpRequest request = HttpRequest.newBuilder()
@@ -363,11 +427,105 @@ public class SpotifyPersistenceService {
             if (response.statusCode() < 200 || response.statusCode() >= 300) {
                 return null;
             }
-            return parseBestItunesPreview(response.body(), expectedTitle, expectedArtist);
+            return response.body();
         } catch (Exception e) {
-            LOGGER.log(Level.FINE, "iTunes preview lookup failed", e);
+            LOGGER.log(Level.FINE, "iTunes lookup failed", e);
             return null;
         }
+    }
+
+    protected String queryItunesPreview(String query, String expectedTitle, String expectedArtist) {
+        String body = fetchItunesSearchJson(query);
+        if (isBlank(body)) {
+            return null;
+        }
+        return parseBestItunesPreview(body, expectedTitle, expectedArtist);
+    }
+
+    protected String parseEarliestItunesOriginalYear(
+            String json,
+            String rawTitle,
+            String expectedPrimaryArtist,
+            int spotifyYearNum) {
+        if (isBlank(json) || isBlank(rawTitle) || isBlank(expectedPrimaryArtist)) {
+            return null;
+        }
+        try {
+            JsonNode results = objectMapper.readTree(json).path("results");
+            if (!results.isArray() || results.isEmpty()) {
+                return null;
+            }
+
+            String expectedCleanNorm = normalizeForMatch(cleanSearchTerm(rawTitle));
+            if (isBlank(expectedCleanNorm)) {
+                return null;
+            }
+
+            String rawLower = rawTitle.toLowerCase();
+            boolean allowLive = containsAnyWord(rawLower, "live", "unplugged", "concert");
+            boolean allowRemix = containsAnyWord(rawLower, "remix", "club mix", "dub mix");
+            boolean allowSpecial = containsAnyWord(rawLower, "karaoke", "tribute", "instrumental", "lullaby", "cover");
+
+            int currentYear = Year.now().getValue();
+            int earliestYear = Integer.MAX_VALUE;
+
+            for (JsonNode item : results) {
+                String candidateArtist = item.path("artistName").asText("");
+                String candidateTrack = item.path("trackName").asText("");
+                String candidateCollection = item.path("collectionName").asText("");
+                String releaseDate = item.path("releaseDate").asText("");
+
+                String candidateYearStr = extractFourDigitYear(releaseDate);
+                int candidateYear = parseYearInt(candidateYearStr);
+                if (candidateYear < 1900 || candidateYear > currentYear) {
+                    continue;
+                }
+                if (spotifyYearNum > 0 && candidateYear > spotifyYearNum) {
+                    continue;
+                }
+
+                if (!isSameArtist(expectedPrimaryArtist, candidateArtist)) {
+                    continue;
+                }
+
+                String candidateTitleNorm = normalizeForMatch(cleanSearchTerm(candidateTrack));
+                if (!expectedCleanNorm.equals(candidateTitleNorm)) {
+                    continue;
+                }
+
+                String metaLower = (candidateTrack + " " + candidateCollection).toLowerCase();
+                if (!allowSpecial && containsAnyWord(metaLower, "karaoke", "tribute", "originally performed", "in the style of", "lullaby")) {
+                    continue;
+                }
+                if (!allowLive && containsAnyWord(metaLower, "live", "unplugged", "concert")) {
+                    continue;
+                }
+                if (!allowRemix && containsAnyWord(metaLower, "remix")) {
+                    continue;
+                }
+
+                if (candidateYear < earliestYear) {
+                    earliestYear = candidateYear;
+                }
+            }
+
+            return earliestYear != Integer.MAX_VALUE ? String.valueOf(earliestYear) : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    protected boolean isSameArtist(String expectedArtist, String candidateArtist) {
+        String normExpected = normalizeArtist(expectedArtist);
+        String normCandidate = normalizeArtist(candidateArtist);
+        if (isBlank(normExpected) || isBlank(normCandidate)) {
+            return false;
+        }
+        if (normExpected.equals(normCandidate)) {
+            return true;
+        }
+        String candidatePrimary = normalizeArtist(extractPrimaryArtist(candidateArtist));
+        return normExpected.equals(candidatePrimary);
     }
 
     protected String parseBestDeezerPreview(String json, String expectedTitle, String expectedArtist) {
@@ -428,11 +586,13 @@ public class SpotifyPersistenceService {
         }
     }
 
-    private String cleanSearchTerm(String raw) {
+    protected String cleanSearchTerm(String raw) {
         if (raw == null) return "";
-        // Strip featured tags / remastered suffixes like "- Remastered 2009" or "(feat. ...)"
-        return raw.replaceAll("(?i)\\s*[-(\\[].*(remaster|feat\\.?|ft\\.?|version|radio edit|deluxe|bonus|live).*$", "")
+        String cleaned = raw
+                .replaceAll("(?i)\\s*[-(\\[].*(remaster|feat\\.?|ft\\.?|version|radio edit|deluxe|expanded|anniversary|bonus|mono|stereo|live|remix|re-?recorded).*$", "")
+                .replaceAll("(?i)\\s*[-(\\[]\\s*(?:19|20)\\d{2}\\s*[)\\]]?$", "")
                 .trim();
+        return cleaned.isEmpty() ? raw.trim() : cleaned;
     }
 
     private String extractPrimaryArtist(String artist) {
@@ -441,9 +601,51 @@ public class SpotifyPersistenceService {
         return commaIdx > 0 ? artist.substring(0, commaIdx).trim() : artist.trim();
     }
 
+    private String normalizeArtist(String s) {
+        if (s == null) return "";
+        String folded = Normalizer.normalize(s, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "")
+                .toLowerCase()
+                .replace("&", " and ")
+                .replaceAll("[^a-z0-9\\s]", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
+        return folded;
+    }
+
     private String normalizeForMatch(String s) {
         if (s == null) return "";
-        return s.toLowerCase().replaceAll("[^a-z0-9\\s]", "").trim();
+        return Normalizer.normalize(s, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}+", "")
+                .toLowerCase()
+                .replaceAll("[^a-z0-9\\s]", "")
+                .replaceAll("\\s+", " ")
+                .trim();
+    }
+
+    private boolean containsAnyWord(String haystack, String... words) {
+        if (isBlank(haystack)) return false;
+        for (String w : words) {
+            if (haystack.matches(".*\\b" + Pattern.quote(w) + "\\b.*")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String extractFourDigitYear(String dateStr) {
+        if (isBlank(dateStr)) return null;
+        Matcher m = YEAR_PATTERN.matcher(dateStr.trim());
+        return m.find() ? m.group(1) : null;
+    }
+
+    private int parseYearInt(String yearStr) {
+        if (isBlank(yearStr)) return 0;
+        try {
+            return Integer.parseInt(yearStr.trim());
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 
     protected record SpotifyTokenRefreshResult(
@@ -454,5 +656,9 @@ public class SpotifyPersistenceService {
             long expiresInSeconds
     ) {}
 
+    public record YearResolution(String year, String source) {}
+
     public record TrackPreviewResult(String previewUrl, String source) {}
+
+    public record TrackMetadataResult(String previewUrl, String source, String originalYear, String yearSource) {}
 }

@@ -153,4 +153,35 @@ class SpotifyPersistenceServiceTest {
         assertEquals("https://audio-ssl.itunes.apple.com/preview.m4a", result.previewUrl());
         assertEquals("itunes", result.source());
     }
+
+    @Test
+    void resolveOriginalYear_findsOriginalYearForRemasterSameArtistWithoutConfusingCovers() {
+        String scorpionsItunesJson = """
+                {"results":[
+                  {"trackName":"Rock You Like a Hurricane","artistName":"Scorpions","collectionName":"Live 2011: Get Your Sting (Live)","releaseDate":"2012-02-21T08:00:00Z"},
+                  {"trackName":"Rock You Like a Hurricane (2011)","artistName":"Scorpions","collectionName":"Comeblack","releaseDate":"2011-11-04T07:00:00Z"},
+                  {"trackName":"Rock You Like a Hurricane","artistName":"Scorpions","collectionName":"Love at First Sting","releaseDate":"1984-02-09T12:00:00Z"}
+                ]}
+                """;
+        doReturn(scorpionsItunesJson).when(service).fetchItunesSearchJson("Rock You Like a Hurricane Scorpions");
+
+        SpotifyPersistenceService.YearResolution scorpions =
+                service.resolveOriginalYear("Rock You Like a Hurricane - 2011 Remaster", "Scorpions", "2011");
+        assertEquals("1984", scorpions.year());
+        assertEquals("itunes-original", scorpions.source());
+
+        // Cover by Disturbed must NOT pull Simon & Garfunkel's 1965 release year!
+        String disturbedWithSimonMixedJson = """
+                {"results":[
+                  {"trackName":"The Sound of Silence","artistName":"Simon & Garfunkel","collectionName":"Sounds of Silence","releaseDate":"1965-09-15T07:00:00Z"},
+                  {"trackName":"The Sound of Silence","artistName":"Disturbed","collectionName":"Immortalized","releaseDate":"2015-08-21T07:00:00Z"}
+                ]}
+                """;
+        doReturn(disturbedWithSimonMixedJson).when(service).fetchItunesSearchJson("The Sound of Silence Disturbed");
+
+        SpotifyPersistenceService.YearResolution disturbed =
+                service.resolveOriginalYear("The Sound of Silence", "Disturbed", "2015");
+        assertEquals("2015", disturbed.year());
+        assertEquals("spotify", disturbed.source());
+    }
 }

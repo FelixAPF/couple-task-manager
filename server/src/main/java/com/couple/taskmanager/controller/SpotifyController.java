@@ -72,4 +72,12 @@ public class SpotifyController {
             @RequestParam(required = false, defaultValue = "") String artist) {
         return ResponseEntity.ok(spotifyPersistenceService.resolveTrackPreview(title, artist));
     }
+
+    @GetMapping("/track-metadata")
+    public ResponseEntity<SpotifyPersistenceService.TrackMetadataResult> getTrackMetadata(
+            @RequestParam String title,
+            @RequestParam(required = false, defaultValue = "") String artist,
+            @RequestParam(required = false, defaultValue = "") String spotifyYear) {
+        return ResponseEntity.ok(spotifyPersistenceService.resolveTrackMetadata(title, artist, spotifyYear));
+    }
 }

@@ -68,6 +68,13 @@ export interface SpotTheYearGameStateDto {
   streakCount: number;
 }
 
+export interface TrackMetadataResult {
+  previewUrl: string | null;
+  source: string | null;
+  originalYear: string | null;
+  yearSource: string | null;
+}
+
 export type ActivePlaybackEngine = 'sdk' | 'preview' | 'connect' | null;
 
 declare global {
@@ -130,6 +137,7 @@ export class SpotifyGameService {
   private htmlAudio: HTMLAudioElement | null = null;
   private currentAudioUrl: string | null = null;
   private previewCache = new Map<string, string | null>();
+  private metadataCache = new Map<string, TrackMetadataResult>();
   private progressTimer: ReturnType<typeof setInterval> | null = null;
   private maskActive = true;
   private activeTrackMeta: PlayableTrackInput | null = null;
@@ -524,6 +532,49 @@ export class SpotifyGameService {
   }
 
   /**
+   * Resolves both audio preview and earliest original release year (same artist/song)
+   * in a single backend call, caching results per track.
+   */
+  public async resolveTrackMetadata(track: PlayableTrackInput): Promise<TrackMetadataResult> {
+    if (this.metadataCache.has(track.id)) {
+      return this.metadataCache.get(track.id)!;
+    }
+
+    const fallback: TrackMetadataResult = {
+      previewUrl: track.previewUrl || null,
+      source: track.previewUrl ? 'spotify' : null,
+      originalYear: track.year || null,
+      yearSource: 'spotify',
+    };
+
+    try {
+      const res = await firstValueFrom(
+        this.http.get<TrackMetadataResult>(`${this.backendBaseUrl}/track-metadata`, {
+          params: {
+            title: track.name,
+            artist: track.artist,
+            spotifyYear: track.year || '',
+          },
+        })
+      );
+
+      const resolved: TrackMetadataResult = {
+        previewUrl: track.previewUrl || res?.previewUrl || null,
+        source: track.previewUrl ? 'spotify' : res?.source || null,
+        originalYear: res?.originalYear || track.year || null,
+        yearSource: res?.yearSource || 'spotify',
+      };
+      this.metadataCache.set(track.id, resolved);
+      if (resolved.previewUrl) {
+        this.previewCache.set(track.id, resolved.previewUrl);
+      }
+      return resolved;
+    } catch {
+      return fallback;
+    }
+  }
+
+  /**
    * Pre-fetches the 30s audio preview URL in the background when a card is drawn
    * so pressing Play is instantaneous even without Spotify Web Playback SDK.
    */
@@ -535,19 +586,9 @@ export class SpotifyGameService {
     if (this.previewCache.has(track.id)) {
       return this.previewCache.get(track.id) ?? null;
     }
-    try {
-      const res = await firstValueFrom(
-        this.http.get<{ previewUrl: string | null; source: string | null }>(
-          `${this.backendBaseUrl}/track-preview`,
-          { params: { title: track.name, artist: track.artist } }
-        )
-      );
-      const url = res?.previewUrl || null;
-      this.previewCache.set(track.id, url);
-      return url;
-    } catch {
-      return null;
-    }
+    const metadata = await this.resolveTrackMetadata(track);
+    this.previewCache.set(track.id, metadata.previewUrl);
+    return metadata.previewUrl;
   }
 
   /**

@@ -199,10 +199,10 @@ public class OllamaClientService {
 
             Map<String, Object> options = new HashMap<>();
             options.put("temperature", temperature);
-            options.put("num_ctx", 6144);
-            options.put("num_predict", 3072);
-            options.put("repeat_penalty", 1.15);
-            options.put("repeat_last_n", 64);
+            options.put("num_ctx", isVision ? 8192 : 6144);
+            options.put("num_predict", 4096);
+            // Keep repeat_penalty=1.0 for Qwen models so repeated JSON keys/prices are never dropped
+            options.put("repeat_penalty", 1.0);
 
             Map<String, Object> requestBody = new HashMap<>();
             requestBody.put("model", selectedModel);

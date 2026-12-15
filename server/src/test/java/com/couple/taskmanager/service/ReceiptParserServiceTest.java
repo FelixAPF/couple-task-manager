@@ -8,8 +8,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -17,6 +20,9 @@ class ReceiptParserServiceTest {
 
     @Mock
     private OllamaClientService ollamaClientService;
+
+    @Mock
+    private ReceiptOcrService receiptOcrService;
 
     @InjectMocks
     private ReceiptParserService service;
@@ -92,5 +98,37 @@ class ReceiptParserServiceTest {
         ParsedReceiptDto result = service.parseReceiptBytes(new byte[]{1, 2, 3});
         assertEquals(3, result.getItems().size());
         assertEquals("Item 3 Missing", result.getItems().get(2).getName());
+    }
+
+    @Test
+    void parseReceiptBytes_usesOcrTextOnlyPipelineWhenOcrSucceeds() {
+        when(receiptOcrService.isEnabled()).thenReturn(true);
+        when(receiptOcrService.extractStructuredLines(any())).thenReturn(
+                new ReceiptOcrService.OcrExtractionResult(
+                        "L001: Super C\nL002: KADOYA HUILE ==> RIGHT_COL: 6.99\nL003: (2)YOP | FP\nL004: 2 @ $0.88 ==> RIGHT_COL: 1.76\nL005: SOUS-TOTAL ==> RIGHT_COL: 8.75",
+                        5,
+                        0.985,
+                        420
+                )
+        );
+        when(ollamaClientService.chatJson(anyString(), isNull(), anyDouble())).thenReturn("""
+                {
+                  "storeName": "Super C",
+                  "subtotalBeforeTaxes": 8.75,
+                  "totalReceiptTaxes": 0.27,
+                  "receiptReportedItemCount": 3,
+                  "items": [
+                    {"lineNumber": 1, "name": "KADOYA HUILE", "price": 6.99, "taxable": false},
+                    {"lineNumber": 2, "name": "(2)YOP", "price": 1.76, "taxable": true}
+                  ]
+                }
+                """);
+
+        ParsedReceiptDto result = service.parseReceiptBytes(new byte[]{1, 2, 3});
+        assertEquals("Super C", result.getStoreName());
+        assertEquals(2, result.getItems().size());
+        assertTrue(result.getItems().get(1).getTaxable());
+        // Subtotal 8.75 matches items sum (6.99 + 1.76), so no extra verification call should fire even when reported qty is 3
+        verify(ollamaClientService).chatJson(anyString(), isNull(), anyDouble());
     }
 }

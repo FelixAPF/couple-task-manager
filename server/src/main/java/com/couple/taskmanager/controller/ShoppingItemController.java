@@ -5,6 +5,7 @@ import com.couple.taskmanager.model.*;
 import com.couple.taskmanager.model.dto.GrocerySuggestionDto;
 import com.couple.taskmanager.model.dto.ShoppingItemDto;
 import com.couple.taskmanager.service.ShoppingItemService;
+import com.couple.taskmanager.service.GroceryPriceService;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
@@ -14,6 +15,16 @@ import java.util.List;
 @RestController
 @RequestMapping("/shopping-list")
 public class ShoppingItemController extends GenericController<ShoppingItem, ShoppingItemDto, ShoppingItemService> {
+    @org.springframework.beans.factory.annotation.Autowired
+    private GroceryPriceService groceryPrices;
+
+    public record PriceQuery(String name) {}
+
+    @PostMapping("/prices")
+    public GroceryPriceService.Result prices(@RequestBody PriceQuery query) {
+        return groceryPrices.compare(query.name());
+    }
+
     @PostMapping("/changes")
     public Long applyChange(@RequestBody ShoppingItemService.Change change,
                             @AuthenticationPrincipal CTMUser user) {

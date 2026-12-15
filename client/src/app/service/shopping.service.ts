@@ -1,3 +1,4 @@
+import type { PriceResult } from '../shopping-planning/shopping-list/price-comparison';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
@@ -21,6 +22,10 @@ export class ShoppingService {
   readonly baseUrl: string = `${environment.apiUrl}shopping-list`;
   constructor(private http: HttpClient) { }
 
+
+  comparePrices(name: string) {
+    return this.http.post<PriceResult>(this.baseUrl + '/prices', { name });
+  }
 
   applyChange(change: ShoppingChange, householdId: number, memberId: number): Observable<number> {
     return this.http.post<number>(this.baseUrl + '/changes', { ...change, householdId, memberId });

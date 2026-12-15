@@ -1,3 +1,4 @@
+import { PriceDialogComponent } from './price-dialog.component';
 import { ShoppingSyncService } from '../../service/shopping-sync.service';
 import {
   Component,
@@ -39,7 +40,7 @@ export interface GroupedShoppingItems {
 
 @Component({
   selector: 'app-shopping-list',
-  imports: [SharedModule, ReactiveFormsModule, FormsModule, InputNumberModule],
+  imports: [PriceDialogComponent, SharedModule, ReactiveFormsModule, FormsModule, InputNumberModule],
   templateUrl: './shopping-list.component.html',
   styleUrl: './shopping-list.component.css',
   changeDetection: ChangeDetectionStrategy.Eager,

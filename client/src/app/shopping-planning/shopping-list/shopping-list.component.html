@@ -1,3 +1,4 @@
+<app-price-dialog #priceDialog></app-price-dialog>
 <p-toast></p-toast>
 <p-confirmdialog [style]="{ maxWidth: '420px', width: '92vw' }"></p-confirmdialog>
 <div class="container mx-auto px-4 py-6 pb-28 max-w-3xl min-h-screen transition-colors duration-200">
@@ -223,10 +224,10 @@
           <div class="flex flex-col gap-2.5">
             @for (item of group.items; track trackById($index, item)) {
               <div
-                class="flex items-center justify-between p-3.5 bg-surface-50 dark:bg-surface-900/50 rounded-2xl border border-surface-100 dark:border-surface-700/50 transition-all duration-200"
+                class="flex flex-wrap items-center justify-between gap-y-2 p-3.5 bg-surface-50 dark:bg-surface-900/50 rounded-2xl border border-surface-100 dark:border-surface-700/50 transition-all duration-200"
                 [ngClass]="{'opacity-50 bg-surface-100/50 dark:bg-surface-900/20': item.bought}">
                 <!-- Tappable Row Item Name & Checkbox area -->
-                <div class="flex items-center gap-3 flex-grow cursor-pointer select-none min-w-0 pr-2" (click)="toggleBoughtStatus(item)">
+                <div class="flex items-center gap-3 flex-grow basis-32 cursor-pointer select-none min-w-0 pr-2" (click)="toggleBoughtStatus(item)">
                   <!-- Custom Checkbox Bubble -->
                   <div class="w-6 h-6 rounded-full flex items-center justify-center border-2 transition-colors shrink-0"
                     [ngClass]="item.bought ? 'bg-emerald-500 border-emerald-500 text-white' : 'border-surface-300 dark:border-surface-600 bg-white dark:bg-surface-800'">
@@ -246,8 +247,13 @@
                     }
                   </div>
                 </div>
-                <!-- Quantity Controls & Move Period Arrow -->
-                <div class="flex items-center gap-2 shrink-0">
+                <!-- Separate from the purchase target, including on narrow phones. -->
+                <div class="flex items-center gap-2 shrink-0 ml-auto">
+                  <button type="button" (click)="priceDialog.open(item.name)"
+                    class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200 px-3 min-h-10 font-bold text-sm cursor-pointer"
+                    [attr.aria-label]="'Comparer les prix pour ' + item.name" aria-haspopup="dialog">
+                    <i class="pi pi-tag"></i> Prix
+                  </button>
                   @if (!item.bought) {
                     <div class="flex items-center bg-white dark:bg-surface-800 rounded-xl px-1.5 py-0.5 border border-surface-200 dark:border-surface-700 shadow-sm">
                       <button type="button" (click)="decrementQuantity(item)" [disabled]="(item.quantity ?? 1) <= 1" class="w-6 h-6 flex items-center justify-center text-surface-500 hover:text-surface-800 disabled:opacity-30 border-0 bg-transparent cursor-pointer">

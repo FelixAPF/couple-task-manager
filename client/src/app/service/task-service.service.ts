@@ -51,8 +51,11 @@ export class TaskService implements OnDestroy {
   update(task: Task): Observable<Task> {
     return this.http.put<Task>(`${this.baseUrl}/${task.id}`, task);
   }
-  claimTask(taskId: number): Observable<Task> {
-    return this.http.post<Task>(`${this.baseUrl}/${taskId}/claim`, {});
+  claimTask(taskId: number, targetUserId?: number): Observable<Task> {
+    const options = targetUserId != null
+      ? { params: new HttpParams().set('targetUserId', String(targetUserId)) }
+      : {};
+    return this.http.post<Task>(`${this.baseUrl}/${taskId}/claim`, {}, options);
   }
 
   unclaimTask(taskId: number): Observable<Task> {
@@ -99,8 +102,11 @@ getDashboardTasks(horizon: string = 'MONTH'): Observable<Task[]> {
     return this.http.get<Task[]>(`${this.baseUrl}/dashboard?horizon=${horizon}`);
   }
 
-  completeTask(taskId: number): Observable<Task> {
-    return this.http.post<Task>(`${this.baseUrl}/${taskId}/complete`, {});
+  completeTask(taskId: number, targetUserId?: number): Observable<Task> {
+    const options = targetUserId != null
+      ? { params: new HttpParams().set('targetUserId', String(targetUserId)) }
+      : {};
+    return this.http.post<Task>(`${this.baseUrl}/${taskId}/complete`, {}, options);
   }
 
   getTodayHistory(): Observable<TaskHistoryDto[]> {

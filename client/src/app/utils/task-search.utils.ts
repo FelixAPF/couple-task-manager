@@ -61,6 +61,10 @@ export function isTaskDueToday(dueDate: Date | string | null | undefined, now: D
   );
 }
 
+export function effectiveTaskOwnerId(task: Task): number | null {
+  return task.claimedBy?.id ?? task.assignee?.id ?? null;
+}
+
 export function filterDashboardTasks(
   tasks: Task[],
   query: string,
@@ -73,9 +77,7 @@ export function filterDashboardTasks(
 
   return (tasks || []).filter((task) => {
     if (quickFilter === 'MINE') {
-      const assignedToMe = task.assignee?.id != null && task.assignee.id === currentUserId;
-      const claimedByMe = !task.assignee && task.claimedBy?.id != null && task.claimedBy.id === currentUserId;
-      if (!assignedToMe && !claimedByMe) return false;
+      if (effectiveTaskOwnerId(task) !== currentUserId) return false;
     } else if (quickFilter === 'AVAILABLE') {
       if (task.assignee || task.claimedBy) return false;
     } else if (quickFilter === 'OVERDUE') {

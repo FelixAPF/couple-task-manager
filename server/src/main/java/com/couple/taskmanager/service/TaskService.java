@@ -3,6 +3,7 @@ package com.couple.taskmanager.service;
 import com.couple.taskmanager.enums.Frequency;
 import com.couple.taskmanager.model.*;
 import com.couple.taskmanager.model.dto.*;
+import com.couple.taskmanager.repository.CTMUserRepository;
 import com.couple.taskmanager.repository.HouseholdRepository;
 import com.couple.taskmanager.repository.ProcedureRepository;
 import com.couple.taskmanager.repository.TaskHistoryRepository;
@@ -44,6 +45,9 @@ public class TaskService implements IGenericService<Task, TaskDto> {
 
     @Autowired
     private CTMUserService userService;
+
+    @Autowired
+    private CTMUserRepository ctmUserRepository;
 
     @Autowired
     private BlindBoxKeyRepository keyRepository;
@@ -167,19 +171,28 @@ public class TaskService implements IGenericService<Task, TaskDto> {
 
     @Transactional
     public TaskDto completeTask(Long taskId, CTMUser user) {
-        Task task = taskRepository.findByIdAndHouseholdId(taskId, user.getHousehold().getId())
+        return completeTask(taskId, user, null);
+    }
+
+    @Transactional
+    public TaskDto completeTask(Long taskId, CTMUser actor, Long targetUserId) {
+        Task task = taskRepository.findByIdAndHouseholdId(taskId, actor.getHousehold().getId())
                 .orElseThrow(() -> new NoSuchElementException("Task not found"));
+
+        CTMUser effectiveUser = resolveHouseholdTargetMember(actor, targetUserId);
 
         task.setNotified(false);
         task.setClaimedBy(null);
 
-        taskHistoryRepository.save(new TaskHistory(task, user, new Date()));
+        taskHistoryRepository.save(new TaskHistory(task, effectiveUser, new Date()));
 
-        Date dueDate = task.isFixedDay() ? calculateNextDueDate(new Date(), task.getReferenceDate(), task.getFrequency()) :  calculateNextDueDate(new Date(), task.getFrequency());
+        Date dueDate = task.isFixedDay()
+                ? calculateNextDueDate(new Date(), task.getReferenceDate(), task.getFrequency())
+                : calculateNextDueDate(new Date(), task.getFrequency());
         task.setDueDate(dueDate);
 
         StreamUtils.ofNullable(keyRepository.findAllActivatedTrue())
-                .forEach(key -> blindBoxService.grantKeyToUser(user.getId(), key.getId(), 1));
+                .forEach(key -> blindBoxService.grantKeyToUser(effectiveUser.getId(), key.getId(), 1));
 
         return new TaskDto(taskRepository.save(task));
     }
@@ -271,32 +284,52 @@ public class TaskService implements IGenericService<Task, TaskDto> {
     }
     @Transactional
     public TaskDto claimTask(Long taskId, CTMUser user) {
-        Task task = taskRepository.findByIdAndHouseholdId(taskId, user.getHousehold().getId())
+        return claimTask(taskId, user, null);
+    }
+
+    @Transactional
+    public TaskDto claimTask(Long taskId, CTMUser actor, Long targetUserId) {
+        Task task = taskRepository.findByIdAndHouseholdId(taskId, actor.getHousehold().getId())
                 .orElseThrow(() -> new NoSuchElementException("Task not found"));
 
-        if (task.getAssignee() != null) {
+        CTMUser effectiveClaimant = resolveHouseholdTargetMember(actor, targetUserId);
+        boolean assigningSomeoneElse = !effectiveClaimant.getId().equals(actor.getId());
+
+        if (targetUserId == null && task.getAssignee() != null) {
             throw new IllegalArgumentException("Task is already permanently assigned");
         }
 
-        task.setClaimedBy(user);
+        if (task.getAssignee() != null && task.getAssignee().getId().equals(effectiveClaimant.getId())) {
+            task.setClaimedBy(null);
+        } else {
+            task.setClaimedBy(effectiveClaimant);
+        }
         Task savedTask = taskRepository.save(task);
 
-        // --- NEW: Notify the rest of the household ---
-        Household household = householdRepository.findById(user.getHousehold().getId()).orElse(null);
+        Household household = householdRepository.findById(actor.getHousehold().getId()).orElse(null);
         if (household != null && household.getUsers() != null) {
-            String title = "Tâche prise en charge 🙋";
-            String body = user.getName() + " s'occupe de : " + task.getTitle();
+            String title = assigningSomeoneElse ? "Tâche assignée pour cette fois 🙋" : "Tâche prise en charge 🙋";
+            String body = assigningSomeoneElse
+                    ? actor.getName() + " a assigné à " + effectiveClaimant.getName() + " : " + task.getTitle()
+                    : actor.getName() + " s'occupe de : " + task.getTitle();
 
-            // Loop through users, filter out the person who claimed it, and notify the rest
             household.getUsers().stream()
-                    .filter(member -> !member.getId().equals(user.getId()))
-                    .forEach(member -> {
-                        // Using your existing pushNotificationService
-                        pushNotificationService.sendNotificationToUser(member, title, body);
-                    });
+                    .filter(member -> !member.getId().equals(actor.getId()))
+                    .forEach(member -> pushNotificationService.sendNotificationToUser(member, title, body));
         }
 
         return new TaskDto(savedTask);
+    }
+
+    private CTMUser resolveHouseholdTargetMember(CTMUser actor, Long targetUserId) {
+        if (actor == null || actor.getHousehold() == null) {
+            throw new AccessDeniedException("User does not belong to a household");
+        }
+        if (targetUserId == null || targetUserId.equals(actor.getId())) {
+            return actor;
+        }
+        return ctmUserRepository.findByIdAndHouseholdId(targetUserId, actor.getHousehold().getId())
+                .orElseThrow(() -> new AccessDeniedException("Target user does not belong to the same household"));
     }
 
     @Transactional

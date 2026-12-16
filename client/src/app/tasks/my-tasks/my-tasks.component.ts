@@ -17,7 +17,11 @@ import confetti from 'canvas-confetti';
 import { TaskHistoryDto } from '../../model/task-history';
 import { ProcedureExecutionComponent } from '../procedure-execution/procedure-execution.component';
 import { DialogService } from 'primeng/dynamicdialog';
+import { Capacitor } from '@capacitor/core';
+import { Haptics, ImpactStyle } from '@capacitor/haptics';
+import { HoldClickDirective } from './hold-click.directive';
 import {
+  effectiveTaskOwnerId,
   filterDashboardTasks,
   formatTaskFrequency,
   formatTaskRoom,
@@ -34,6 +38,7 @@ import {
     CommonModule,
     FormsModule,
     ReactiveFormsModule,
+    HoldClickDirective,
   ],
   templateUrl: './my-tasks.component.html',
   styleUrl: './my-tasks.component.css',
@@ -52,6 +57,12 @@ export class MyTasksComponent implements OnInit {
   formGroup!: FormGroup;
   searchQuery = '';
   quickFilter: TaskQuickFilter = 'ALL';
+
+  // Hold-to-act member picker & action menu state
+  holdDialogVisible = false;
+  holdTask: Task | null = null;
+  holdSelectedMember: HouseholdMember | null = null;
+  holdActionLoading = false;
 
   get filteredTasks(): Task[] {
     return filterDashboardTasks(
@@ -72,11 +83,7 @@ export class MyTasksComponent implements OnInit {
 
   get myTasksCount(): number {
     const id = this.selectedAssignee?.id;
-    return this.tasks.filter(
-      (t) =>
-        (t.assignee?.id != null && t.assignee.id === id) ||
-        (!t.assignee && t.claimedBy?.id != null && t.claimedBy.id === id)
-    ).length;
+    return this.tasks.filter((t) => effectiveTaskOwnerId(t) === id).length;
   }
 
   get availableTasksCount(): number {
@@ -297,6 +304,104 @@ export class MyTasksComponent implements OnInit {
         detail: 'La tâche est de nouveau disponible pour tous.',
       });
       this.loadDashboardTasks();
+    });
+  }
+
+  onTaskHold(task: Task): void {
+    if (this.householdMembers.length === 0) return;
+    if (Capacitor.isNativePlatform()) {
+      void Haptics.impact({ style: ImpactStyle.Medium }).catch(() => {});
+    }
+    this.holdTask = task;
+    this.holdSelectedMember = null;
+    this.holdActionLoading = false;
+    this.holdDialogVisible = true;
+  }
+
+  selectHoldMember(member: HouseholdMember): void {
+    if (this.holdActionLoading) return;
+    this.holdSelectedMember = member;
+  }
+
+  clearHoldMember(): void {
+    if (this.holdActionLoading) return;
+    this.holdSelectedMember = null;
+  }
+
+  closeHoldDialog(): void {
+    if (this.holdActionLoading) return;
+    this.holdDialogVisible = false;
+    this.holdTask = null;
+    this.holdSelectedMember = null;
+  }
+
+  completeHoldTaskForMember(): void {
+    const task = this.holdTask;
+    const member = this.holdSelectedMember;
+    if (!task?.id || !member?.id || this.holdActionLoading) return;
+
+    this.holdActionLoading = true;
+    this.taskService.completeTask(task.id, member.id).subscribe({
+      next: () => {
+        this.holdActionLoading = false;
+        this.holdDialogVisible = false;
+        this.holdTask = null;
+        this.holdSelectedMember = null;
+
+        confetti({
+          particleCount: 150,
+          spread: 80,
+          origin: { y: 0.6 },
+          colors: ['#22c55e', '#3b82f6', '#f59e0b', '#ec4899'],
+        });
+
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Bravo!',
+          detail: `Tâche complétée au nom de ${member.name} !`,
+        });
+        this.loadDashboardTasks();
+        this.taskCompleteEmitter.emit(task.id);
+      },
+      error: () => {
+        this.holdActionLoading = false;
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur',
+          detail: `Impossible de compléter la tâche au nom de ${member.name}.`,
+        });
+      },
+    });
+  }
+
+  assignHoldTaskForOnce(): void {
+    const task = this.holdTask;
+    const member = this.holdSelectedMember;
+    if (!task?.id || !member?.id || this.holdActionLoading) return;
+
+    this.holdActionLoading = true;
+    this.taskService.claimTask(task.id, member.id).subscribe({
+      next: () => {
+        this.holdActionLoading = false;
+        this.holdDialogVisible = false;
+        this.holdTask = null;
+        this.holdSelectedMember = null;
+
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Assignée pour cette fois',
+          detail: `${member.name} a été assigné(e) à « ${task.title} » pour cette fois.`,
+        });
+        this.loadDashboardTasks();
+      },
+      error: () => {
+        this.holdActionLoading = false;
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Erreur',
+          detail: `Impossible d'assigner la tâche à ${member.name}.`,
+        });
+      },
     });
   }
 }

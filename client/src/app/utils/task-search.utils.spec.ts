@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Frequency, Room, Task } from '../model/task';
 import {
+  effectiveTaskOwnerId,
   filterDashboardTasks,
   formatTaskRoom,
   isTaskDueToday,
@@ -63,5 +64,17 @@ describe('task-search.utils', () => {
     expect(isTaskOverdue(sampleTasks[0].dueDate, refNow)).toBe(true);
     expect(isTaskDueToday(sampleTasks[1].dueDate, refNow)).toBe(true);
     expect(formatTaskRoom(Room.KITCHEN)).toBe('Cuisine');
+  });
+
+  it('gives one-time claimedBy precedence over permanent assignee in effective owner', () => {
+    const reassignedOnce: Task = {
+      id: 4,
+      title: 'Sortir le recyclage',
+      assignee: { id: 10, name: 'Félix' } as any,
+      claimedBy: { id: 20, name: 'Alex' } as any,
+    };
+    expect(effectiveTaskOwnerId(reassignedOnce)).toBe(20);
+    expect(filterDashboardTasks([reassignedOnce], '', 'MINE', 20, refNow).map((t) => t.id)).toEqual([4]);
+    expect(filterDashboardTasks([reassignedOnce], '', 'MINE', 10, refNow)).toEqual([]);
   });
 });

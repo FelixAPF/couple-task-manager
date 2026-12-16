@@ -37,8 +37,9 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
 
     @Query("SELECT t FROM Task t " +
             "LEFT JOIN t.assignee a " +
+            "LEFT JOIN t.claimedBy c " +
             "WHERE t.household.id = :householdId " +
-            "AND (a.id = :userId OR a IS NULL) " +
+            "AND (c.id = :userId OR a IS NULL OR (c IS NULL AND a.id = :userId)) " +
             "AND t.dueDate <= :maxDueDate")
     List<Task> findDashboardTasksWithHorizon(
             @Param("householdId") Long householdId,

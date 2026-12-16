@@ -49,8 +49,11 @@ public class TaskController extends GenericController<Task, TaskDto, TaskService
     }
 
     @PostMapping("/{taskId}/claim")
-    public TaskDto claimTask(@PathVariable Long taskId, @AuthenticationPrincipal UserDetails userDetails) {
-        return service.claimTask(taskId, (CTMUser) userDetails);
+    public TaskDto claimTask(
+            @PathVariable Long taskId,
+            @RequestParam(value = "targetUserId", required = false) Long targetUserId,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        return service.claimTask(taskId, (CTMUser) userDetails, targetUserId);
     }
 
     @PostMapping("/{taskId}/unclaim")
@@ -69,8 +72,11 @@ public class TaskController extends GenericController<Task, TaskDto, TaskService
     }
 
     @PostMapping("/{taskId}/complete")
-    public TaskDto completeTask(@PathVariable Long taskId, @AuthenticationPrincipal UserDetails userDetails) {
-        return service.completeTask(taskId, (CTMUser) userDetails);
+    public TaskDto completeTask(
+            @PathVariable Long taskId,
+            @RequestParam(value = "targetUserId", required = false) Long targetUserId,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        return service.completeTask(taskId, (CTMUser) userDetails, targetUserId);
     }
 
     @PostMapping("/{taskId}/skip")

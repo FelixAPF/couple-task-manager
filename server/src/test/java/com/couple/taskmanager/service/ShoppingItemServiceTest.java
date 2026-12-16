@@ -63,6 +63,25 @@ class ShoppingItemServiceTest {
         assertEquals(0L, service.applyChange(change, user));
     }
 
+    @Test
+    void assigningStoreMergesMatchingRowAndReturnsItsId() {
+        var item = new ShoppingItem(10L,"Lait",false,Store.MAXI,ItemType.GROCERY,1.0,
+                ShoppingPeriod.CURRENT,"2%",household);
+        var other = new ShoppingItem(11L,"Lait",false,Store.SUPER_C,ItemType.GROCERY,2.0,
+                ShoppingPeriod.CURRENT,null,household);
+        when(householdRepository.lockForShopping(42L)).thenReturn(Optional.of(household));
+        when(repository.findByIdAndHouseholdId(10L,42L)).thenReturn(Optional.of(item));
+        when(repository.findAllNotBoughtByHouseholdIdAndPeriod(42L,ShoppingPeriod.CURRENT))
+                .thenReturn(java.util.List.of(item,other));
+        var change = new ShoppingItemService.Change(java.util.UUID.randomUUID(),42L,1L,
+                ShoppingItemService.Action.STORE,10L,null,Store.SUPER_C,null,null);
+        assertEquals(11L, service.applyChange(change,user));
+        assertEquals(3.0, other.getQuantity());
+        assertEquals("2%", other.getNote());
+        assertEquals(false, other.getBought());
+        verify(repository).delete(item);
+    }
+
     @InjectMocks
     private ShoppingItemService service;
 

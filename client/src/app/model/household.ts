@@ -1,3 +1,6 @@
+export type GroceryChain = 'maxi' | 'metro' | 'superc' | 'iga';
+export type GroceryPreferences = { postal?: string } & Partial<Record<GroceryChain, string>>;
+
 export type GroceryBatchPeriodMode = 'CURRENT_WEEK' | 'AUTO_SPLIT';
 
 export interface Household {
@@ -15,6 +18,7 @@ export interface Household {
     enableMeal: boolean;
     enableTasks: boolean;
     enableShoppingList: boolean;
+    groceryPreferences?: GroceryPreferences;
     groceryBatchPeriodMode?: GroceryBatchPeriodMode;
     wishList: Item[];
     toDoList: ToDoItem[];
@@ -65,6 +69,7 @@ export interface UpdateHouseholdSettings {
     enableWaysToCare?: boolean;
     enableToDoList?: boolean;
     name?: string;
+    groceryPreferences?: GroceryPreferences;
     groceryBatchPeriodMode?: GroceryBatchPeriodMode;
 }
 

@@ -33,12 +33,14 @@ public class HouseholdDto {
     private Boolean enableTasks = true;
     private Boolean enableShoppingList = true;
     private String groceryBatchPeriodMode;
+    private com.couple.taskmanager.model.GroceryPreferences groceryPreferences;
 
 
     private HouseholdMemberDto currentUser;
 
     public HouseholdDto(Household household) {
         this.id = household.getId();
+        this.groceryPreferences = household.getGroceryPreferences();
         this.name = household.getName();
         this.householdJoinKey = household.getHouseholdJoinKey();
         this.members = StreamUtils.mapToList(household.getUsers(), HouseholdMemberDto::new);

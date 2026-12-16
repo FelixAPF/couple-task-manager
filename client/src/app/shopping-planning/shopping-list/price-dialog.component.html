@@ -1,6 +1,13 @@
 <p-dialog header="Comparer les prix" [visible]="visible" (visibleChange)="!$event && close()"
   [modal]="true" [draggable]="false" [resizable]="false" [dismissableMask]="true"
   [style]="{ width: '32rem', maxWidth: '96vw', maxHeight: '90dvh' }">
+  <button type="button" class="mb-3 text-sm font-bold text-primary-700 dark:text-primary-300"
+    (click)="configuring.set(!configuring())">
+    <i class="pi pi-map-marker"></i> {{ configuring() ? 'Retour aux prix' : 'Mes magasins' }}
+  </button>
+  @if (configuring()) {
+    <app-grocery-preferences (saved)="search()" />
+  } @else {
   <form (ngSubmit)="search()" class="flex items-center gap-2 mb-2">
     <input [(ngModel)]="term" name="term" maxlength="90" aria-label="Produit à comparer"
       class="min-w-0 flex-1 rounded-xl border border-surface-300 dark:border-surface-600 bg-transparent px-3 py-2.5 text-base font-semibold">
@@ -9,7 +16,10 @@
       <i class="pi pi-search"></i>
     </button>
   </form>
-  <p class="text-xs text-surface-500 dark:text-surface-400 mb-4">Précisez le produit sans modifier votre liste. Les prix varient selon la succursale.</p>
+  <p class="text-xs text-surface-500 dark:text-surface-400 mb-4">Précisez le produit sans modifier votre liste. Les prix varient selon la succursale. Choisir un magasin déplace uniquement l’article de la liste.</p>
+  @if (notices[result()?.reefStatus ?? '']; as notice) {
+    <p class="text-sm rounded-lg p-2 mb-2 bg-surface-100 dark:bg-surface-800">{{ notice }}</p>
+  }
   <div aria-live="polite" class="text-sm">
     @if (status() === 'loading') {
       <div class="flex items-center gap-2 py-4"><i class="pi pi-spin pi-spinner"></i> Recherche en cours…</div>
@@ -30,15 +40,23 @@
       }
       @for (row of group.rows; track row.offer.link + '|' + $index) {
         @let item = row.offer;
+        <article class="rounded-2xl p-3 mt-2 border border-surface-200 dark:border-surface-700 hover:border-emerald-500">
         <a [href]="item.link" (click)="visit($event, item.link)" target="_blank" rel="noopener noreferrer"
-          class="block rounded-2xl p-3 mt-2 border border-surface-200 dark:border-surface-700 hover:border-emerald-500">
+          class="flow-root">
+          @if (item.product?.image; as image) {
+            <img [src]="image" alt="" width="64" height="64" loading="lazy" referrerpolicy="no-referrer"
+              (error)="$any($event.target).hidden = true" class="float-left object-contain rounded-lg mr-3 mb-2 bg-white">
+          }
           <div class="flex items-start justify-between gap-2">
             <span class="font-bold">{{ stores[item.store] }}</span>
             @if (item.price != null) {
+              @if (item.price && item.product?.regularPrice; as regular) {
+                <s class="text-sm ml-auto">{{ regular | currency:'CAD':'symbol-narrow' }}</s>
+              }
               <strong class="whitespace-nowrap tabular-nums">{{ item.price | currency:'CAD':'symbol-narrow' }}</strong>
             }
           </div>
-          <div class="text-sm">{{ item.name }} {{ item.size }}</div>
+          <div class="text-sm"><b>{{ item.product?.brand }}</b> {{ item.name }} {{ item.size }}</div>
           @if (row.cost !== null) {
             <div class="text-sm mt-1 font-semibold text-emerald-700 dark:text-emerald-300">
               {{ row.cost | currency:'CAD':'symbol-narrow':'1.2-3' }} / {{ group.unit }}
@@ -47,16 +65,31 @@
           }
           @if (item.terms) { <p class="text-sm my-1">{{ item.terms }}</p> }
           <div class="text-xs text-surface-500 dark:text-surface-400 my-1">
-            @if (item.validTo) {
+            @if (item.product) {
+              ReefAPI · {{ item.region }} · {{ item.observedAt | date:'d MMM, HH:mm' }}
+              @if (item.validTo) { · Fin le {{ item.validTo | date:'d MMM y' }} }
+            } @else if (item.validTo) {
               Flipp · {{ item.region }} · Fin le {{ item.validTo | date:'d MMM y, HH:mm' }}
             } @else {
               Épiceries.ca · Relevé du {{ item.observedAt | date:'d MMM y' }}
             }
           </div>
           <span class="inline-flex items-center gap-2 mt-1 text-sm font-bold text-primary-600 dark:text-primary-300">
-            Voir le produit <i class="pi pi-external-link text-xs"></i>
+            {{ item.link.includes('flipp.com/') ? 'Voir la circulaire' : 'Voir le produit' }} <i class="pi pi-external-link text-xs"></i>
           </span>
         </a>
+        @if (this.item && item.price && targets[item.store]) {
+          @if (this.item.store === targets[item.store]) {
+            <p class="text-xs font-semibold mt-2">Déjà sur la liste de {{ stores[item.store] }}</p>
+          } @else {
+            <button type="button" (click)="choose(targets[item.store])"
+              class="w-full rounded-xl text-sm font-bold py-2 mt-2 bg-surface-100 dark:bg-surface-800"
+              [class.!bg-emerald-700]="group.compare && $first" [class.!text-white]="group.compare && $first">
+              Choisir {{ stores[item.store] }} pour {{ this.item.name }}
+            </button>
+          }
+        }
+        </article>
       }
     </section>
   }
@@ -72,5 +105,6 @@
     </div>
     <p class="mt-4 text-xs text-surface-500 dark:text-surface-400">Circulaires locales via Flipp et liens directs vers les bannières du Québec.
       Vérifiez la marque, le format et les dates de validité sur la page du marchand.</p>
+  }
   }
 </p-dialog>

@@ -6,6 +6,7 @@ import com.couple.taskmanager.model.dto.GrocerySuggestionDto;
 import com.couple.taskmanager.model.dto.ShoppingItemDto;
 import com.couple.taskmanager.service.ShoppingItemService;
 import com.couple.taskmanager.service.GroceryPriceService;
+import com.couple.taskmanager.service.ReefPriceSource;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
@@ -18,11 +19,19 @@ public class ShoppingItemController extends GenericController<ShoppingItem, Shop
     @org.springframework.beans.factory.annotation.Autowired
     private GroceryPriceService groceryPrices;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private ReefPriceSource reef;
+
+    @PostMapping("/branches")
+    public ReefPriceSource.Batch<ReefPriceSource.Branch> branches(@RequestBody PriceQuery query) {
+        return reef.branches(query.name());
+    }
+
     public record PriceQuery(String name) {}
 
     @PostMapping("/prices")
-    public GroceryPriceService.Result prices(@RequestBody PriceQuery query) {
-        return groceryPrices.compare(query.name());
+    public GroceryPriceService.Result prices(@RequestBody PriceQuery query, @AuthenticationPrincipal CTMUser user) {
+        return groceryPrices.compare(query.name(), user.getHousehold().getGroceryPreferences());
     }
 
     @PostMapping("/changes")

@@ -2,8 +2,11 @@ import '@angular/compiler';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Subject } from 'rxjs';
-import { Offer, priceGroups, PriceResult, retailerSearches } from './price-comparison';
+import { Offer, comparisonSections, priceGroups, PriceResult, retailerSearches } from './price-comparison';
 import { ShoppingService } from '../../service/shopping.service';
+import { of } from 'rxjs';
+import { GroceryPreferencesComponent } from './grocery-preferences.component';
+import { HouseholdService } from '../../service/household.service';
 import { PriceDialogComponent } from './price-dialog.component';
 
 const now = Date.now();
@@ -59,4 +62,33 @@ it('discards old responses when switching items, closing or opening offline', ()
     expect(dialog.status()).toBe('offline');
     expect(comparePrices).toHaveBeenCalledTimes(2);
   } finally { dialog.ngOnDestroy(); }
+});
+
+it('identifies equal packs by UPC across stores and separates lower unit costs', () => {
+  const product = { upc: '059749894784', brand: 'Selection', branchId: '6131', image: '', regularPrice: null };
+  const butter = { ...item, product };
+  const second = { ...butter, price: 3, store: 'superc', size: '0.25 kg' };
+  const sections = comparisonSections([butter, second, { ...item, price: 5, size: '500 g' }], now);
+  expect(sections[0].label).toContain('Même produit');
+  expect(sections[0].rows[0].offer.store).toBe('superc');
+  expect(sections[1].label).toContain('moins chères');
+  expect(comparisonSections([butter, { ...second, size: '500 g' }], now)[0].label).toBe('Prix par 100 g');
+});
+
+it('saves a Québec postal code without losing the leading zero in an IGA store number', () => {
+  const updateHouseholdSettings = vi.fn(() => of({}));
+  const injector = Injector.create({ providers: [
+    { provide: ShoppingService, useValue: {} },
+    { provide: HouseholdService, useValue: { getCurrentHousehold: () => ({}), updateHouseholdSettings } },
+  ] });
+  const settings = runInInjectionContext(injector, () => new GroceryPreferencesComponent());
+  settings.prefs.postal = 'g6w 2s6';
+  settings.prefs.iga = '0444';
+  settings.save();
+  expect(updateHouseholdSettings).toHaveBeenCalledWith({
+    groceryPreferences: { postal: 'G6W2S6', iga: '0444', maxi: '', metro: '', superc: '' },
+  });
+  settings.prefs.postal = 'not valid';
+  settings.save();
+  expect(updateHouseholdSettings).toHaveBeenCalledTimes(1);
 });

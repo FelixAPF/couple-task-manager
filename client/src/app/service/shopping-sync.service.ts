@@ -101,8 +101,10 @@ export class ShoppingSyncService {
     return this.enqueue({ action: 'ADD', id, name, store, quantity, period }, [...this.items(), { ...item, id }]);
   }
 
-  edit(id: number, change: Pick<ShoppingChange, 'action' | 'quantity' | 'period'>) {
+  edit(id: number, change: Pick<ShoppingChange, 'action' | 'quantity' | 'period' | 'store'>) {
+    if (!this.items().some(i => i.id === id) || (change.action === 'STORE' && !change.store)) return false;
     const items = this.items().map(i => {
+      if (i.id === id && change.action === 'STORE' && change.store) return { ...i, store: change.store };
       if (i.id !== id) return i;
       if (change.action === 'MOVE') return { ...i, period: change.period };
       if (change.action === 'BUY') return { ...i, bought: true };

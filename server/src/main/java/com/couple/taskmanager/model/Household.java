@@ -41,6 +41,8 @@ public class Household {
 
     @Column(name = "grocery_batch_period_mode")
     private String groceryBatchPeriodMode = "CURRENT_WEEK";
+    @Embedded
+    private GroceryPreferences groceryPreferences;
 
     @OneToMany
     @JsonManagedReference("household-way-to-care")

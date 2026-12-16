@@ -61,6 +61,16 @@ export class ShoppingListComponent implements OnInit {
   readonly canMerge = computed(() => this.sync.ready() && !this.sync.busy() && !this.sync.offline()
     && !this.sync.failed() && !this.sync.pending() && !this.isMerging());
   isMerging = signal(false);
+
+  readonly assignStore = (item: ShoppingItem, store: Store) => {
+    const current = this.sync.items().find(i => i.id === item.id);
+    const accepted = !this.isMerging() && current?.name === item.name && !current.bought &&
+      current.store === item.store && this.sync.edit(item.id, { action: 'STORE', store });
+    this.messageService.add(accepted
+      ? { severity: 'success', summary: item.name + ' → ' + this.formatStoreName(store) }
+      : { severity: 'warn', summary: 'Liste modifiée ou indisponible. Rouvrez les prix.' });
+    return !!accepted;
+  };
   activePeriod = signal<ShoppingPeriod>(ShoppingPeriod.CURRENT);
   storeOptions: SelectItem[] = [];
   suggestions = signal<GrocerySuggestion[]>([]);

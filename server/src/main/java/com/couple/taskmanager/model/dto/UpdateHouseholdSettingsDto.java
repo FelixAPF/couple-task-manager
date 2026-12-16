@@ -14,5 +14,6 @@ public class UpdateHouseholdSettingsDto {
     private Boolean enableTasks;
     private Boolean enableShoppingList;
     private String groceryBatchPeriodMode;
+    private com.couple.taskmanager.model.GroceryPreferences groceryPreferences;
 
 }

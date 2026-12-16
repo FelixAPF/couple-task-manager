@@ -8,7 +8,7 @@ import { GrocerySuggestion, ShoppingItem, ShoppingPeriod, Store } from '../model
 export interface ShoppingChange {
   key: string;
   id: number;
-  action: 'ADD' | 'BUY' | 'QUANTITY' | 'MOVE';
+  action: 'ADD' | 'BUY' | 'QUANTITY' | 'MOVE' | 'STORE';
   name?: string;
   store?: Store;
   quantity?: number;
@@ -22,6 +22,11 @@ export class ShoppingService {
   readonly baseUrl: string = `${environment.apiUrl}shopping-list`;
   constructor(private http: HttpClient) { }
 
+
+  findBranches(name: string) {
+    return this.http.post<{ items: { store: string; id: string; label: string }[]; status: string }>(
+      this.baseUrl + '/branches', { name });
+  }
 
   comparePrices(name: string) {
     return this.http.post<PriceResult>(this.baseUrl + '/prices', { name });

@@ -249,7 +249,7 @@
                 </div>
                 <!-- Separate from the purchase target, including on narrow phones. -->
                 <div class="flex items-center gap-2 shrink-0 ml-auto">
-                  <button type="button" (click)="priceDialog.open(item.name)"
+                  <button type="button" (click)="priceDialog.open(item.name, item, assignStore)"
                     class="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-200 px-3 min-h-10 font-bold text-sm cursor-pointer"
                     [attr.aria-label]="'Comparer les prix pour ' + item.name" aria-haspopup="dialog">
                     <i class="pi pi-tag"></i> Prix

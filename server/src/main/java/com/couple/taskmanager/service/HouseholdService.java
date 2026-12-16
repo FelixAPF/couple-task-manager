@@ -333,6 +333,11 @@ public class HouseholdService {
         if(newEnableShoppingList != null && !newEnableShoppingList.equals(household.getEnableShoppingList())){
             household.setEnableShoppingList(newEnableShoppingList);
         }
+        var preferences = updateHouseholdSettingsDto.getGroceryPreferences();
+        if (preferences != null) {
+            preferences.validate();
+            household.setGroceryPreferences(preferences);
+        }
         String newGroceryMode = updateHouseholdSettingsDto.getGroceryBatchPeriodMode();
         if (newGroceryMode != null && ("CURRENT_WEEK".equals(newGroceryMode) || "AUTO_SPLIT".equals(newGroceryMode))) {
             household.setGroceryBatchPeriodMode(newGroceryMode);

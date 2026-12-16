@@ -8,9 +8,12 @@ export interface Offer {
   validTo: string | null;
   terms: string;
   region: string;
+  product?: {
+    brand: string; image: string; upc: string; branchId: string; regularPrice: number | null;
+  } | null;
 }
 
-export interface PriceResult { offers: Offer[]; unavailable: boolean }
+export interface PriceResult { reefStatus?: string; offers: Offer[]; unavailable: boolean }
 
 export const stores: Record<string, string> = {
   maxi: 'Maxi', metro: 'Metro', iga: 'IGA', superc: 'Super C', provigo: 'Provigo', walmart: 'Walmart',
@@ -51,11 +54,11 @@ export function priceGroups(offers: Offer[], now = Date.now()) {
   for (const offer of offers) {
     if (offer.validTo && !(Date.parse(offer.validTo) > now)) continue;
     const elapsed = now - Date.parse(offer.observedAt ?? '');
-    const priced = offer.price != null && offer.price > 0 &&
-      (offer.validTo || (elapsed >= 0 && elapsed <= 7 * 86400000));
+    const recent = elapsed >= 0 && elapsed <= (offer.product ? 1 : 7) * 86400000;
+    const priced = offer.price != null && offer.price > 0 && (recent || (!offer.product && !!offer.validTo));
     const metric = priced ? comparable(offer) : null;
     const label = !priced ? 'Prix à vérifier' : metric ? 'Prix par ' + metric.unit :
-      offer.validTo ? 'Circulaires en vigueur' : 'Autres formats';
+      offer.validTo && !offer.product ? 'Circulaires en vigueur' : 'Autres formats';
     const rows = groups.get(label) ?? [];
     rows.push({ offer: priced ? offer : { ...offer, price: null }, cost: metric?.cost ?? null });
     groups.set(label, rows);
@@ -67,4 +70,36 @@ export function priceGroups(offers: Offer[], now = Date.now()) {
       rows.sort((a, b) => (a.cost ?? 0) - (b.cost ?? 0));
       return { label, unit: label.replace('Prix par ', ''), rows, compare: rows.length > 1 && rows[0].cost !== null };
     });
+}
+
+// An exact match means the same packaged item across stores, not an inferred brand for a generic list entry.
+export function comparisonSections(offers: Offer[], now: number) {
+  return priceGroups(offers, now).flatMap(group => {
+    if (group.rows[0].cost === null) return [group];
+    const byCode = new Map<string, typeof group.rows>();
+    for (const row of group.rows) {
+      const code = row.offer.product?.upc;
+      if (!code || !/^\d{12,14}$/.test(code) || row.offer.terms) continue;
+      const key = code.padStart(14, '0');
+      const rows = byCode.get(key) ?? [];
+      rows.push(row);
+      byCode.set(key, rows);
+    }
+    const identical = [...byCode].filter(([, rows]) =>
+      new Set(rows.map(r => r.offer.store)).size > 1 &&
+      new Set(rows.map(r => Math.round(r.offer.price! * 100 / r.cost! * 1000))).size === 1);
+    if (!identical.length) return [group];
+    const matched = new Set(identical.flatMap(([, rows]) => rows));
+    const best = Math.min(...identical.map(([, rows]) => rows[0].cost!));
+    const other = group.rows.filter(r => !matched.has(r));
+    const sections = identical.map(([code, rows]) => ({
+      ...group, rows, label: 'Même produit · ' + code + ' · ' + group.unit,
+    }));
+    for (const cheaper of [true, false]) {
+      const rows = other.filter(row => (row.cost! < best) === cheaper);
+      const label = (cheaper ? 'Alternatives moins chères par ' : 'Autres choix par ') + group.unit;
+      if (rows.length) sections.push({ ...group, rows, label, compare: false });
+    }
+    return sections;
+  });
 }

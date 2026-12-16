@@ -40,6 +40,7 @@ public class FlyerPriceSource {
                 .requestFactory(factory).build();
     }
 
+    public boolean covers(String code) { return postal.replace(" ", "").equalsIgnoreCase(code); }
     public String region() { return region; }
 
     @PostConstruct

@@ -83,6 +83,11 @@ public class BackflippPriceSource {
                 .build();
     }
 
+    public List<Entry> lookup(String query, String householdPostal) {
+        if (householdPostal == null || householdPostal.isBlank()) return lookup(query);
+        return new BackflippPriceSource(client, clock, householdPostal, householdPostal.substring(0, 3)).lookup(query);
+    }
+
     public List<Entry> lookup(String query) {
         if (query == null || query.strip().length() < 2) return List.of();
         JsonNode searchJson = client.get()

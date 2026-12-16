@@ -39,14 +39,16 @@ it('restores offline edits, remaps temporary IDs and replays in order on reconne
   sync.add(milk);
   sync.edit(-1, { action: 'QUANTITY', quantity: 1 });
   sync.edit(-1, { action: 'MOVE', period: ShoppingPeriod.UPCOMING });
+  sync.edit(-1, { action: 'STORE', store: Store.SUPER_C });
   const restored = create();
+  expect(restored.items()[0].store).toBe(Store.SUPER_C);
   expect(restored.items()[0]).toMatchObject({ quantity: 2, period: ShoppingPeriod.UPCOMING });
   restored.edit(-1, { action: 'BUY' });
   expect(restored.items()).toEqual([]);
   expect(api.applyChange).not.toHaveBeenCalled();
   network.onLine = true;
   await restored.sync();
-  for (const [index, action] of ['ADD', 'QUANTITY', 'MOVE', 'BUY'].entries()) {
+  for (const [index, action] of ['ADD', 'QUANTITY', 'MOVE', 'STORE', 'BUY'].entries()) {
     expect(api.applyChange).toHaveBeenNthCalledWith(index + 1,
       expect.objectContaining({ action, id: index ? 42 : -1 }), 9, 1);
   }

@@ -27,7 +27,7 @@ public class ShoppingItemService implements IGenericService<ShoppingItem, Shoppi
     @Autowired
     ShoppingReceiptRepository receipts;
 
-    public enum Action { ADD, MOVE, QUANTITY, BUY }
+    public enum Action { ADD, MOVE, QUANTITY, BUY, STORE }
     public record Change(UUID key, Long householdId, Long memberId, Action action, Long id,
                          String name, Store store, Double quantity, ShoppingPeriod period) {}
 
@@ -60,6 +60,24 @@ public class ShoppingItemService implements IGenericService<ShoppingItem, Shoppi
             } else {
                 result = item.getId();
                 switch (change.action()) {
+                    case STORE -> {
+                        Store target = Objects.requireNonNull(change.store(), "Missing store");
+                        if (target == item.getStore()) break;
+                        var period = item.getPeriod() == null ? ShoppingPeriod.CURRENT : item.getPeriod();
+                        var candidates = repository.findAllNotBoughtByHouseholdIdAndPeriod(householdId, period);
+                        var existing = candidates.stream().filter(i -> i.getStore() == target
+                                && GroceryNameNormalizer.toNormalizedKey(i.getName()).equals(
+                                   GroceryNameNormalizer.toNormalizedKey(item.getName()))).findFirst();
+                        if (existing.isEmpty()) item.setStore(target);
+                        else {
+                            var other = existing.get();
+                            other.setQuantity(Objects.requireNonNullElse(other.getQuantity(), 1.0)
+                                    + Objects.requireNonNullElse(item.getQuantity(), 1.0));
+                            other.setNote(mergeNotes(other.getNote(), item.getNote()));
+                            result = other.getId();
+                            repository.delete(item);
+                        }
+                    }
                     case BUY -> item.setBought(true);
                     case MOVE -> result = movePeriod(item.getId(), change.period(), user).getId();
                     case QUANTITY -> {

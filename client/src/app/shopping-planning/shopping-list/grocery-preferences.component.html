@@ -1,0 +1,38 @@
+<fieldset [disabled]="busy()" class="grid gap-3 text-sm min-w-0">
+  <legend class="font-bold text-base mb-2">Magasins du foyer</legend>
+  <label>Code postal pour les circulaires
+    <input [(ngModel)]="prefs.postal" placeholder="G6W 2S6" maxlength="7" autocomplete="postal-code"
+      class="block w-full border rounded-lg p-2 bg-transparent mt-1">
+  </label>
+  <label>Ville à rechercher (recommandée pour IGA)
+    <input [(ngModel)]="city" placeholder="Sinon, les trois premiers caractères du code postal"
+      maxlength="55" class="block w-full border rounded-lg p-2 bg-transparent mt-1">
+  </label>
+  <button type="button" class="rounded-xl bg-surface-100 dark:bg-surface-800 p-3 font-semibold disabled:opacity-50"
+    [disabled]="!city.trim() && !prefs.postal?.trim()" (click)="search()">Trouver les succursales</button>
+  <p>Choisissez une succursale par enseigne à comparer. Sans sélection, seules les circulaires et les recherches générales seront disponibles.</p>
+  @for (chain of chains; track chain) {
+    <label class="grid grid-cols-[5rem_1fr] items-center">{{ stores[chain] }}
+      <select [(ngModel)]="prefs[chain]" class="min-w-0 w-full rounded-lg border p-2 bg-surface-0 dark:bg-surface-900">
+        <option value="">Aucune</option>
+        @if (prefs[chain]) { <option [value]="prefs[chain]">Succursale #{{ prefs[chain] }}</option> }
+        @for (branch of options(); track $index) {
+          @if (branch.store === chain) {
+            <option [value]="branch.id">{{ branch.label }} · #{{ branch.id }}</option>
+          }
+        }
+      </select>
+    </label>
+  }
+  <details>
+    <summary>Entrer les numéros manuellement</summary>
+    @for (chain of chains; track chain) {
+      <label class="grid grid-cols-[5rem_1fr] items-center mt-2">{{ stores[chain] }}
+        <input inputmode="numeric" [(ngModel)]="prefs[chain]" [maxlength]="chain === 'iga' ? 4 : 8"
+          class="min-w-0 border p-2 rounded-lg bg-transparent">
+      </label>
+    }
+  </details>
+  <p aria-live="polite">{{ busy() ? 'En cours…' : message() }}</p>
+  <button type="button" (click)="save()" class="rounded-xl p-3 bg-emerald-700 text-white font-semibold">Enregistrer et comparer</button>
+</fieldset>

@@ -291,7 +291,7 @@
 <!-- ========================================================= -->
 <!-- MODAL: ADD / EDIT RARITY                                  -->
 <!-- ========================================================= -->
-<p-dialog [(visible)]="showRarityDialog" [dismissableMask]="true" [modal]="true" header="Rang de Rareté" [style]="{width: '92vw', maxWidth: '440px'}" styleClass="mobile-dialog">
+<p-dialog [(visible)]="showRarityDialog" [dismissableMask]="!savingRarity()" [closable]="!savingRarity()" [closeOnEscape]="!savingRarity()" [modal]="true" header="Rang de Rareté" [style]="{width: '92vw', maxWidth: '440px'}" styleClass="mobile-dialog">
   <div class="dialog-body">
     <div class="input-group">
       <label>Nom du rang</label>
@@ -331,12 +331,19 @@
         <p-inputnumber [(ngModel)]="editingRarity.displayOrder" [min]="1" styleClass="w-full" inputStyleClass="w-full !rounded-2xl font-bold"></p-inputnumber>
       </div>
     </div>
-
-    <div class="dialog-footer">
-      <p-button label="Annuler" (click)="showRarityDialog = false" [text]="true" severity="secondary" styleClass="font-bold"></p-button>
-      <p-button label="Sauvegarder" icon="pi pi-check" (click)="saveRarity()" [rounded]="true" styleClass="font-bold"></p-button>
-    </div>
   </div>
+  <ng-template #footer>
+    <div class="save-footer">
+      @if (raritySaveError()) {
+        <p class="save-error" role="alert">{{ raritySaveError() }}</p>
+      }
+      <div class="dialog-footer">
+        <p-button label="Annuler" (click)="showRarityDialog = false" [disabled]="savingRarity()" [text]="true" severity="secondary" styleClass="font-bold"></p-button>
+        <p-button label="Sauvegarder" icon="pi pi-check" (click)="saveRarity()" [loading]="savingRarity()"
+          [disabled]="savingRarity()" [rounded]="true" styleClass="font-bold"></p-button>
+      </div>
+    </div>
+  </ng-template>
 </p-dialog>
 
 <!-- ========================================================= -->
@@ -377,7 +384,7 @@
 <!-- ========================================================= -->
 <!-- MODAL: ADD / EDIT CARD                                    -->
 <!-- ========================================================= -->
-<p-dialog [(visible)]="showItemDialog" [dismissableMask]="true" [modal]="true" header="Carte de Personnage" [style]="{width: '92vw', maxWidth: '440px'}" styleClass="mobile-dialog">
+<p-dialog [(visible)]="showItemDialog" [dismissableMask]="!savingItem()" [closable]="!savingItem()" [closeOnEscape]="!savingItem()" [modal]="true" header="Carte de Personnage" [style]="{width: '92vw', maxWidth: '440px'}" styleClass="mobile-dialog">
   <div class="dialog-body">
     <div class="grid grid-cols-3 gap-2">
       <div class="col-span-1 input-group">
@@ -386,7 +393,7 @@
       </div>
       <div class="col-span-2 input-group">
         <label>Rareté</label>
-        <p-select [options]="rarities" [(ngModel)]="editingItem.rarity" optionLabel="name" placeholder="Sélectionner" styleClass="w-full !rounded-2xl" appendTo="body"></p-select>
+        <p-select [options]="rarities" [(ngModel)]="editingItem.rarity" optionLabel="name" dataKey="id" placeholder="Sélectionner" styleClass="w-full !rounded-2xl" appendTo="body"></p-select>
       </div>
     </div>
 
@@ -419,7 +426,7 @@
       <!-- Dropdown Surcharge -->
       <p-select [options]="cardOverrideOptions"
         [(ngModel)]="editingItem.overrideEffectType"
-          placeholder="Hériter du rang"
+        placeholder="Hériter du rang"
         optionLabel="label"
         optionValue="value"
         styleClass="w-full !rounded-2xl"
@@ -464,13 +471,20 @@
           </div>
         }
       </div>
-
+  </div>
+  <ng-template #footer>
+    <div class="save-footer">
+      @if (itemSaveError()) {
+        <p class="save-error" role="alert">{{ itemSaveError() }}</p>
+      }
       <div class="dialog-footer">
-        <p-button label="Annuler" (click)="showItemDialog = false" [text]="true" severity="secondary" styleClass="font-bold"></p-button>
-        <p-button label="Sauvegarder" icon="pi pi-check" (click)="saveItem()" [rounded]="true" styleClass="font-bold"></p-button>
+        <p-button label="Annuler" (click)="showItemDialog = false" [disabled]="savingItem()" [text]="true" severity="secondary" styleClass="font-bold"></p-button>
+        <p-button label="Sauvegarder" icon="pi pi-check" (click)="saveItem()" [loading]="savingItem()"
+          [disabled]="savingItem() || isUploadingImage" [rounded]="true" styleClass="font-bold"></p-button>
       </div>
     </div>
-  </p-dialog>
+  </ng-template>
+</p-dialog>
 
   <!-- ========================================================= -->
   <!-- MODAL: ADD KEY & BOX                                      -->

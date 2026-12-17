@@ -1,7 +1,7 @@
 import '@angular/compiler';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { ConfirmationService, MessageService } from 'primeng/api';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { expect, it, vi } from 'vitest';
 import { BlindBoxAdminComponent } from '../../admin/blind-box-admin/blind-box-admin.component';
 import { AdminService } from '../../service/admin.service';
@@ -9,7 +9,7 @@ import { BlindBoxService } from '../../service/blind-box.service';
 import { FileService } from '../../service/file-upload.service';
 import { HouseholdService } from '../../service/household.service';
 import { SoundService } from '../../service/sound.service';
-import type { BlindBoxItem, BlindBoxRarity } from '../../model/blind-box.model';
+import type { BlindBoxItem, BlindBoxRarity, BlindBoxItemSave } from '../../model/blind-box.model';
 import { effectChoices, previewRevealTier, resolveEffects } from './effect-library';
 
 const rarity: BlindBoxRarity = {
@@ -55,8 +55,20 @@ it('previews collection weights once per non-empty rank and respects edits', () 
   expect(previewRevealTier(card, { ...custom, items: [card] })).toBe(1);
 });
 
-it('stages the gallery choice and sends it only on save for ranks and cards', () => {
-  const api = { saveRarity: vi.fn(() => of({})), saveItem: vi.fn(() => of({})) };
+function setupAdmin() {
+  let stored = card;
+  const api = {
+    saveRarity: vi.fn(() => of(rarity)),
+    saveItem: vi.fn((payload: BlindBoxItemSave) => {
+      stored = {
+        ...card,
+        overrideEffectType: payload.overrideEffectType,
+        combineEffects: payload.combineEffects,
+      };
+      return of(stored);
+    }),
+    getAdminCollections: vi.fn(() => of([{ id: 3, name: 'Night', items: [stored] }])),
+  };
   const injector = Injector.create({
     providers: [
       { provide: BlindBoxService, useValue: api },
@@ -68,7 +80,11 @@ it('stages the gallery choice and sends it only on save for ranks and cards', ()
   });
   const admin = runInInjectionContext(injector, () => new BlindBoxAdminComponent());
   vi.spyOn(admin, 'loadAllData').mockImplementation(() => {});
-  vi.spyOn(admin, 'loadCollections').mockImplementation(() => {});
+  return { api, admin };
+}
+
+it('stages the gallery choice and sends it only on save for ranks and cards', () => {
+  const { api, admin } = setupAdmin();
   admin.openEditRarity(rarity);
   admin.openEffectsShowcase('rarity');
   admin.selectShowcaseEffect('BUBBLE_OCEAN');
@@ -94,4 +110,88 @@ it('stages the gallery choice and sends it only on save for ranks and cards', ()
   );
   admin.openPreview(admin.editingItem);
   expect(admin.previewEffects).toEqual([]);
+});
+
+it('saves cherry blossoms without sending the rest of the collection and reopens the saved choice', () => {
+  const { api, admin } = setupAdmin();
+  const collection = {
+    id: 3,
+    name: 'Night',
+    items: [card, { ...card, id: 2, imageUrl: 'large'.repeat(10000) }],
+  };
+  admin.activeCollection = collection;
+  admin.openEditItem(card);
+  admin.openEffectsShowcase('item');
+  admin.selectShowcaseEffect('CHERRY_BLOSSOM');
+  admin.useShowcaseEffect();
+  admin.saveItem();
+  const [payload] = api.saveItem.mock.calls[0];
+  expect(payload).toMatchObject({
+    id: card.id,
+    collection: { id: 3 },
+    rarity: { id: rarity.id },
+    overrideEffectType: 'CHERRY_BLOSSOM',
+    combineEffects: false,
+  });
+  expect(payload.collection).toEqual({ id: 3 });
+  expect(payload.rarity).toEqual({ id: rarity.id });
+  expect(admin.showItemDialog).toBe(false);
+  expect(admin.itemSaveError()).toBe('');
+  admin.openEditItem(admin.activeCollection!.items![0]);
+  expect(admin.editingItem.overrideEffectType).toBe('CHERRY_BLOSSOM');
+  admin.editingItem.overrideEffectType = null;
+  admin.saveItem();
+  expect(api.saveItem.mock.calls[1][0].overrideEffectType).toBeNull();
+});
+
+it('shows a failed save inline, preserves the draft and permits a retry', () => {
+  const { api, admin } = setupAdmin();
+  admin.activeCollection = { id: 3, name: 'Night', items: [card] };
+  admin.openEditItem({ ...card, overrideEffectType: 'CHERRY_BLOSSOM' });
+  const pending = new Subject<BlindBoxItem>();
+  api.saveItem.mockReturnValueOnce(pending);
+  admin.saveItem();
+  admin.saveItem();
+  expect(api.saveItem).toHaveBeenCalledTimes(1);
+  expect(admin.savingItem()).toBe(true);
+  pending.error({ status: 500, error: { message: 'private server detail' } });
+  expect(admin.itemSaveError()).toContain('HTTP 500');
+  expect(admin.itemSaveError()).not.toContain('private server detail');
+  expect(admin.savingItem()).toBe(false);
+  expect(admin.showItemDialog).toBe(true);
+  expect(admin.editingItem.overrideEffectType).toBe('CHERRY_BLOSSOM');
+  admin.saveItem();
+  expect(admin.showItemDialog).toBe(false);
+  expect(admin.itemSaveError()).toBe('');
+});
+
+it('explains missing card fields and unconfirmed effect saves', () => {
+  const { api, admin } = setupAdmin();
+  admin.activeCollection = { id: 3, name: 'Night', items: [card] };
+  admin.openEditItem({ ...card, name: '', overrideEffectType: 'CHERRY_BLOSSOM' });
+  admin.saveItem();
+  expect(api.saveItem).not.toHaveBeenCalled();
+  expect(admin.itemSaveError()).toContain('nom');
+  admin.editingItem.name = card.name;
+  api.saveItem.mockReturnValueOnce(of(card));
+  admin.saveItem();
+  expect(admin.itemSaveError()).toContain('confirmé');
+  expect(admin.showItemDialog).toBe(true);
+});
+
+it('unlocks the editor if the server never confirms the save', () => {
+  vi.useFakeTimers();
+  try {
+    const { api, admin } = setupAdmin();
+    admin.activeCollection = { id: 3, name: 'Night', items: [card] };
+    admin.openEditItem({ ...card, overrideEffectType: 'CHERRY_BLOSSOM' });
+    api.saveItem.mockReturnValueOnce(new Subject<BlindBoxItem>());
+    admin.saveItem();
+    vi.advanceTimersByTime(30_000);
+    expect(admin.itemSaveError()).toContain('ne répond pas');
+    expect(admin.savingItem()).toBe(false);
+    expect(admin.showItemDialog).toBe(true);
+  } finally {
+    vi.useRealTimers();
+  }
 });

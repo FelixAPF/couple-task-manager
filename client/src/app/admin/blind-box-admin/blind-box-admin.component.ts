@@ -5,8 +5,10 @@ import {
   OnDestroy,
   OnInit,
   inject,
+  signal,
   ChangeDetectionStrategy,
 } from '@angular/core';
+import type { HttpErrorResponse } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterModule } from '@angular/router';
@@ -32,6 +34,7 @@ import { AdminService } from '../../service/admin.service';
 import {
   BlindBoxRarity,
   BlindBoxItem,
+  BlindBoxItemSave,
   BlindBoxKey,
   BlindBoxCollection,
   CardEffectType,
@@ -40,7 +43,9 @@ import { SoundService } from '../../service/sound.service';
 import { canCombineEffects, effectChoices, effectLibrary, previewRevealTier, resolveEffects } from '../../blindbox/reveal/effect-library';
 import { RevealFxComponent } from '../../blindbox/reveal/reveal-fx.component';
 import type { RevealTier } from '../../utils/blindbox-tier.utils';
-import { Subscription } from 'rxjs';
+import { finalize, Subscription, timeout, TimeoutError } from 'rxjs';
+
+const SAVE_TIMEOUT_MS = 30_000;
 
 export type AdminTab = 'rarities' | 'collections' | 'keys' | 'settings';
 
@@ -192,6 +197,10 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
   grantQuantity = 1;
 
   isUploadingImage = false;
+  readonly itemSaveError = signal('');
+  readonly raritySaveError = signal('');
+  readonly savingItem = signal(false);
+  readonly savingRarity = signal(false);
 
   onItemDragStart(event: DragEvent, item: BlindBoxItem): void {
     this.draggedItem = item;
@@ -351,16 +360,22 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
 
   openCreateRarity(): void {
     this.editingRarity = this.getEmptyRarity();
+    this.raritySaveError.set('');
     this.showRarityDialog = true;
   }
 
   openEditRarity(rarity: BlindBoxRarity): void {
     this.editingRarity = { ...rarity };
+    this.raritySaveError.set('');
     this.showRarityDialog = true;
   }
 
   saveRarity(): void {
-    if (!this.editingRarity.name.trim()) return;
+    if (this.savingRarity()) return;
+    if (!this.editingRarity.name?.trim()) {
+      this.raritySaveError.set('Indiquez le nom du rang.');
+      return;
+    }
 
     if (!this.editingRarity.borderColor.startsWith('#')) {
       this.editingRarity.borderColor = '#' + this.editingRarity.borderColor;
@@ -369,7 +384,12 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
       this.editingRarity.badgeColor = '#' + this.editingRarity.badgeColor;
     }
 
-    this.blindBoxService.saveRarity(this.editingRarity).subscribe({
+    this.raritySaveError.set('');
+    this.savingRarity.set(true);
+    this.blindBoxService.saveRarity(this.editingRarity).pipe(
+      timeout(SAVE_TIMEOUT_MS),
+      finalize(() => this.savingRarity.set(false))
+    ).subscribe({
       next: () => {
         this.showRarityDialog = false;
         this.loadAllData();
@@ -379,12 +399,7 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
           detail: 'Rareté enregistrée.',
         });
       },
-      error: () =>
-        this.messageService.add({
-          severity: 'error',
-          summary: 'Erreur',
-          detail: 'Échec de la sauvegarde.',
-        }),
+      error: (err) => this.raritySaveError.set(this.saveErrorMessage(err)),
     });
   }
 
@@ -531,41 +546,81 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
   openCreateItem(): void {
     if (!this.activeCollection) return;
     this.editingItem = this.getEmptyItem();
+    this.itemSaveError.set('');
     this.showItemDialog = true;
   }
 
   openEditItem(item: BlindBoxItem, event?: Event): void {
     if (event) event.stopPropagation();
     this.editingItem = { ...item, collectionId: this.activeCollection?.id };
+    this.itemSaveError.set('');
     this.showItemDialog = true;
   }
 
   saveItem(): void {
-    if (!this.editingItem.name.trim() || !this.editingItem.rarity) return;
+    if (this.savingItem()) return;
+    const { id, itemNumber, name, subtitle, description, imageUrl, rarity, overrideEffectType } =
+      this.editingItem;
+    const collectionId = this.activeCollection?.id;
+    if (!name?.trim() || !Number.isInteger(itemNumber) || itemNumber < 1 || rarity?.id == null) {
+      this.itemSaveError.set('Indiquez le nom, un numéro positif et le rang de la carte.');
+      return;
+    }
+    if (collectionId == null) {
+      this.itemSaveError.set('Collection introuvable. Rouvrez la collection puis réessayez.');
+      return;
+    }
 
-    const payload: any = {
-      ...this.editingItem,
+    // The server looks up both references by ID. Never resend the collection, its
+    // artwork or a second (stale) copy of the card being edited.
+    const payload: BlindBoxItemSave = {
+      id, itemNumber, name, subtitle, description, imageUrl,
+      collection: { id: collectionId },
+      rarity: { id: rarity.id },
+      overrideEffectType: overrideEffectType ?? null,
       combineEffects: canCombineEffects(this.editingItem) && !!this.editingItem.combineEffects,
-      collection: this.activeCollection,
     };
+    this.itemSaveError.set('');
+    this.savingItem.set(true);
+    this.blindBoxService.saveItem(payload)
+      .pipe(timeout(SAVE_TIMEOUT_MS), finalize(() => this.savingItem.set(false)))
+      .subscribe({
+        next: (saved) => {
+          if (!saved || (saved.overrideEffectType ?? null) !== payload.overrideEffectType ||
+              !!saved.combineEffects !== payload.combineEffects) {
+            this.itemSaveError.set('Le serveur n’a pas confirmé l’effet choisi. Vérifiez la carte avant de réessayer.');
+            return;
+          }
+          this.showItemDialog = false;
+          this.loadCollections();
+          const effect = saved.overrideEffectType;
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Carte enregistrée',
+            detail: effect ? effectLibrary[effect].label : 'Effet hérité du rang.',
+          });
+        },
+        error: (err) => this.itemSaveError.set(this.saveErrorMessage(err)),
+      });
+  }
 
-    this.blindBoxService.saveItem(payload).subscribe({
-      next: () => {
-        this.showItemDialog = false;
-        this.loadCollections();
-        this.messageService.add({
-          severity: 'success',
-          summary: 'Succès',
-          detail: 'Personnage sauvegardé.',
-        });
-      },
-      error: () =>
-        this.messageService.add({
-          severity: 'error',
-          summary: 'Erreur',
-          detail: 'Échec de la sauvegarde.',
-        }),
-    });
+  private saveErrorMessage(error: HttpErrorResponse | TimeoutError): string {
+    if (error instanceof TimeoutError) {
+      return 'Le serveur ne répond pas. Vérifiez la sauvegarde avant de réessayer.';
+    }
+    switch (error.status) {
+      case 0:
+        return 'Serveur inaccessible. Vérifiez votre connexion puis réessayez.';
+      case 401:
+      case 403:
+        return 'Accès refusé. Vérifiez votre session administrateur.';
+      case 413:
+        return 'Envoi trop volumineux (HTTP 413). Vérifiez la taille de l’image.';
+      default:
+        // Keep raw database and proxy responses out of the UI.
+        return 'Sauvegarde impossible' + (error.status ? ' (HTTP ' + error.status + ')' : '') +
+          '. Vos modifications restent dans cet éditeur.';
+    }
   }
 
   confirmDeleteItem(event: Event, item: BlindBoxItem): void {

@@ -57,6 +57,14 @@ export interface BlindBoxItem {
   combineEffects?: boolean;
 }
 
+export interface BlindBoxItemSave extends Pick<BlindBoxItem,
+  'id' | 'name' | 'itemNumber' | 'subtitle' | 'description' | 'imageUrl'> {
+  collection: { id: number };
+  rarity: { id: number };
+  overrideEffectType: CardEffectType | null;
+  combineEffects: boolean;
+}
+
 export interface BlindBox {
   id?: number;
   name: string;

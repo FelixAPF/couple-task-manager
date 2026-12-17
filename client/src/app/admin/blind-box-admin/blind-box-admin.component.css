@@ -460,6 +460,18 @@
   border-color: var(--surface-700, #334155);
 }
 
+.save-footer { width: 100%; }
+.save-error {
+  margin: 0 0 .6rem;
+  padding: .65rem .8rem;
+  border-radius: .65rem;
+  color: light-dark(#991b1b, #fecaca);
+  background: light-dark(#fef2f2, #450a0a);
+  text-align: left;
+  font-size: .875rem;
+  line-height: 1.4;
+}
+
 .dialog-footer {
   display: flex;
   justify-content: flex-end;

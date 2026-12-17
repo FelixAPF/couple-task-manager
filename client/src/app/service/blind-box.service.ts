@@ -5,6 +5,7 @@ import { environment } from '../environment';
 import {
   BlindBoxRarity,
   BlindBoxItem,
+  BlindBoxItemSave,
   BlindBoxKey,
   BlindBoxCollection,
   UserKeyInventory,
@@ -79,7 +80,7 @@ getCollections(targetUserId?: number): Observable<CollectionProgress[]> {
     return this.http.delete<void>(`${this.adminApi}/collections/${id}`);
   }
 
-  saveItem(item: BlindBoxItem): Observable<BlindBoxItem> {
+  saveItem(item: BlindBoxItemSave): Observable<BlindBoxItem> {
     return this.http.post<BlindBoxItem>(`${this.adminApi}/items`, item);
   }
 

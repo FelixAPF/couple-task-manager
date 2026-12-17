@@ -16,7 +16,7 @@
     <!-- Quick Grant Test Button -->
     <p-button label="Donner des clés" icon="pi pi-gift" (click)="openGrantKeyDialog()" styleClass="grant-quick-btn"></p-button>
     <p-button
-      label="Galerie des 20 Effets"
+      label="Galerie des 20 effets"
       icon="pi pi-sparkles"
       (click)="openEffectsShowcase()" severity="warn" [rounded]="true" styleClass="font-bold shadow-md">
     </p-button>
@@ -209,7 +209,7 @@
             <div class="card-details flex-grow min-w-0">
               <div class="flex items-center gap-2">
                 <h3>{{ r.name }}</h3>
-                <span class="effect-tag" [ngClass]="'tag-' + r.effectType.toLowerCase()">{{ r.effectType }}</span>
+                <span class="effect-tag" [style.borderLeft]="'3px solid ' + library[r.effectType].color">{{ library[r.effectType].label }}</span>
               </div>
               <p>Taux d'apparition standard : <strong>{{ r.defaultDropRate }}%</strong></p>
             </div>
@@ -313,8 +313,12 @@
     </div>
 
     <div class="input-group">
-      <label>Effet visuel spécial</label>
+      <label>Effet à la révélation</label>
       <p-select [options]="effectOptions" [(ngModel)]="editingRarity.effectType" optionLabel="label" optionValue="value" styleClass="w-full !rounded-2xl" appendTo="body"></p-select>
+      <button type="button" class="fx-link" (click)="openEffectsShowcase('rarity')">
+        <i class="pi pi-sparkles"></i> Comparer les 20 effets
+      </button>
+      <small>Après le retournement seulement. Les deux premiers niveaux restent sans effet spécial.</small>
     </div>
 
     <div class="grid grid-cols-2 gap-3">
@@ -407,7 +411,7 @@
     <div class="bg-surface-50 dark:bg-surface-900/60 p-4 rounded-2xl border border-surface-200 dark:border-surface-700 flex flex-col gap-3">
       <div class="flex items-center justify-between">
         <label class="text-xs font-bold uppercase tracking-wider text-surface-600 dark:text-surface-300">
-          Effet Spécial Personnalisé (Surcharge)
+          Effet à la révélation
         </label>
         <span class="text-[11px] text-surface-400">Optionnel</span>
       </div>
@@ -415,21 +419,24 @@
       <!-- Dropdown Surcharge -->
       <p-select [options]="cardOverrideOptions"
         [(ngModel)]="editingItem.overrideEffectType"
+          placeholder="Hériter du rang"
         optionLabel="label"
         optionValue="value"
         styleClass="w-full !rounded-2xl"
         appendTo="body">
       </p-select>
 
-      <!-- Checkbox Combiner les Deux Effets -->
-      @if (editingItem.overrideEffectType) {
-        <div class="flex items-center gap-2 pt-2 border-t border-surface-200 dark:border-surface-700/60">
-          <input type="checkbox"
-            id="combineEffectsCheckbox"
-            [(ngModel)]="editingItem.combineEffects"
-            class="w-4 h-4 text-primary-600 rounded border-surface-300 cursor-pointer">
+      <button type="button" class="fx-link" (click)="openEffectsShowcase('item')">
+        <i class="pi pi-sparkles"></i> Choisir dans la galerie
+      </button>
+      @if (canCombineEffects(editingItem)) {
+          <div class="flex items-center gap-2 pt-2 border-t border-surface-200 dark:border-surface-700/60">
+            <input type="checkbox"
+              id="combineEffectsCheckbox"
+              [(ngModel)]="editingItem.combineEffects"
+              class="w-4 h-4 text-primary-600 rounded border-surface-300 cursor-pointer">
             <label for="combineEffectsCheckbox" class="text-xs font-semibold text-surface-700 dark:text-surface-300 cursor-pointer">
-              ✨ Combiner les deux effets (Cumuler l'effet de la rareté et l'effet de la carte)
+              Combiner avec l’effet du rang
             </label>
           </div>
         }
@@ -452,7 +459,7 @@
             tooltipPosition="bottom">
             <img [src]="editingItem.imageUrl" class="image-preview item-preview mt-2">
             <div class="preview-test-tag">
-              <i class="pi pi-sparkles"></i> Tester le rendu de la carte
+              <i class="pi pi-sparkles"></i> Tester le tirage dans cette collection
             </div>
           </div>
         }
@@ -541,95 +548,68 @@
     </div>
   </p-dialog>
 
-  <!-- ========================================================= -->
-  <!-- MODAL: ADMIN CARD USER PREVIEW                            -->
-  <!-- ========================================================= -->
-  <p-dialog [(visible)]="showPreviewDialog" [dismissableMask]="true" [modal]="true" header="Aperçu Joueur" [style]="{width: '92vw', maxWidth: '420px'}" styleClass="dark-modal">
-    @if (previewItem) {
-      <div class="admin-preview-body">
-        <!-- LA CLASSE DYNAMIQUE PREND EN COMPTE LA SURCHARGE ET LES EFFETS CUMULÉS -->
-        <div class="s-card preview-card"
-          [ngClass]="getCardEffectClasses(previewItem)"
-          [style.borderColor]="previewItem.rarity?.borderColor || '#6c4ce0'"
-          [style.boxShadow]="'0 0 0 1px ' + (previewItem.rarity?.borderColor || '#6c4ce0') + '60, 0 12px 35px -4px ' + (previewItem.rarity?.borderColor || '#6c4ce0') + '90'">
-          <span class="s-card-number">N&deg;{{ (previewItem.itemNumber || 1).toString().padStart(3, '0') }}</span>
-          <div class="s-card-art">
-            <img [src]="previewItem.imageUrl || 'assets/placeholder.jpg'" [alt]="previewItem.name">
-            <span class="s-card-badge" [style.backgroundColor]="previewItem.rarity?.badgeColor || '#6c4ce0'">
-              {{ previewItem.rarity?.name || 'Rareté' }}
-            </span>
-            <div class="s-card-fade"></div>
-          </div>
-          <div class="s-card-name">
-            <h3>{{ previewItem.name || 'Nom du personnage' }}</h3>
-            <p>{{ previewItem.subtitle || 'Titre / Épithète' }}</p>
-          </div>
-        </div>
-        <!-- Informations sur les effets actifs -->
-        <div class="preview-meta-pill" [style.borderColor]="previewItem.rarity?.borderColor">
-          <span class="meta-label">Effets actifs :</span>
-          <strong [style.color]="previewItem.rarity?.badgeColor">
-            {{ getCardEffectClasses(previewItem) || 'Standard (Aucun)' }}
-          </strong>
-        </div>
-        <p-button label="Fermer l'aperçu" class="w-full mt-3" (click)="showPreviewDialog = false" severity="secondary" [rounded]="true" [fluid]="true" styleClass="font-bold"></p-button>
-      </div>
-    }
-  </p-dialog>
-
-  <!-- ================= MODALE SHOWCASE DES 20 EFFETS ================= -->
-  <p-dialog [(visible)]="showEffectsShowcaseDialog"
-    [modal]="true"
-    [dismissableMask]="true"
-    header="Galerie des 20 Effets Spéciaux"
-    styleClass="dark-modal"
-    [style]="{width: '95vw', maxWidth: '850px'}">
-    <div class="effects-showcase-container">
-
-      <!-- Colonne Gauche : Sélecteur d'Effets -->
-      <div class="effects-selector-list">
-        @for (eff of allEffectsList; track eff) {
-          <button
-            type="button"
-            class="effect-select-pill"
-            [class.active]="showcaseEffect === eff.value"
-            (click)="selectShowcaseEffect(eff.value)">
-            <div class="flex items-center gap-2.5">
-              <i [class]="eff.icon" class="text-sm"></i>
-              <span class="font-bold text-xs">{{ eff.label }}</span>
+<p-dialog [(visible)]="showEffectsShowcaseDialog" [modal]="true" [dismissableMask]="true"
+  (onShow)="scrollToSelectedEffect()"
+  [header]="galleryTarget === 'preview' ? 'Aperçu du tirage' : 'Effets de révélation'"
+  [style]="{ width: '95vw', maxWidth: galleryTarget === 'preview' ? '480px' : '880px' }" styleClass="fx-dialog">
+  @if (showEffectsShowcaseDialog) {
+    <div class="fx-gallery" [class.single]="galleryTarget === 'preview'">
+      <div class="fx-viewer">
+        <div class="fx-stage" [style.--accent]="previewAccent">
+          <div class="fx-card">
+            <div class="fx-art">
+              @if (demoImage) {
+                <img [src]="demoImage" alt="" (error)="demoImage = ''">
+              } @else {
+                <div class="fx-landscape" aria-hidden="true"></div>
+              }
             </div>
-            <em class="category-tag">{{ eff.category }}</em>
-          </button>
-        }
-      </div>
-
-      <!-- Colonne Droite : Carte Démo Interactive -->
-      <div class="showcase-card-preview">
-        <div class="s-card preview-card"
-          [ngClass]="'effect-' + (showcaseEffect || 'STANDARD').toLowerCase()"
-          style="width: 220px;">
-          <span class="s-card-number">N&deg;001</span>
-          <div class="s-card-art">
-            <!-- Affiche l'image d'un personnage de votre collection ou le placeholder -->
-            <img [src]="getDemoImageUrl()" alt="Aperçu">
-            <span class="s-card-badge" style="background-color: #f97316;">
-              {{ showcaseEffect || 'STANDARD' }}
-            </span>
-            <div class="s-card-fade"></div>
-          </div>
-          <div class="s-card-name">
-            <h3>Carte Démo FX</h3>
-            <p>{{ showcaseEffect || 'STANDARD' }}</p>
+            <strong>{{ previewItem?.name || 'Clair de lune' }}</strong>
+            <app-reveal-fx [preview]="true" [effects]="previewEffects" [tier]="previewTier"
+              [accent]="previewAccent" [replay]="replay"/>
           </div>
         </div>
-
-        <div class="showcase-meta-footer mt-4 text-center">
-          <span class="text-xs text-surface-400 font-bold block mb-1">Shader en temps réel :</span>
-          <span class="active-effect-pill">
-            <i class="pi pi-sparkles text-xs mr-1"></i> {{ showcaseEffect || 'STANDARD' }}
-          </span>
+        <div class="fx-caption" aria-live="polite">
+          @for (effect of previewEffects; track effect) {
+            <span [style.color]="library[effect].color">{{ library[effect].label }}</span>
+          } @empty {
+            <span>Retournement simple · Sans effet spécial</span>
+          }
+        </div>
+        <div class="fx-controls">
+          @if (galleryTarget !== 'preview') {
+            @for (option of previewLevels; track option.level) {
+              <button type="button" [attr.aria-pressed]="previewTier === option.level"
+                (click)="previewTier = option.level">{{ option.label }}</button>
+            }
+          }
+          @if (previewEffects.length) {
+            <button type="button" (click)="replay = replay + 1" aria-label="Rejouer l’effet" title="Rejouer">
+              <i class="pi pi-replay"></i>
+            </button>
+          }
         </div>
       </div>
-
+      @if (galleryTarget !== 'preview') {
+        <div class="fx-choices" #choices aria-label="Bibliothèque des effets">
+          @for (choice of effectOptions; track choice.value) {
+            <button type="button" [style.--tone]="choice.color" [attr.aria-pressed]="showcaseEffect === choice.value"
+              (click)="selectShowcaseEffect(choice.value)">
+              <span></span>{{ choice.label }}
+            </button>
+          }
+        </div>
+      }
     </div>
-  </p-dialog>
+    <div class="fx-note">
+      @if (galleryTarget === 'preview') {
+        <span>Intensité calculée selon les probabilités de la collection.</span>
+      } @else {
+        <span>Intensité simulée. Les deux niveaux les plus courants restent sobres, même avec un effet.</span>
+      }
+      @if (galleryTarget === 'item' || galleryTarget === 'rarity') {
+        <button type="button" (click)="useShowcaseEffect()">Choisir cet effet</button>
+      }
+    </div>
+  }
+</p-dialog>

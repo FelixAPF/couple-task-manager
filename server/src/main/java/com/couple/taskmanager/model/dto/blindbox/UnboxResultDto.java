@@ -17,4 +17,8 @@ public class UnboxResultDto {
 
     private int count;
     private int remainingKeys;
+    private RarityOdds rarityOdds;
+
+    // Probabilities of the rarity group, not of a specific card within it.
+    public record RarityOdds(double chancePercent, double mostCommonPercent) {}
 }

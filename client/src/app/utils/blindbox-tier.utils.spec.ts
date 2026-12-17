@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getRevealTierMeta, resolveRevealTier } from './blindbox-tier.utils';
+import { resolveRevealTier } from './blindbox-tier.utils';
 import { BlindBoxItem, BlindBoxRarity } from '../model/blind-box.model';
 
 function makeItem(partial: Partial<BlindBoxItem>): BlindBoxItem {
@@ -67,12 +67,40 @@ describe('blindbox-tier.utils', () => {
     expect(resolveRevealTier(makeItem({ rarity: customRarities[4] }), customRarities)).toBe(5);
   });
 
-  it('boosts intensity when item has combineEffects or overrideEffectType', () => {
-    const boosted = makeItem({
+  it('keeps cosmetic effects independent of rarity, including combined effects', () => {
+    const item = makeItem({
       rarity: customRarities[0],
       overrideEffectType: 'LIGHTNING',
+      combineEffects: true,
     });
-    expect(resolveRevealTier(boosted, customRarities)).toBe(2);
-    expect(getRevealTierMeta(5).code).toBe('tier-5');
+    expect(resolveRevealTier(item, customRarities)).toBe(1);
+    expect(
+      resolveRevealTier(item, customRarities, { chancePercent: 2, mostCommonPercent: 65 })
+    ).toBe(5);
+    const other = makeItem({ rarity: customRarities[4] });
+    expect(resolveRevealTier(other, [], { chancePercent: 90, mostCommonPercent: 90 })).toBe(1);
+  });
+
+  it('keeps equal and near-equal pulls quiet regardless of rank or group count', () => {
+    const item = makeItem({ rarity: customRarities[4] });
+    for (const [chancePercent, mostCommonPercent] of [
+      [49, 51],
+      [2, 2],
+      [100, 100],
+      [8, 9],
+    ]) {
+      expect(resolveRevealTier(item, [], { chancePercent, mostCommonPercent })).toBe(1);
+    }
+  });
+
+  it('handles missing odds, zero weights and differently sized custom collections', () => {
+    const item = makeItem({ rarity: customRarities[4] });
+    expect(resolveRevealTier(item, [customRarities[4]])).toBe(1);
+    expect(resolveRevealTier(item, [], null)).toBe(1);
+    expect(resolveRevealTier(item, [], { chancePercent: 0, mostCommonPercent: 100 })).toBe(1);
+    expect(resolveRevealTier(undefined)).toBe(1);
+    const regular = { ...customRarities[1], defaultDropRate: 19 };
+    const special = { ...customRarities[4], defaultDropRate: 1 };
+    expect(resolveRevealTier(makeItem({ rarity: special }), [regular, regular, special])).toBe(4);
   });
 });

@@ -17,6 +17,7 @@ export class SoundService {
   constructor(){
     this.keyAddedAudio.volume = 0.5; // Adjust default volume (0.0 to 1.0)
     this.keyAddedAudio.load();
+    this.tearEffectAudio.volume = 0.35;
   }
 
   private getContext(): AudioContext {
@@ -128,7 +129,7 @@ export class SoundService {
     } catch {}
   }
 
-  playCardFlip(): void {
+  playCardFlip(volume = 0.25): void {
     if (this.isMuted) return;
     try {
       const ctx = this.getContext();
@@ -137,7 +138,7 @@ export class SoundService {
       osc.type = 'sine';
       osc.frequency.setValueAtTime(300, ctx.currentTime);
       osc.frequency.exponentialRampToValueAtTime(750, ctx.currentTime + 0.15);
-      gain.gain.setValueAtTime(0.25, ctx.currentTime);
+      gain.gain.setValueAtTime(volume, ctx.currentTime);
       gain.gain.linearRampToValueAtTime(0.01, ctx.currentTime + 0.15);
       osc.connect(gain);
       gain.connect(ctx.destination);

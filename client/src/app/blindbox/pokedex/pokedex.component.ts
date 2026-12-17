@@ -12,23 +12,18 @@ import { BlindBoxService } from '../../service/blind-box.service';
 import { HouseholdService } from '../../service/household.service';
 import { SoundService } from '../../service/sound.service';
 import { HapticService } from '../../service/haptic.service';
-import {
-  getRevealTierMeta,
-  resolveRevealTier,
-  RevealTier,
-  RevealTierMeta,
-} from '../../utils/blindbox-tier.utils';
+import { RevealFxComponent } from '../reveal/reveal-fx.component';
+import { durationMs, resolveEffects } from '../reveal/effect-library';
+import { resolveRevealTier, RevealTier } from '../../utils/blindbox-tier.utils';
 import {
   CollectionProgress,
   PokedexCard,
   UserKeyInventory,
   BlindBoxKey,
   UnboxResult,
-  BlindBoxRarity,
   CardEffectType,
 } from '../../model/blind-box.model';
 import { MessageService } from 'primeng/api';
-import confetti from 'canvas-confetti';
 
 export type CardStatusFilter = 'ALL' | 'UNLOCKED' | 'LOCKED';
 
@@ -99,7 +94,7 @@ export interface RarityFilterOption {
 @Component({
   selector: 'app-pokedex',
   standalone: true,
-  imports: [CommonModule, FormsModule, SharedModule],
+  imports: [CommonModule, FormsModule, SharedModule, RevealFxComponent],
   templateUrl: './pokedex.component.html',
   styleUrls: ['./pokedex.component.css'],
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -133,11 +128,12 @@ export class PokedexComponent implements OnInit, OnDestroy {
   // --- 1.B: UNBOXING ---
   showUnboxingDialog = false;
   activeKeyToOpen: BlindBoxKey | null = null;
-  isUnboxingRunning = false;
-  isShaking = false;
-  isBursting = false;
+  revealTier: RevealTier = 1;
+  showRevealEffects = false;
+  readonly motionPreference = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  quietMode = this.readQuietMode();
+  revealEffects: CardEffectType[] = [];
 
-  isCardFlipped = false;
   revealResult: UnboxResult | null = null;
   forgeKeyOptions: { label: string; value: number }[] = [];
   allAvailableKeys: BlindBoxKey[] = [];
@@ -156,18 +152,13 @@ export class PokedexComponent implements OnInit, OnDestroy {
   packGlareX = 50;
   packGlareY = 50;
 
-  packStage: 'IDLE' | 'TEARING' | 'EXTRACTING' | 'SUSPENSE' | 'REVEALED' =
+  packStage: 'IDLE' | 'TEARING' | 'EXTRACTING' | 'SUSPENSE' | 'TURNING' | 'REVEALED' =
     'IDLE';
   tearProgress = 0;
   tearDirection: 'ltr' | 'rtl' = 'ltr';
   isTearing = false;
   tearStartX = 0;
-  showFlashBurst = false;
-  isHoveringSuspenseCard = false;
-  arenaShakeLevel: 'none' | 'medium' | 'heavy' | 'mythic' = 'none';
-  ambientParticles: { left: number; delay: number; duration: number; size: number; drift: number }[] = [];
-  private activeBoxRarities: BlindBoxRarity[] = [];
-  private lastTearTickBucket = -1;
+  private lastTearTickBucket = 0;
   private unboxingTimers: ReturnType<typeof setTimeout>[] = [];
 
   // --- DETAIL MODAL ---
@@ -231,217 +222,31 @@ export class PokedexComponent implements OnInit, OnDestroy {
   }
 
   get activeStageGlow(): string {
-    if (
-      (this.packStage === 'SUSPENSE' || this.packStage === 'REVEALED') &&
-      this.revealResult?.item?.rarity?.borderColor
-    ) {
-      return this.revealResult.item.rarity.borderColor;
-    }
-    return this.activeKeyToOpen?.color || '#ffd166';
+    if (this.packStage === 'REVEALED') return this.revealResult?.item.rarity?.borderColor || '#d7be8c';
+    return this.activeKeyToOpen?.color || '#d7be8c';
   }
 
-  get collectionRarities(): BlindBoxRarity[] {
-    if (this.activeBoxRarities.length > 0) {
-      return this.activeBoxRarities;
-    }
-    return this.cards
-      .map((c) => c.rarity)
-      .filter((r): r is BlindBoxRarity => !!r);
+  get isCardFlipped(): boolean {
+    return this.packStage === 'TURNING' || this.packStage === 'REVEALED';
   }
 
-  get revealTier(): RevealTier {
-    return resolveRevealTier(this.revealResult?.item, this.collectionRarities);
+  get subtleMotion(): boolean {
+    return this.quietMode || this.motionPreference?.matches === true;
   }
 
-  get revealTierMeta(): RevealTierMeta {
-    return getRevealTierMeta(this.revealTier);
+  toggleQuietMode(): void {
+    this.quietMode = !this.quietMode;
+    this.showRevealEffects = false;
+    try {
+      localStorage.setItem('pokedex_quiet_opening', String(this.quietMode));
+    } catch { /* Storage may be unavailable in private browsing. */ }
+    this.onCardMouseLeave();
+    this.onPackMouseLeave();
   }
 
-  get isHighTierReveal(): boolean {
-    return this.revealTier >= 3;
-  }
-
-  // --- 1. LISTE DES 20 EFFETS POUR LA GALERIE SHOWCASE ---
-  allEffectsList: {
-    label: string;
-    value: CardEffectType;
-    icon: string;
-    category: string;
-  }[] = [
-    {
-      label: 'Standard (Neutre)',
-      value: 'STANDARD',
-      icon: 'pi pi-circle',
-      category: 'Classique',
-    },
-    {
-      label: 'Foil (Brillant métallique)',
-      value: 'FOIL',
-      icon: 'pi pi-sparkles',
-      category: 'Classique',
-    },
-    {
-      label: 'Holographique (Prisme Arc-en-ciel)',
-      value: 'HOLOGRAPHIC',
-      icon: 'pi pi-sun',
-      category: 'Classique',
-    },
-    {
-      label: "Rainbow Shimmer (Poussière d'étoiles)",
-      value: 'RAINBOW_SHIMMER',
-      icon: 'pi pi-star',
-      category: 'Cosmique',
-    },
-    {
-      label: 'Lightning (Éclairs électriques)',
-      value: 'LIGHTNING',
-      icon: 'pi pi-bolt',
-      category: 'Élémentaire',
-    },
-    {
-      label: 'Flames (Flammes ardentes & Chaleur)',
-      value: 'FLAMES',
-      icon: 'fa-solid fa-fire',
-      category: 'Élémentaire',
-    },
-    {
-      label: 'Frost Ice (Givre cristallin)',
-      value: 'FROST_ICE',
-      icon: 'fa-solid fa-snowflake',
-      category: 'Élémentaire',
-    },
-    {
-      label: 'Cosmic Void (Nébuleuse & Trou Noir)',
-      value: 'COSMIC_VOID',
-      icon: 'fa-solid fa-meteor',
-      category: 'Cosmique',
-    },
-    {
-      label: 'Cherry Blossom (Pétales de Sakura)',
-      value: 'CHERRY_BLOSSOM',
-      icon: 'fa-solid fa-leaf',
-      category: 'Nature',
-    },
-    {
-      label: 'Golden Luxury (Or Pur 24k)',
-      value: 'GOLDEN_LUXURY',
-      icon: 'fa-solid fa-coins',
-      category: 'Légende',
-    },
-    {
-      label: 'Shadow Smoke (Fumée Noire Maudite)',
-      value: 'SHADOW_SMOKE',
-      icon: 'fa-solid fa-smog',
-      category: 'Sombre',
-    },
-    {
-      label: 'Blood Moon (Lune de Sang)',
-      value: 'BLOOD_MOON',
-      icon: 'fa-solid fa-moon',
-      category: 'Sombre',
-    },
-    {
-      label: 'Neon Cyberpunk (Grille Synthwave)',
-      value: 'NEON_CYBERPUNK',
-      icon: 'fa-solid fa-vr-cardboard',
-      category: 'Cyber',
-    },
-    {
-      label: 'Poison Toxic (Vert Acide)',
-      value: 'POISON_TOXIC',
-      icon: 'fa-solid fa-skull-crossbones',
-      category: 'Élémentaire',
-    },
-    {
-      label: 'Divine Aura (Lumière Sainte)',
-      value: 'DIVINE_AURA',
-      icon: 'fa-solid fa-dove',
-      category: 'Légende',
-    },
-    {
-      label: 'Earthquake (Failles de Lave)',
-      value: 'EARTH_QUAKE',
-      icon: 'fa-solid fa-volcano',
-      category: 'Élémentaire',
-    },
-    {
-      label: 'Wind Vortex (Lames de Vent)',
-      value: 'WIND_VORTEX',
-      icon: 'fa-solid fa-wind',
-      category: 'Élémentaire',
-    },
-    {
-      label: 'Bubble Ocean (Bulles Marines)',
-      value: 'BUBBLE_OCEAN',
-      icon: 'fa-solid fa-water',
-      category: 'Nature',
-    },
-    {
-      label: 'Amethyst Crystal (Prismes Violets)',
-      value: 'AMETHYST_CRYSTAL',
-      icon: 'fa-solid fa-gem',
-      category: 'Magie',
-    },
-    {
-      label: 'Matrix Glitch (Pluie Numérique)',
-      value: 'MATRIX_GLITCH',
-      icon: 'fa-solid fa-code',
-      category: 'Cyber',
-    },
-  ];
-
-  // --- 2. OPTIONS DU DROPDOWN DE SURCHARGE DE CARTE ---
-  cardOverrideOptions = [
-    { label: '🛡️ Hériter de la Rareté (Par défaut)', value: null },
-    ...this.allEffectsList.map((e) => ({
-      label: `${e.label}`,
-      value: e.value,
-    })),
-  ];
-
-  // --- 3. VARIABLES ET MÉTHODE DE LA GALERIE SHOWCASE ---
-  showEffectsShowcaseDialog: boolean = false;
-  showcaseEffect: CardEffectType = 'FLAMES';
-
-  openEffectsShowcase(): void {
-    this.showEffectsShowcaseDialog = true;
-  }
-
-  // --- 4. RÉSOLUTION UNIVERSELLE DES EFFETS (SURCHARGE A, RARETÉ B OU COMBINÉ) ---
-  getCardEffectClasses(
-    card:
-      | {
-          rarity?: BlindBoxRarity;
-          overrideEffectType?: CardEffectType | null;
-          combineEffects?: boolean;
-        }
-      | null
-      | undefined
-  ): string {
-    if (!card) return '';
-    const rarityEffect = card.rarity?.effectType || 'STANDARD';
-    const override = card.overrideEffectType;
-    const combine = card.combineEffects ?? false;
-
-    // Cas B : Pas de surcharge -> Effet de la rareté
-    if (!override || override === 'STANDARD') {
-      return rarityEffect !== 'STANDARD'
-        ? `effect-${rarityEffect.toLowerCase()}`
-        : '';
-    }
-
-    // Cas Combiné : Rareté + Surcharge personnalisée
-    if (combine) {
-      const classes = new Set<string>();
-      if (rarityEffect !== 'STANDARD') {
-        classes.add(`effect-${rarityEffect.toLowerCase()}`);
-      }
-      classes.add(`effect-${override.toLowerCase()}`);
-      return Array.from(classes).join(' ');
-    }
-
-    // Cas A : La carte surcharge complètement la rareté
-    return `effect-${override.toLowerCase()}`;
+  private readQuietMode(): boolean {
+    try { return localStorage.getItem('pokedex_quiet_opening') === 'true'; }
+    catch { return false; }
   }
 
   loadInitialData(): void {
@@ -638,66 +443,13 @@ export class PokedexComponent implements OnInit, OnDestroy {
     this.applyFilters();
   }
 
-  openPack(): void {
-    if (!this.activeKeyToOpen?.blindBox?.id || this.isUnboxingRunning) return;
-    this.isUnboxingRunning = true;
-    this.isShaking = true;
-    this.soundService.playKeyClick();
-    this.hapticService.light();
-
-    setTimeout(() => this.hapticService.light(), 200);
-    setTimeout(() => this.hapticService.medium(), 420);
-
-    setTimeout(() => {
-      this.isShaking = false;
-      this.isBursting = true;
-      this.soundService.playSealBreak();
-      this.hapticService.heavy();
-
-      confetti({
-        particleCount: 55,
-        spread: 100,
-        startVelocity: 42,
-        ticks: 60,
-        origin: { y: 0.45 },
-        colors: ['#ffffff', '#ffd166', '#fff4d6'],
-      });
-
-      this.blindBoxService
-        .openBox(this.activeKeyToOpen!.blindBox.id!)
-        .subscribe({
-          next: (res) => {
-            this.revealResult = res;
-            this.isUnboxingRunning = false;
-            this.isBursting = false;
-            this.loadInitialData();
-            this.loadCollections();
-            this.loadPokedex();
-
-            setTimeout(() => {
-              this.flipRevealedCard();
-            }, 550);
-          },
-          error: (err) => {
-            this.isUnboxingRunning = false;
-            this.isBursting = false;
-            this.messageService.add({
-              severity: 'error',
-              summary: 'Erreur',
-              detail: err?.error?.message || "Impossible d'ouvrir le coffre",
-            });
-          },
-        });
-    }, 650);
-  }
-
   onPackMouseMove(event: MouseEvent, packEl: HTMLElement): void {
-    if (this.packStage !== 'IDLE') return;
+    if (this.subtleMotion || this.packStage !== 'IDLE') return;
     const rect = packEl.getBoundingClientRect();
     const x = event.clientX - rect.left;
     const y = event.clientY - rect.top;
-    this.packTiltX = ((y - rect.height / 2) / (rect.height / 2)) * -12;
-    this.packTiltY = ((x - rect.width / 2) / (rect.width / 2)) * 12;
+    this.packTiltX = ((y - rect.height / 2) / (rect.height / 2)) * -5;
+    this.packTiltY = ((x - rect.width / 2) / (rect.width / 2)) * 5;
     this.packGlareX = Math.min(100, Math.max(0, (x / rect.width) * 100));
     this.packGlareY = Math.min(100, Math.max(0, (y / rect.height) * 100));
   }
@@ -709,22 +461,8 @@ export class PokedexComponent implements OnInit, OnDestroy {
     this.packGlareY = 50;
   }
 
-  onCardHoverEnter(): void {
-    if (this.packStage !== 'SUSPENSE') return;
-    if (!this.isHoveringSuspenseCard) {
-      this.isHoveringSuspenseCard = true;
-      this.soundService.playTierHoverHum(this.revealTier);
-      if (this.revealTier >= 3) {
-        this.hapticService.light();
-      }
-    }
-  }
-
   onCardMouseMove(event: MouseEvent | TouchEvent, cardEl: HTMLElement): void {
-    if (this.packStage !== 'SUSPENSE' && this.packStage !== 'REVEALED') return;
-    if (this.packStage === 'SUSPENSE') {
-      this.onCardHoverEnter();
-    }
+    if (this.subtleMotion || (this.packStage !== 'SUSPENSE' && this.packStage !== 'REVEALED')) return;
     const rect = cardEl.getBoundingClientRect();
     const clientX =
       'touches' in event ? event.touches[0].clientX : event.clientX;
@@ -735,14 +473,13 @@ export class PokedexComponent implements OnInit, OnDestroy {
     const centerX = rect.width / 2;
     const centerY = rect.height / 2;
 
-    this.cardTiltX = ((y - centerY) / centerY) * -16;
-    this.cardTiltY = ((x - centerX) / centerX) * 16;
+    this.cardTiltX = ((y - centerY) / centerY) * -7;
+    this.cardTiltY = ((x - centerX) / centerX) * 7;
     this.cardGlareX = Math.min(100, Math.max(0, (x / rect.width) * 100));
     this.cardGlareY = Math.min(100, Math.max(0, (y / rect.height) * 100));
   }
 
   onCardMouseLeave(): void {
-    this.isHoveringSuspenseCard = false;
     this.cardTiltX = 0;
     this.cardTiltY = 0;
     this.cardGlareX = 50;
@@ -750,141 +487,65 @@ export class PokedexComponent implements OnInit, OnDestroy {
   }
 
   flipRevealedCard(): void {
-    if (this.packStage !== 'SUSPENSE' || !this.revealResult) return;
-    const tier = this.revealTier;
-    this.packStage = 'REVEALED';
-    this.isCardFlipped = true;
-    this.isHoveringSuspenseCard = false;
-    this.cardTiltX = 0;
-    this.cardTiltY = 0;
-    this.triggerFlashBurst();
+    const result = this.revealResult;
+    if (this.packStage !== 'SUSPENSE' || !result) return;
+    this.packStage = 'TURNING';
+    this.onCardMouseLeave();
+    this.soundService.playCardFlip(0.1);
 
-    if (tier >= 5) {
-      this.triggerArenaShake('mythic');
-    } else if (tier === 4) {
-      this.triggerArenaShake('heavy');
-    } else if (tier === 3) {
-      this.triggerArenaShake('medium');
-    }
-
-    this.hapticService.heavy();
-    this.soundService.playCardFlip();
-    const revealEffect =
-      this.revealResult?.item?.overrideEffectType ||
-      this.revealResult?.item?.rarity?.effectType ||
-      'STANDARD';
-    this.soundService.playRevealSound(revealEffect);
-    this.soundService.playRarityFanfare(tier >= 3, tier);
-
-    const rarityColor =
-      this.revealResult?.item?.rarity?.borderColor || '#ffd166';
-    const colors =
-      tier >= 5
-        ? [rarityColor, '#ffd166', '#3fd9ff', '#ff4b3e', '#ffffff']
-        : tier === 4
-          ? [rarityColor, '#ffd166', '#ff9f1c', '#ffffff']
-          : [rarityColor, '#ffd166', '#ffffff'];
-
-    confetti({
-      particleCount: tier >= 4 ? 115 : tier === 3 ? 80 : tier === 2 ? 65 : 45,
-      spread: 80 + tier * 6,
-      startVelocity: 38 + tier * 4,
-      origin: { y: 0.55 },
-      colors,
-    });
-
-    if (tier >= 3) {
-      this.scheduleTimer(() => {
-        confetti({
-          particleCount: tier >= 4 ? 60 : 35,
-          angle: 60,
-          spread: 60,
-          origin: { x: 0.08, y: 0.65 },
-          colors,
-        });
-        confetti({
-          particleCount: tier >= 4 ? 60 : 35,
-          angle: 120,
-          spread: 60,
-          origin: { x: 0.92, y: 0.65 },
-          colors,
-        });
-      }, 160);
-    }
-
-    if (tier >= 5) {
-      this.scheduleTimer(() => {
-        confetti({
-          particleCount: 85,
-          spread: 130,
-          startVelocity: 28,
-          origin: { x: 0.5, y: 0.12 },
-          colors,
-        });
-      }, 420);
-    }
+    // Wait until the front is visible. No rarity cues on the sealed pack or back.
+    const reveal = () => {
+      const box = this.activeKeyToOpen?.blindBox;
+      const collectionId = box?.collection?.id ?? box?.collectionId;
+      const fallback = result.rarityOdds === undefined && collectionId && collectionId === this.selectedCollectionId
+        ? this.cards.map(card => card.rarity) : [];
+      this.revealTier = resolveRevealTier(result.item, fallback, result.rarityOdds);
+      this.packStage = 'REVEALED';
+      this.loadPokedex();
+      if (this.subtleMotion) return;
+      if (this.revealTier >= 3) {
+        this.revealEffects = resolveEffects(result.item, this.revealTier);
+        this.showRevealEffects = true;
+        this.scheduleTimer(() => this.showRevealEffects = false, durationMs(this.revealTier));
+      }
+      if (this.revealTier >= 4) {
+        this.soundService.playRarityFanfare(true, this.revealTier);
+        if (this.revealTier === 5) this.hapticService.heavy();
+        else this.hapticService.medium();
+      } else {
+        this.hapticService.light();
+      }
+    };
+    if (this.subtleMotion) reveal();
+    else this.scheduleTimer(reveal, 240);
   }
 
   openAnother(): void {
     this.clearUnboxingTimers();
     this.revealResult = null;
+    this.revealTier = 1;
+    this.revealEffects = [];
+    this.showRevealEffects = false;
     this.packStage = 'IDLE';
     this.tearProgress = 0;
     this.tearDirection = 'ltr';
-    this.lastTearTickBucket = -1;
-    this.isCardFlipped = false;
-    this.showFlashBurst = false;
-    this.arenaShakeLevel = 'none';
-    this.ambientParticles = [];
+    this.lastTearTickBucket = 0;
+    this.isTearing = false;
     this.onCardMouseLeave();
     this.onPackMouseLeave();
   }
 
   openUnboxingModal(key: BlindBoxKey): void {
-    this.clearUnboxingTimers();
-    this.soundService.playKeyClick();
-    this.hapticService.light();
+    this.openAnother();
     this.activeKeyToOpen = key;
-    this.activeBoxRarities = [];
-    const targetCollectionId = key?.blindBox?.collection?.id ?? key?.blindBox?.collectionId;
-    if (targetCollectionId && targetCollectionId !== this.selectedCollectionId) {
-      this.blindBoxService
-        .getPokedex(targetCollectionId, this.currentUserId || undefined)
-        .subscribe({
-          next: (cards) => {
-            this.activeBoxRarities = (cards || [])
-              .map((c) => c.rarity)
-              .filter((r): r is BlindBoxRarity => !!r);
-          },
-          error: () => {},
-        });
-    }
-    this.revealResult = null;
-    this.packStage = 'IDLE';
-    this.tearProgress = 0;
-    this.tearDirection = 'ltr';
-    this.lastTearTickBucket = -1;
-    this.isTearing = false;
-    this.isCardFlipped = false;
-    this.showFlashBurst = false;
-    this.arenaShakeLevel = 'none';
-    this.ambientParticles = [];
-    this.onCardMouseLeave();
-    this.onPackMouseLeave();
     this.showUnboxingDialog = true;
+    this.soundService.playKeyClick();
   }
 
   closeUnboxing(): void {
-    this.clearUnboxingTimers();
     this.showUnboxingDialog = false;
-    this.revealResult = null;
-    this.packStage = 'IDLE';
-    this.tearProgress = 0;
-    this.isTearing = false;
-    this.isCardFlipped = false;
-    this.showFlashBurst = false;
-    this.arenaShakeLevel = 'none';
-    this.ambientParticles = [];
+    this.openAnother();
+    this.activeKeyToOpen = null;
   }
 
   inspectCard(card: PokedexCard): void {
@@ -900,11 +561,10 @@ export class PokedexComponent implements OnInit, OnDestroy {
     if ('touches' in event) event.preventDefault();
     this.isTearing = true;
     this.packStage = 'TEARING';
-    this.lastTearTickBucket = -1;
+    this.lastTearTickBucket = 0;
     this.tearStartX =
       'touches' in event ? event.touches[0].clientX : event.clientX;
     this.soundService.playTearTick(0);
-    this.hapticService.light();
   }
 
   openForge(): void {
@@ -935,11 +595,10 @@ export class PokedexComponent implements OnInit, OnDestroy {
     );
 
     this.tearProgress = progress;
-    const bucket = Math.floor(progress / 15);
+    const bucket = Math.floor(progress / 35);
     if (bucket > this.lastTearTickBucket) {
       this.lastTearTickBucket = bucket;
       this.soundService.playTearTick(progress);
-      this.hapticService.light();
     }
 
     if (this.tearProgress >= 92) {
@@ -957,7 +616,7 @@ export class PokedexComponent implements OnInit, OnDestroy {
       this.finalizeRipping();
     } else {
       this.tearProgress = 0;
-      this.lastTearTickBucket = -1;
+      this.lastTearTickBucket = 0;
       this.packStage = 'IDLE';
     }
   }
@@ -976,45 +635,23 @@ export class PokedexComponent implements OnInit, OnDestroy {
     const startedAt = Date.now();
 
     this.soundService.playSealBreak();
-    this.soundService.playChargingRumble();
-    this.hapticService.heavy();
+    if (!this.subtleMotion) this.hapticService.light();
 
     this.blindBoxService.openBox(this.activeKeyToOpen.blindBox.id).subscribe({
       next: (res) => {
         this.revealResult = res;
-        this.ambientParticles = this.buildAmbientParticles(
-          getRevealTierMeta(
-            resolveRevealTier(res?.item, this.collectionRarities)
-          ).particleCount
-        );
         const elapsed = Date.now() - startedAt;
-        const remainingChargeMs = Math.max(0, 1050 - elapsed);
+        const remainingSlideMs = this.subtleMotion ? 0 : Math.max(0, 480 - elapsed);
 
         this.scheduleTimer(() => {
-          this.triggerFlashBurst();
-          this.triggerArenaShake('medium');
-          this.soundService.playBurstExplosion();
-          this.hapticService.heavy();
-
-          const glowColor = res?.item?.rarity?.borderColor || '#ffd166';
-          confetti({
-            particleCount: 75,
-            spread: 115,
-            startVelocity: 46,
-            origin: { y: 0.48 },
-            colors: [glowColor, '#ffd166', '#ffffff'],
-          });
-
           this.packStage = 'SUSPENSE';
           this.loadInitialData();
-          this.loadCollections();
-          this.loadPokedex();
-        }, remainingChargeMs);
+        }, remainingSlideMs);
       },
       error: (err) => {
         this.packStage = 'IDLE';
         this.tearProgress = 0;
-        this.lastTearTickBucket = -1;
+        this.lastTearTickBucket = 0;
         this.messageService.add({
           severity: 'error',
           summary: 'Erreur',
@@ -1022,36 +659,6 @@ export class PokedexComponent implements OnInit, OnDestroy {
         });
       },
     });
-  }
-
-  private buildAmbientParticles(count: number) {
-    return Array.from({ length: count }, (_, idx) => ({
-      left: Math.round(((idx * 37) % 92) + 4),
-      delay: Number((((idx * 0.27) % 2.4)).toFixed(2)),
-      duration: Number((2.2 + ((idx * 0.43) % 2.1)).toFixed(2)),
-      size: 4 + (idx % 5) * 2,
-      drift: ((idx % 2 === 0 ? 1 : -1) * (12 + (idx % 4) * 8)),
-    }));
-  }
-
-  private triggerArenaShake(level: 'medium' | 'heavy' | 'mythic'): void {
-    this.arenaShakeLevel = 'none';
-    this.scheduleTimer(() => {
-      this.arenaShakeLevel = level;
-      this.scheduleTimer(() => {
-        this.arenaShakeLevel = 'none';
-      }, level === 'mythic' ? 750 : 550);
-    }, 10);
-  }
-
-  private triggerFlashBurst(): void {
-    this.showFlashBurst = false;
-    this.scheduleTimer(() => {
-      this.showFlashBurst = true;
-      this.scheduleTimer(() => {
-        this.showFlashBurst = false;
-      }, 550);
-    }, 10);
   }
 
   private scheduleTimer(fn: () => void, ms: number): void {

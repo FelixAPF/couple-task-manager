@@ -82,7 +82,8 @@ public class BlindBoxService {
 
         // Tirage aléatoire
         BlindBoxCollection collection = box.getCollection();
-        BlindBoxItem droppedItem = rollItem(collection);
+        Draw draw = rollItem(collection);
+        BlindBoxItem droppedItem = draw.item();
 
         // Sauvegarde de l'item dans la collection utilisateur
         Optional<UserCollectionItem> existingOpt = userCollectionRepository.findByUserIdAndItemId(user.getId(), droppedItem.getId());
@@ -113,7 +114,7 @@ public class BlindBoxService {
             notifyPartnerHighTierDrop(user, droppedItem, collection);
         }
 
-        return new UnboxResultDto(droppedItem, isNew, userItem.getCount(), inventory.getQuantity());
+        return new UnboxResultDto(droppedItem, isNew, userItem.getCount(), inventory.getQuantity(), draw.odds());
     }
 
     private void notifyPartnerHighTierDrop(CTMUser user, BlindBoxItem item, BlindBoxCollection collection) {
@@ -254,7 +255,9 @@ public class BlindBoxService {
         return itemRepository.save(item);
     }
 
-    private BlindBoxItem rollItem(BlindBoxCollection collection) {
+    private record Draw(BlindBoxItem item, UnboxResultDto.RarityOdds odds) {}
+
+    private Draw rollItem(BlindBoxCollection collection) {
         List<BlindBoxItem> allItems = itemRepository.findByCollectionId(collection.getId());
         if (allItems.isEmpty()) {
             throw new IllegalStateException("La collection ne contient aucun item !");
@@ -303,7 +306,11 @@ public class BlindBoxService {
         // Roll uniform random item within chosen rarity
         List<BlindBoxItem> pool = itemsByRarity.get(chosenRarityId);
         int itemIndex = (int) (Math.random() * pool.size());
-        return pool.get(itemIndex);
+        // Reuse the actual draw weights, including collection overrides and empty groups.
+        var odds = totalWeight > 0 ? new UnboxResultDto.RarityOdds(
+                100 * validRarities.get(chosenRarityId) / totalWeight,
+                100 * Collections.max(validRarities.values()) / totalWeight) : null;
+        return new Draw(pool.get(itemIndex), odds);
     }
 
     @Transactional

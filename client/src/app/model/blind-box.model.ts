@@ -38,6 +38,7 @@ export interface BlindBoxCollection {
   active?: boolean;
   displayOrder?: number;
   items?: BlindBoxItem[];
+  rateOverrides?: { rarity: BlindBoxRarity; customDropRate: number }[];
   boxes?: BlindBox[];
 }
 
@@ -95,7 +96,13 @@ export interface PokedexCard {
   firstObtainedDate?: string;
 }
 
+export interface RarityOdds {
+  chancePercent: number;
+  mostCommonPercent: number;
+}
+
 export interface UnboxResult {
+  rarityOdds?: RarityOdds | null;
   item: BlindBoxItem;
   isNew: boolean;
   count: number;

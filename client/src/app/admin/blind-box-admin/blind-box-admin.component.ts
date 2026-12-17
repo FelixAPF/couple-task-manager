@@ -1,5 +1,7 @@
 import {
   Component,
+  ElementRef,
+  ViewChild,
   OnDestroy,
   OnInit,
   inject,
@@ -35,6 +37,9 @@ import {
   CardEffectType,
 } from '../../model/blind-box.model';
 import { SoundService } from '../../service/sound.service';
+import { canCombineEffects, effectChoices, effectLibrary, previewRevealTier, resolveEffects } from '../../blindbox/reveal/effect-library';
+import { RevealFxComponent } from '../../blindbox/reveal/reveal-fx.component';
+import type { RevealTier } from '../../utils/blindbox-tier.utils';
 import { Subscription } from 'rxjs';
 
 export type AdminTab = 'rarities' | 'collections' | 'keys' | 'settings';
@@ -47,6 +52,7 @@ export type AdminTab = 'rarities' | 'collections' | 'keys' | 'settings';
     FormsModule,
     RouterModule,
     SharedModule,
+    RevealFxComponent,
     DialogModule,
     ButtonModule,
     InputTextModule,
@@ -82,168 +88,69 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
   keys: BlindBoxKey[] = [];
   householdMembers: { id: number; name: string }[] = [];
   partnerInspectionEnabled = false;
-  showPreviewDialog = false;
   previewItem: BlindBoxItem | null = null;
   // Collection Drill-down
   activeCollection: BlindBoxCollection | null = null;
   itemSearchTerm: string = '';
 
-  // Effect Options
-  effectOptions: { label: string; value: CardEffectType }[] = [
-    { label: 'Standard (Neutre)', value: 'STANDARD' },
-    { label: 'Foil (Brillant métallique)', value: 'FOIL' },
-    { label: 'Holographique (Prismatique Arc-en-ciel)', value: 'HOLOGRAPHIC' },
-    {
-      label: 'Rainbow Shimmer (Paillettes & Étoiles)',
-      value: 'RAINBOW_SHIMMER',
-    },
-    { label: 'Lightning (Éclairs électriques & Aura)', value: 'LIGHTNING' },
+  readonly canCombineEffects = canCombineEffects;
+  readonly effectOptions = effectChoices;
+  readonly library = effectLibrary;
+  readonly cardOverrideOptions = [
+    { label: 'Hériter du rang', value: null },
+    ...effectChoices,
   ];
-
-  // Liste exhaustive des 20 effets avec libellés et émojis
-  allEffectsList: {
-    label: string;
-    value: CardEffectType;
-    icon: string;
-    category: string;
-  }[] = [
-    {
-      label: 'Standard (Neutre)',
-      value: 'STANDARD',
-      icon: 'pi pi-circle',
-      category: 'Classique',
-    },
-    {
-      label: 'Foil (Brillant métallique)',
-      value: 'FOIL',
-      icon: 'pi pi-sparkles',
-      category: 'Classique',
-    },
-    {
-      label: 'Holographique (Prisme Arc-en-ciel)',
-      value: 'HOLOGRAPHIC',
-      icon: 'pi pi-sun',
-      category: 'Classique',
-    },
-    {
-      label: "Rainbow Shimmer (Poussière d'étoiles)",
-      value: 'RAINBOW_SHIMMER',
-      icon: 'pi pi-star',
-      category: 'Cosmique',
-    },
-    {
-      label: 'Lightning (Éclairs électriques)',
-      value: 'LIGHTNING',
-      icon: 'pi pi-bolt',
-      category: 'Élémentaire',
-    },
-    {
-      label: 'Flames (Flammes ardentes & Chaleur)',
-      value: 'FLAMES',
-      icon: 'fa-solid fa-fire',
-      category: 'Élémentaire',
-    },
-    {
-      label: 'Frost Ice (Givre cristallin)',
-      value: 'FROST_ICE',
-      icon: 'fa-solid fa-snowflake',
-      category: 'Élémentaire',
-    },
-    {
-      label: 'Cosmic Void (Nébuleuse & Trou Noir)',
-      value: 'COSMIC_VOID',
-      icon: 'fa-solid fa-meteor',
-      category: 'Cosmique',
-    },
-    {
-      label: 'Cherry Blossom (Pétales de Sakura)',
-      value: 'CHERRY_BLOSSOM',
-      icon: 'fa-solid fa-leaf',
-      category: 'Nature',
-    },
-    {
-      label: 'Golden Luxury (Or Pur 24k)',
-      value: 'GOLDEN_LUXURY',
-      icon: 'fa-solid fa-coins',
-      category: 'Légende',
-    },
-    {
-      label: 'Shadow Smoke (Fumée Noire Maudite)',
-      value: 'SHADOW_SMOKE',
-      icon: 'fa-solid fa-smog',
-      category: 'Sombre',
-    },
-    {
-      label: 'Blood Moon (Lune de Sang)',
-      value: 'BLOOD_MOON',
-      icon: 'fa-solid fa-moon',
-      category: 'Sombre',
-    },
-    {
-      label: 'Neon Cyberpunk (Grille Synthwave)',
-      value: 'NEON_CYBERPUNK',
-      icon: 'fa-solid fa-vr-cardboard',
-      category: 'Cyber',
-    },
-    {
-      label: 'Poison Toxic (Vert Acide)',
-      value: 'POISON_TOXIC',
-      icon: 'fa-solid fa-skull-crossbones',
-      category: 'Élémentaire',
-    },
-    {
-      label: 'Divine Aura (Lumière Sainte)',
-      value: 'DIVINE_AURA',
-      icon: 'fa-solid fa-dove',
-      category: 'Légende',
-    },
-    {
-      label: 'Earthquake (Failles de Lave)',
-      value: 'EARTH_QUAKE',
-      icon: 'fa-solid fa-volcano',
-      category: 'Élémentaire',
-    },
-    {
-      label: 'Wind Vortex (Lames de Vent)',
-      value: 'WIND_VORTEX',
-      icon: 'fa-solid fa-wind',
-      category: 'Élémentaire',
-    },
-    {
-      label: 'Bubble Ocean (Bulles Marines)',
-      value: 'BUBBLE_OCEAN',
-      icon: 'fa-solid fa-water',
-      category: 'Nature',
-    },
-    {
-      label: 'Amethyst Crystal (Prismes Violets)',
-      value: 'AMETHYST_CRYSTAL',
-      icon: 'fa-solid fa-gem',
-      category: 'Magie',
-    },
-    {
-      label: 'Matrix Glitch (Pluie Numérique)',
-      value: 'MATRIX_GLITCH',
-      icon: 'fa-solid fa-code',
-      category: 'Cyber',
-    },
-  ];
-
-  // Options pour le dropdown de surcharge de la carte (avec option d'héritage)
-  cardOverrideOptions = [
-    { label: '🛡️ Hériter de la Rareté (Par défaut)', value: null },
-    ...this.allEffectsList.map((e) => ({
-      label: `${e.label}`,
-      value: e.value,
-    })),
-  ];
-
-  // Modal Showcase / Galerie des Effets
+  readonly previewLevels = [
+    { level: 3, label: 'Discret' }, { level: 4, label: 'Intense' }, { level: 5, label: 'Maximal' },
+  ] as const;
   showEffectsShowcaseDialog = false;
+  galleryTarget: 'gallery' | 'rarity' | 'item' | 'preview' = 'gallery';
   showcaseEffect: CardEffectType = 'FLAMES';
+  previewTier: RevealTier = 5;
+  previewEffects: CardEffectType[] = [];
+  replay = 0;
+  demoImage = '';
 
-  openEffectsShowcase(): void {
+  openEffectsShowcase(target: 'gallery' | 'rarity' | 'item' = 'gallery') {
+    this.galleryTarget = target;
+    this.previewTier = 5;
+    this.previewItem = target === 'item' ? this.editingItem : null;
+    const demo = this.previewItem ?? this.activeCollection?.items?.find(i => i.imageUrl);
+    this.demoImage = demo?.imageUrl ?? '';
+    const choice = target === 'rarity' ? this.editingRarity.effectType
+      : target === 'item' ? this.editingItem.overrideEffectType ?? this.editingItem.rarity?.effectType
+      : this.showcaseEffect;
+    this.selectShowcaseEffect(choice ?? 'STANDARD');
     this.showEffectsShowcaseDialog = true;
+  }
+
+  @ViewChild('choices') private choices?: ElementRef<HTMLElement>;
+
+  scrollToSelectedEffect() {
+    const list = this.choices?.nativeElement;
+    const selected = list?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (list && selected) {
+      list.scrollLeft = selected.getBoundingClientRect().left - list.getBoundingClientRect().left + list.scrollLeft - 8;
+    }
+  }
+
+  selectShowcaseEffect(effect: CardEffectType) {
+    this.showcaseEffect = effect;
+    this.previewEffects = this.galleryTarget === 'item'
+      ? resolveEffects({ ...this.editingItem, overrideEffectType: effect }, this.previewTier)
+      : [effect];
+  }
+
+  useShowcaseEffect() {
+    if (this.galleryTarget === 'rarity') this.editingRarity.effectType = this.showcaseEffect;
+    if (this.galleryTarget === 'item') this.editingItem.overrideEffectType = this.showcaseEffect;
+    this.showEffectsShowcaseDialog = false;
+  }
+
+  get previewAccent(): string {
+    const accent = this.galleryTarget === 'rarity' ? this.editingRarity.borderColor : this.previewItem?.rarity?.borderColor;
+    if (accent && /^#?[0-9a-f]{6}$/i.test(accent)) return '#' + accent.replace('#', '');
+    return effectLibrary[this.showcaseEffect].color;
   }
 
   // Quick Palette for 1-tap color selection
@@ -295,11 +202,14 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
   }
 
   openPreview(item: BlindBoxItem, event?: Event): void {
-    if (event) {
-      event.stopPropagation();
-    }
+    event?.stopPropagation();
+    this.galleryTarget = 'preview';
     this.previewItem = item;
-    this.showPreviewDialog = true;
+    this.demoImage = item.imageUrl ?? '';
+    this.previewTier = previewRevealTier(item, this.activeCollection);
+    this.previewEffects = resolveEffects(item, this.previewTier);
+    this.showcaseEffect = this.previewEffects[0] ?? 'STANDARD';
+    this.showEffectsShowcaseDialog = true;
   }
 
   ngOnDestroy(): void {
@@ -635,6 +545,7 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
 
     const payload: any = {
       ...this.editingItem,
+      combineEffects: canCombineEffects(this.editingItem) && !!this.editingItem.combineEffects,
       collection: this.activeCollection,
     };
 
@@ -844,62 +755,10 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
     });
   }
 
-  selectShowcaseEffect(eff: CardEffectType): void {
-    this.showcaseEffect = eff;
-  }
-
-  getDemoImageUrl(): string {
-    if (
-      this.activeCollection?.items &&
-      this.activeCollection.items.length > 0
-    ) {
-      const itemWithImg = this.activeCollection.items.find((i) => i.imageUrl);
-      if (itemWithImg?.imageUrl) return itemWithImg.imageUrl;
-    }
-    return 'assets/placeholder.jpg';
-  }
-
   changeActivationStatus(id: any) {
     if (!id) return;
     this.subscription.add(
       this.blindBoxService.changeActivationKeyStatus(id).subscribe()
     );
-  }
-
-  // Résout la liste des classes CSS d'effets à appliquer sur la carte
-  getCardEffectClasses(
-    card?:
-      | BlindBoxItem
-      | {
-          rarity?: BlindBoxRarity;
-          overrideEffectType?: CardEffectType | null;
-          combineEffects?: boolean;
-        }
-      | null
-  ): string {
-    if (!card) return '';
-    const rarityEffect = card.rarity?.effectType || 'STANDARD';
-    const override = card.overrideEffectType;
-    const combine = card.combineEffects ?? false;
-
-    // Cas B : Pas de surcharge -> Effet de la rareté
-    if (!override || override === 'STANDARD') {
-      return rarityEffect !== 'STANDARD'
-        ? `effect-${rarityEffect.toLowerCase()}`
-        : '';
-    }
-
-    // Cas Combiné : Rareté + Surcharge personnalisée
-    if (combine) {
-      const classes = new Set<string>();
-      if (rarityEffect !== 'STANDARD') {
-        classes.add(`effect-${rarityEffect.toLowerCase()}`);
-      }
-      classes.add(`effect-${override.toLowerCase()}`);
-      return Array.from(classes).join(' ');
-    }
-
-    // Cas A : La carte surcharge complètement la rareté
-    return `effect-${override.toLowerCase()}`;
   }
 }

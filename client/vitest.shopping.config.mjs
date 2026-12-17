@@ -3,6 +3,9 @@ export default {
   oxc: { decorator: { legacy: true } },
   test: {
     include: [
+      'src/app/blindbox/reveal/effect-library.spec.ts',
+      'src/app/blindbox/pokedex/pack-opening.spec.ts',
+      'src/app/utils/blindbox-tier.utils.spec.ts',
       'src/app/finance/paycheck-preset.spec.ts',
       'src/app/shopping-planning/shopping-list/price-comparison.spec.ts',
       'src/app/service/shopping-sync.service.spec.ts',

@@ -58,7 +58,7 @@ public class BlindBoxAdminController {
 
     @PostMapping("/collections")
     public ResponseEntity<BlindBoxCollection> saveCollection(@RequestBody BlindBoxCollection collection) {
-        return ResponseEntity.ok(collectionRepository.save(collection));
+        return ResponseEntity.ok(blindBoxService.saveCollection(collection));
     }
 
     @DeleteMapping("/collections/{id}")

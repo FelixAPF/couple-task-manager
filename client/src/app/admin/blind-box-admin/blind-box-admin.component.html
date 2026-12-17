@@ -1,296 +1,182 @@
 <p-toast></p-toast>
 <p-confirmdialog></p-confirmdialog>
 
-<div class="admin-shell">
-
-  <!-- ================= TOP HEADER BANNER ================= -->
-  <header class="admin-header">
-    <div class="flex items-center gap-3">
-      <p-button icon="pi pi-arrow-left" [rounded]="true" [text]="true" routerLink="/admin/dashboard" aria-label="Retour au menu admin" styleClass="back-nav-btn"></p-button>
-      <div>
-        <span class="header-badge">Administration</span>
-        <h1 class="header-title">Blind Box & Collections</h1>
-      </div>
+<main class="studio">
+  <header class="hero">
+    <svg viewBox="0 0 350 200" aria-hidden="true">
+      <defs>
+        <linearGradient id="foil" x2="1" y2="1"><stop stop-color="#96fbf3"/><stop offset=".46" stop-color="#b8b3ff"/><stop offset="1" stop-color="#ffafdc"/></linearGradient>
+        <g id="deck">
+          <rect width="96" height="136" rx="11" fill="#27215e" stroke="url(#foil)" stroke-width="4"/>
+          <rect x="7" y="7" width="82" height="122" rx="6" fill="none" stroke="#b7aaf5"/>
+          <circle cx="48" cy="68" r="30" fill="#47359b" stroke="#dbceff"/>
+          <ellipse cx="48" cy="68" rx="20" ry="56" fill="none" stroke="#baabff" transform="rotate(30 48 68)"/>
+          <path d="M48 25Q51 64 81 68Q51 72 48 111Q45 72 15 68Q45 64 48 25" fill="url(#foil)"/>
+          <path d="M17 13l4 6-4 6-4-6zm62 98 4 6-4 6-4-6z" fill="#ffe391"/>
+        </g>
+        <path id="glint" d="M0 -13Q1 -1 10 0Q1 1 0 13Q-1 1 -10 0Q-1 -1 0 -13" fill="#ffdc8e"/>
+      </defs>
+      <g fill="none" stroke="#cabaff" opacity=".28" transform="rotate(-22 180 90)">
+        <ellipse cx="180" cy="90" rx="172" ry="53"/><ellipse cx="180" cy="90" rx="152" ry="74"/>
+      </g>
+      <use href="#deck" transform="translate(92 36) rotate(-15 48 68)" opacity=".75"/>
+      <use href="#deck" transform="translate(148 29) rotate(13 48 68)"/>
+      <use href="#glint" x="64" y="82"/><use href="#glint" x="268" y="139"/><use href="#glint" x="287" y="45"/>
+    </svg>
+    <a routerLink="/admin/dashboard"><i class="pi pi-arrow-left"></i>Administration</a>
+    <h1>Gestion du Pokédex</h1>
+    <div class="tools">
+      <button (click)="openEffectsShowcase()"><i class="pi pi-sparkles"></i>Galerie des effets</button>
+      <button (click)="openGrantKeyDialog()" [disabled]="!keys.length"><i class="pi pi-gift"></i>Offrir des clés</button>
     </div>
-
-    <!-- Quick Grant Test Button -->
-    <p-button label="Donner des clés" icon="pi pi-gift" (click)="openGrantKeyDialog()" styleClass="grant-quick-btn"></p-button>
-    <p-button
-      label="Galerie des 20 effets"
-      icon="pi pi-sparkles"
-      (click)="openEffectsShowcase()" severity="warn" [rounded]="true" styleClass="font-bold shadow-md">
-    </p-button>
   </header>
-
-  <!-- ================= MOBILE SEGMENTED PILL SWITCHER ================= -->
-  <nav class="pill-nav-container">
-    <button type="button" class="nav-pill" [class.active]="activeTab === 'collections'" (click)="activeTab = 'collections'">
-      <i class="pi pi-images"></i>
-      <span>Collections ({{ collections.length }})</span>
-    </button>
-    <button type="button" class="nav-pill" [class.active]="activeTab === 'rarities'" (click)="activeTab = 'rarities'">
-      <i class="pi pi-star"></i>
-      <span>Raretés ({{ rarities.length }})</span>
-    </button>
-    <button type="button" class="nav-pill" [class.active]="activeTab === 'keys'" (click)="activeTab = 'keys'">
-      <i class="pi pi-key"></i>
-      <span>Clés ({{ keys.length }})</span>
-    </button>
-    <button type="button" class="nav-pill" [class.active]="activeTab === 'settings'" (click)="activeTab = 'settings'">
-      <i class="pi pi-sliders-h"></i>
-      <span>Paramètres</span>
-    </button>
+  <nav aria-label="Gestion du Pokédex">
+    @for (tab of tabs; track tab.id) {
+      <button [attr.aria-current]="activeTab === tab.id ? 'page' : null" (click)="activeTab = tab.id; stopPreview()">
+        <i [class]="tab.icon"></i>{{ tab.label }}
+      </button>
+    }
   </nav>
-
-  <!-- ========================================================= -->
-  <!-- TAB 1: COLLECTIONS & DRILL-DOWN ITEMS                     -->
-  <!-- ========================================================= -->
-  @if (activeTab === 'collections') {
-    <main>
-      <!-- VIEW A: ALL COLLECTIONS LIST -->
-      @if (!activeCollection) {
-        <div class="view-block animate-fadein">
-          <div class="section-title-row">
-            <div>
-              <h2>Collections actives</h2>
-              <p>Choisissez une collection pour gérer son catalogue de cartes.</p>
-            </div>
-            <p-button label="Créer" icon="pi pi-plus" (click)="openCreateCollection()" [rounded]="true" styleClass="font-bold"></p-button>
-          </div>
-          <div class="cards-stack">
-            @for (col of collections; track col) {
-              <div class="touch-card collection-card" (click)="activeCollection = col">
-                <div class="col-thumb">
-                  <img [src]="col.bannerUrl || 'assets/placeholder.jpg'" [alt]="col.name">
-                  <span class="count-bubble">{{ col.items?.length || 0 }} cartes</span>
-                </div>
-                <div class="card-details flex-grow min-w-0">
-                  <h3>{{ col.name }}</h3>
-                  <p class="truncate">{{ col.description || 'Aucune description' }}</p>
-                </div>
-                <div class="card-actions" (click)="$event.stopPropagation()">
-                  <p-button icon="pi pi-pencil" [rounded]="true" [text]="true" (click)="openEditCollection(col, $event)" severity="secondary"></p-button>
-                  <p-button icon="pi pi-trash" [rounded]="true" [text]="true" (click)="confirmDeleteCollection($event, col)" severity="danger"></p-button>
-                  <i class="pi pi-chevron-right chevron-icon"></i>
-                </div>
-              </div>
-            }
-            @if (collections.length === 0) {
-              <div class="empty-box">
-                <i class="pi pi-inbox text-4xl mb-2 opacity-50"></i>
-                <p>Aucune collection créée pour le moment.</p>
-              </div>
-            }
-          </div>
+  @if (failed.has(activeTab)) {
+    <div class="notice" role="alert">Chargement impossible. <button (click)="loadAllData()">Réessayer</button></div>
+  } @else if (loading.has(activeTab)) {
+    <div class="notice" role="status"><i class="pi pi-spin pi-spinner"></i> Chargement…</div>
+  } @else if (activeTab === 'collections') {
+    @if (!activeCollection) {
+      <div class="heading">
+        <h2>Collections <small>{{ collections.length }}</small></h2>
+        <button class="primary" (click)="openCreateCollection()"><i class="pi pi-plus"></i>Nouvelle collection</button>
+      </div>
+      @if (collections.length) {
+        <div class="tools">
+          <label class="search"><i class="pi pi-search"></i>
+            <input type="search" aria-label="Rechercher une collection" placeholder="Rechercher une collection…" [(ngModel)]="collectionSearch">
+          </label>
+          <select aria-label="Statut" [(ngModel)]="statusFilter">
+            <option value="all">Tous les statuts</option><option value="active">Actives</option><option value="inactive">Inactives</option>
+          </select>
         </div>
       }
-      <!-- VIEW B: DRILL-DOWN INTO COLLECTION'S CARDS -->
-      @if (activeCollection) {
-        <div class="view-block animate-fadein">
-          <!-- Drill-Down Subheader -->
-          <div class="drilldown-bar">
-            <button type="button" class="back-to-cols-btn" (click)="activeCollection = null">
-              <i class="pi pi-arrow-left"></i>
-              <span>Toutes les collections</span>
-            </button>
-            <div class="flex items-center gap-2">
-              <p-button label="Ajouter une carte" icon="pi pi-plus" (click)="openCreateItem()" [rounded]="true" size="small" styleClass="font-bold"></p-button>
-            </div>
-          </div>
-          <div class="collection-hero-mini">
-            <img [src]="activeCollection.bannerUrl || 'assets/placeholder.jpg'" [alt]="activeCollection.name" class="mini-banner">
-            <div class="mini-info">
-              <h2>{{ activeCollection.name }}</h2>
-              <span>{{ activeCollection.items?.length || 0 }} cartes enregistrées</span>
-            </div>
-          </div>
-          <!-- Quick Search Bar -->
-          <div class="search-wrap">
-            <i class="pi pi-search search-icon"></i>
-            <input pInputText type="text" [(ngModel)]="itemSearchTerm" placeholder="Rechercher par nom, titre ou rareté..." class="search-input" />
-            @if (itemSearchTerm) {
-              <button (click)="itemSearchTerm = ''" class="clear-search-btn"><i class="pi pi-times"></i></button>
-            }
-          </div>
-          <!-- Layout Split : Cartes à gauche + Sidebar Tiers à droite -->
-          <div class="tier-editor-layout">
-            <!-- Colonne Gauche : Cartes déplaçables -->
-            <div class="cards-stack flex-grow">
-              @for (item of filteredActiveItems; track item) {
-                <div
-                  class="touch-card item-card"
-                  [draggable]="true"
-                  (dragstart)="onItemDragStart($event, item)"
-                  (dragend)="onItemDragEnd()"
-                  [class.is-dragging]="draggedItem?.id === item.id">
-                  <i class="pi pi-bars drag-handle text-surface-400"></i>
-                  <!-- Card Thumbnail with Rarity Border (Cliquable pour aperçu) -->
-                  <div class="item-thumb preview-clickable"
-                    [style.borderColor]="item.rarity?.borderColor || '#94a3b8'"
-                    (click)="openPreview(item, $event)"
-                    pTooltip="Cliquer pour voir l'aperçu utilisateur"
-                    tooltipPosition="top">
-                    <img [src]="item.imageUrl || 'assets/placeholder.jpg'" [alt]="item.name">
-                    <span class="num-badge">#{{ item.itemNumber.toString().padStart(3, '0') }}</span>
-                    <div class="thumb-hover-overlay">
-                      <i class="pi pi-eye"></i>
-                    </div>
-                  </div>
-                  <div class="card-details flex-grow min-w-0">
-                    <div class="flex items-center gap-2 mb-1">
-                      <span class="rarity-pill" [style.backgroundColor]="item.rarity?.badgeColor || '#334155'">
-                        {{ item.rarity?.name || 'Inconnu' }}
-                      </span>
-                    </div>
-                    <h3>{{ item.name }}</h3>
-                    <p class="truncate">{{ item.subtitle || 'Shinobi' }}</p>
-                  </div>
-                  <div class="card-actions">
-                    <p-button icon="pi pi-pencil" [rounded]="true" [text]="true" (click)="openEditItem(item, $event)" severity="secondary"></p-button>
-                    <p-button icon="pi pi-trash" [rounded]="true" [text]="true" (click)="confirmDeleteItem($event, item)" severity="danger"></p-button>
-                  </div>
-                </div>
-              }
-              @if (filteredActiveItems.length === 0) {
-                <div class="empty-box">
-                  <i class="pi pi-search text-3xl mb-2 opacity-50"></i>
-                  <p>Aucun personnage ne correspond à votre recherche.</p>
-                </div>
-              }
-            </div>
-            <!-- Colonne Droite : Tiers de rareté fixes (Drop Targets) -->
-            <aside class="rarity-tier-sidebar">
-              <div class="sidebar-header">
-                <span class="header-label">Déposer sur un Tier</span>
-              </div>
-              <div class="tier-drop-zones">
-                @for (r of rarities; track r) {
-                  <div
-                    class="tier-drop-target"
-                    [class.is-hovered]="hoveredRarityId === r.id"
-                    [style.--tier-color]="r.badgeColor"
-                    [style.--tier-border]="r.borderColor"
-                    (dragover)="onRarityDragOver($event, r)"
-                    (dragleave)="onRarityDragLeave(r)"
-                    (drop)="onRarityDrop($event, r)">
-                    <div class="flex items-center gap-2 min-w-0">
-                      <span class="tier-orb" [style.backgroundColor]="r.badgeColor" [style.boxShadow]="'0 0 10px ' + r.borderColor"></span>
-                      <span class="tier-name truncate" [style.color]="r.badgeColor">{{ r.name }}</span>
-                    </div>
-                    <span class="tier-order text-xs text-surface-400 font-mono font-bold">#{{ r.displayOrder }}</span>
-                  </div>
+      <div class="albums">
+        @for (col of visibleCollections; track col.id) {
+          <article class="album">
+            <button class="cover" (click)="selectCollection(col)">
+              <span class="art">
+                <i class="pi pi-clone"></i>
+                @if (col.bannerUrl) {
+                  <img loading="lazy" [src]="col.bannerUrl" alt="" (error)="$any($event.target).hidden=true" (load)="$any($event.target).hidden=false">
                 }
-              </div>
-            </aside>
+                <span class="status" [class.live]="col.active">{{ col.active ? 'Active' : 'Inactive' }}</span>
+              </span>
+              <strong>{{ col.name }} <i class="pi pi-arrow-up-right"></i></strong>
+              @if (col.description) { <span class="summary">{{ col.description }}</span> }
+            </button>
+            <div class="actions">
+              <button class="link" (click)="selectCollection(col)"><i class="pi pi-clone"></i>{{ col.items?.length || 0 }} carte{{ (col.items?.length || 0) > 1 ? 's' : '' }}</button>
+              <button title="Modifier" [attr.aria-label]="'Modifier ' + col.name" (click)="openEditCollection(col)"><i class="pi pi-pencil"></i></button>
+              <button class="danger" title="Supprimer" [attr.aria-label]="'Supprimer ' + col.name" (click)="confirmDeleteCollection($event,col)"><i class="pi pi-trash"></i></button>
+            </div>
+          </article>
+        } @empty {
+          <div class="notice">{{ collections.length ? 'Aucune collection trouvée.' : 'Créez une collection pour y ajouter vos cartes.' }}
+            @if (collections.length) { <button (click)="collectionSearch=''; statusFilter='all'">Tout afficher</button> }
           </div>
-        </div>
+        }
+      </div>
+    } @else {
+      <button class="back" (click)="selectCollection(null)"><i class="pi pi-arrow-left"></i>Collections</button>
+      <div class="heading">
+        <h2>{{ activeCollection.name }}</h2>
+        <button class="primary" (click)="openCreateItem()"><i class="pi pi-plus"></i>Ajouter une carte</button>
+      </div>
+      @if (failed.has('rarities')) {
+        <div class="notice">Raretés indisponibles. <button (click)="loadAllData()">Réessayer</button></div>
       }
-    </main>
-  }
-
-  <!-- ========================================================= -->
-  <!-- TAB 2: RARITIES & VISUAL EFFECTS                          -->
-  <!-- ========================================================= -->
-  @if (activeTab === 'rarities') {
-    <main class="view-block animate-fadein">
-      <div class="section-title-row">
-        <div>
-          <h2>Rangs & Shaders Holographiques</h2>
-          <p>Ajustez les bordures lumineuses et les probabilités d'apparition.</p>
+      <label class="search"><i class="pi pi-search"></i>
+        <input type="search" placeholder="Nom, numéro ou rareté…" aria-label="Rechercher une carte" [(ngModel)]="itemSearchTerm">
+      </label>
+      @let counts = rankCounts;
+      <div class="filters">
+        <button [attr.aria-pressed]="rarityFilter === null" (click)="rarityFilter = null">Toutes · {{ activeCollection.items?.length || 0 }}</button>
+        @for (r of rarities; track r.id) {
+          <button (dragover)="onRarityDragOver($event,r)" (dragleave)="onRarityDragLeave(r)" (drop)="onRarityDrop($event,r)"
+            [class.target]="hoveredRarityId === r.id" [attr.aria-pressed]="rarityFilter === r.id" (click)="rarityFilter = r.id!">
+            <b [style.background]="r.borderColor"></b>{{ r.name }} · {{ counts.get(r.id!) || 0 }}
+          </button>
+        }
+      </div>
+      <div class="cards">
+        @for (item of filteredActiveItems; track item.id) {
+          @let busy = changingRank.has(item.id!);
+          <article [draggable]="!busy" (dragstart)="onItemDragStart($event,item)" (dragend)="onItemDragEnd()">
+            <button class="portrait" [style.border-color]="item.rarity?.borderColor" [attr.aria-label]="'Aperçu de ' + item.name" (click)="openPreview(item)">
+              <i class="pi pi-image"></i>
+              @if (item.imageUrl) {
+                <img loading="lazy" draggable="false" [src]="item.imageUrl" alt="" (error)="$any($event.target).hidden=true" (load)="$any($event.target).hidden=false">
+              }
+              <span>#{{ item.itemNumber | number:'3.0-0' }}</span><i class="pi pi-eye"></i>
+            </button>
+            <strong>{{ item.name }}</strong>
+            @if (item.subtitle) { <span class="summary">{{ item.subtitle }}</span> }
+            <select #rank [disabled]="busy || !rarities.length" [attr.aria-label]="'Rareté de ' + item.name" (change)="assignById(item, rank)">
+              @if (!item.rarity) { <option value="">Sans rareté</option> }
+              @for (r of rarities; track r.id) { <option [value]="r.id" [selected]="r.id === item.rarity?.id">{{ r.name }}</option> }
+            </select>
+            <div class="actions">
+              <button class="link" [disabled]="busy" (click)="openEditItem(item)"><i class="pi pi-pencil"></i>Modifier</button>
+              <button class="danger" [disabled]="busy" [attr.aria-label]="'Supprimer ' + item.name" (click)="confirmDeleteItem($event,item)"><i class="pi pi-trash"></i></button>
+            </div>
+          </article>
+        } @empty {
+          <div class="notice">Aucune carte à afficher.
+            @if (itemSearchTerm || rarityFilter) { <button (click)="itemSearchTerm=''; rarityFilter=null">Effacer les filtres</button> }
+          </div>
+        }
+      </div>
+    }
+  } @else if (activeTab === 'rarities') {
+    <div class="heading">
+      <h2>Raretés <small>{{ rarities.length }}</small></h2>
+      <button class="primary" (click)="openCreateRarity()"><i class="pi pi-plus"></i>Nouvelle rareté</button>
+    </div>
+    @for (r of rarities; track r.id) {
+      <article class="entry">
+        <i class="orb pi pi-sparkles" [style.color]="r.borderColor"></i>
+        <div><strong>{{ r.name }}</strong><p>Rang {{ r.displayOrder }} · Poids {{ r.defaultDropRate }} · {{ library[r.effectType]?.label || 'Standard' }}</p></div>
+        <div class="actions">
+          <button [disabled]="r.revealSound === 'SILENT'" (click)="audition(r)" title="Écouter"><i class="pi pi-volume-up"></i>{{ soundLabel(r.revealSound) }}</button>
+          <button title="Modifier" [attr.aria-label]="'Modifier ' + r.name" (click)="openEditRarity(r)"><i class="pi pi-pencil"></i></button>
+          <button title="Supprimer" class="danger" [attr.aria-label]="'Supprimer ' + r.name" (click)="confirmDeleteRarity($event,r)"><i class="pi pi-trash"></i></button>
         </div>
-        <p-button label="Créer un rang" icon="pi pi-plus" (click)="openCreateRarity()" [rounded]="true" styleClass="font-bold"></p-button>
-      </div>
-      <div class="cards-stack">
-        @for (r of rarities; track r) {
-          <div class="touch-card rarity-card" [style.borderLeftColor]="r.borderColor">
-            <div class="rarity-preview-orb" [style.backgroundColor]="r.badgeColor" [style.boxShadow]="'0 0 16px ' + r.borderColor + '80'">
-              <span class="text-xs font-mono font-black text-white">#{{ r.displayOrder }}</span>
-            </div>
-            <div class="card-details flex-grow min-w-0">
-              <div class="flex items-center gap-2">
-                <h3>{{ r.name }}</h3>
-                <span class="effect-tag" [style.borderLeft]="'3px solid ' + library[r.effectType].color">{{ library[r.effectType].label }}</span>
-              </div>
-              <p>Taux d'apparition standard : <strong>{{ r.defaultDropRate }}%</strong> · {{ soundLabel(r.revealSound) }}</p>
-            </div>
-            <div class="card-actions">
-              <p-button icon="pi pi-pencil" [rounded]="true" [text]="true" (click)="openEditRarity(r)" severity="secondary"></p-button>
-              <p-button icon="pi pi-trash" [rounded]="true" [text]="true" (click)="confirmDeleteRarity($event, r)" severity="danger"></p-button>
-            </div>
-          </div>
-        }
-        @if (rarities.length === 0) {
-          <div class="empty-box">
-            <p>Aucun rang configuré.</p>
-          </div>
-        }
-      </div>
-    </main>
-  }
-
-  <!-- ========================================================= -->
-  <!-- TAB 3: KEYS & BOXES                                      -->
-  <!-- ========================================================= -->
-  @if (activeTab === 'keys') {
-    <main class="view-block animate-fadein">
-      <div class="section-title-row">
-        <div>
-          <h2>Clés & Coffres</h2>
-          <p>Ces clés peuvent être offertes en récompense pour l'accomplissement des corvées.</p>
+      </article>
+    } @empty { <div class="notice">Créez une rareté pour définir son effet et son ambiance sonore.</div> }
+  } @else if (activeTab === 'keys') {
+    <div class="heading">
+      <h2>Clés <small>{{ keys.length }}</small></h2>
+      <button class="primary" (click)="openCreateKey()"><i class="pi pi-plus"></i>Nouvelle clé</button>
+    </div>
+    @for (k of keys; track k.id) {
+      <article class="entry">
+        <i class="orb" [class]="k.icon || 'pi pi-key'" [style.color]="k.color"></i>
+        <div><strong>{{ k.name }}</strong><p>{{ k.blindBox?.name }} · {{ k.blindBox?.collection?.name || 'Globale' }}</p></div>
+        <div class="actions">
+          <button class="status" [class.live]="k.activated" [disabled]="activatingKey(k.id)" [attr.aria-pressed]="!!k.activated"
+            title="Distribution automatique" (click)="changeActivationStatus(k.id!)">{{ k.activated ? 'Active' : 'Inactive' }}</button>
+          <button (click)="openGrantKeyDialog(k.id)"><i class="pi pi-gift"></i>Offrir</button>
+          <button title="Modifier" [disabled]="activatingKey(k.id)" [attr.aria-label]="'Modifier ' + k.name" (click)="openEditKey(k)"><i class="pi pi-pencil"></i></button>
         </div>
-        <p-button label="Nouvelle clé" icon="pi pi-plus" (click)="openCreateKey()" [rounded]="true" styleClass="font-bold"></p-button>
-      </div>
-      <div class="cards-stack">
-        @for (k of keys; track k) {
-          <div class="touch-card key-card">
-            <div class="key-orb-icon" [style.backgroundColor]="k.color || '#f97316'" [style.boxShadow]="'0 0 14px ' + (k.color || '#f97316') + '80'">
-              <i [class]="k.icon"></i>
-            </div>
-            <div class="card-details flex-grow min-w-0">
-              <h3>{{ k.name }}</h3>
-              <p>Ouvre : <strong>{{ k.blindBox?.name }}</strong> &bull; Collection : <em>{{ k.blindBox?.collection?.name || 'Globale' }}</em></p>
-            </div>
-            <div class="card-actions">
-              <div class="key-orb-icon" [style.backgroundColor]="k.color || '#f97316'" (click)="changeActivationStatus(k.id)" >
-                <i [class]="k.activated ? 'pi pi-pause-circle' : 'pi pi-play-circle'"></i>
-              </div>
-              <p-button label="Donner" icon="pi pi-gift" (click)="openGrantKeyDialog(k.id)" size="small" severity="warn" [rounded]="true" styleClass="font-bold"></p-button>
-            </div>
-          </div>
-        }
-        @if (keys.length === 0) {
-          <div class="empty-box">
-            <p>Aucune clé configurée.</p>
-          </div>
-        }
-      </div>
-    </main>
+      </article>
+    } @empty { <div class="notice">Ajoutez une clé pour lier un coffre à une collection.</div> }
+  } @else {
+    <div class="heading"><h2>Réglages</h2></div>
+    <article class="entry">
+      <i class="orb pi pi-eye"></i>
+      <div><strong id="inspection">Partage du Pokédex</strong><p>Permettre aux partenaires du foyer de consulter leurs collections respectives.</p></div>
+      <p-toggleswitch ariaLabelledBy="inspection" [(ngModel)]="partnerInspectionEnabled" (onChange)="onToggleInspection($event)"></p-toggleswitch>
+    </article>
   }
+</main>
 
-  <!-- ========================================================= -->
-  <!-- TAB 4: SYSTEM SETTINGS                                    -->
-  <!-- ========================================================= -->
-  @if (activeTab === 'settings') {
-    <main class="view-block animate-fadein">
-      <div class="settings-card">
-        <div class="flex items-center gap-3">
-          <div class="setting-icon-box">
-            <i class="pi pi-eye"></i>
-          </div>
-          <div>
-            <h3>Inspection mutuelle du Pokédex</h3>
-            <p>Permettre aux partenaires du foyer de consulter mutuellement leurs collections.</p>
-          </div>
-        </div>
-        <p-toggleswitch [(ngModel)]="partnerInspectionEnabled" (onChange)="onToggleInspection($event)"></p-toggleswitch>
-      </div>
-    </main>
-  }
-</div>
-
-<!-- ========================================================= -->
-<!-- MODAL: ADD / EDIT RARITY                                  -->
-<!-- ========================================================= -->
 <p-dialog [(visible)]="showRarityDialog" (onHide)="stopPreview()" [dismissableMask]="!savingRarity()" [closable]="!savingRarity()" [closeOnEscape]="!savingRarity()" [modal]="true" header="Rang de Rareté" [style]="{width: '92vw', maxWidth: '440px'}" styleClass="mobile-dialog">
   <div class="dialog-body">
     <div class="input-group">
@@ -370,7 +256,7 @@
 <!-- ========================================================= -->
 <!-- MODAL: ADD / EDIT COLLECTION                              -->
 <!-- ========================================================= -->
-<p-dialog [(visible)]="showCollectionDialog" [dismissableMask]="true" [modal]="true" header="Nouvelle Collection" [style]="{width: '92vw', maxWidth: '440px'}" styleClass="mobile-dialog">
+<p-dialog [(visible)]="showCollectionDialog" [dismissableMask]="!savingCollection()" [closable]="!savingCollection()" [closeOnEscape]="!savingCollection()" [modal]="true" [header]="editingCollection.id ? 'Modifier la collection' : 'Nouvelle collection'" [style]="{width: '92vw', maxWidth: '440px'}" styleClass="mobile-dialog">
   <div class="dialog-body">
     <div class="input-group">
       <label>Nom de la collection</label>
@@ -382,22 +268,24 @@
       <textarea pTextarea [(ngModel)]="editingCollection.description" rows="2" placeholder="Description de l'univers..." class="w-full !rounded-2xl"></textarea>
     </div>
 
+    <label class="flex items-center gap-3"><p-toggleswitch [(ngModel)]="editingCollection.active" ariaLabel="Collection active"/> Collection active</label>
     <!-- Banner Upload -->
     <div class="input-group">
       <label>Bannière de la collection</label>
       <div class="flex items-center gap-2">
         <input type="file" #bannerInput class="hidden" accept="image/*" (change)="onUploadCollectionBanner($event)">
         <p-button icon="pi pi-upload" label="Téléverser" (click)="bannerInput.click()" [loading]="isUploadingImage" [outlined]="true" severity="secondary" styleClass="!rounded-2xl font-bold"></p-button>
-        <input pInputText [(ngModel)]="editingCollection.bannerUrl" placeholder="Ou URL d'image..." class="flex-grow !rounded-2xl text-xs" />
+        <input pInputText [(ngModel)]="editingCollection.bannerUrl" placeholder="Ou URL d'image..." class="min-w-0 flex-grow !rounded-2xl text-xs" />
       </div>
       @if (editingCollection.bannerUrl) {
         <img [src]="editingCollection.bannerUrl" class="image-preview mt-2">
       }
     </div>
 
+    @if (collectionError()) { <p class="save-error" role="alert">{{ collectionError() }}</p> }
     <div class="dialog-footer">
-      <p-button label="Annuler" (click)="showCollectionDialog = false" [text]="true" severity="secondary" styleClass="font-bold"></p-button>
-      <p-button label="Sauvegarder" icon="pi pi-check" (click)="saveCollection()" [rounded]="true" styleClass="font-bold"></p-button>
+      <p-button label="Annuler" [disabled]="savingCollection()" (click)="showCollectionDialog = false" [text]="true" severity="secondary" styleClass="font-bold"></p-button>
+      <p-button label="Sauvegarder" icon="pi pi-check" [loading]="savingCollection()" [disabled]="savingCollection() || isUploadingImage" (click)="saveCollection()" [rounded]="true" styleClass="font-bold"></p-button>
     </div>
   </div>
 </p-dialog>
@@ -476,7 +364,7 @@
         <div class="flex items-center gap-2">
           <input type="file" #cardInput class="hidden" accept="image/*" (change)="onUploadItemArtwork($event)">
           <p-button icon="pi pi-camera" label="Choisir" (click)="cardInput.click()" [loading]="isUploadingImage" [outlined]="true" severity="secondary" styleClass="!rounded-2xl font-bold"></p-button>
-          <input pInputText [(ngModel)]="editingItem.imageUrl" placeholder="Ou URL d'image..." class="flex-grow !rounded-2xl text-xs" />
+          <input pInputText [(ngModel)]="editingItem.imageUrl" placeholder="Ou URL d'image..." class="min-w-0 flex-grow !rounded-2xl text-xs" />
         </div>
         <!-- Clic sur l'image de la modale d'édition pour tester l'effet -->
         @if (editingItem.imageUrl) {
@@ -510,7 +398,7 @@
   <!-- ========================================================= -->
   <!-- MODAL: ADD KEY & BOX                                      -->
   <!-- ========================================================= -->
-  <p-dialog [(visible)]="showKeyDialog" [dismissableMask]="true" [modal]="true" header="Configurer une Clé" [style]="{width: '92vw', maxWidth: '440px'}" styleClass="mobile-dialog">
+  <p-dialog [(visible)]="showKeyDialog" [dismissableMask]="!savingKey()" [closable]="!savingKey()" [closeOnEscape]="!savingKey()" [modal]="true" header="Configurer la clé" [style]="{width: '92vw', maxWidth: '440px'}" styleClass="mobile-dialog">
     <div class="dialog-body">
       <div class="input-group">
         <label>Nom de la Clé</label>
@@ -544,14 +432,15 @@
           </div>
           <div class="input-group">
             <label>Collection Cible</label>
-            <p-select [options]="collections" [(ngModel)]="editingKey.blindBox.collection" optionLabel="name" placeholder="Sélectionner" styleClass="w-full !rounded-xl" appendTo="body"></p-select>
+            <p-select [options]="collections" [(ngModel)]="keyCollectionId" optionValue="id" optionLabel="name" placeholder="Sélectionner" styleClass="w-full !rounded-xl" appendTo="body"></p-select>
           </div>
         </div>
       </div>
 
-      <div class="dialog-footer">
-        <p-button label="Annuler" (click)="showKeyDialog = false" [text]="true" severity="secondary" styleClass="font-bold"></p-button>
-        <p-button label="Sauvegarder" icon="pi pi-check" (click)="saveKey()" [rounded]="true" styleClass="font-bold"></p-button>
+      @if (keySaveError()) { <p class="save-error" role="alert">{{ keySaveError() }}</p> }
+    <div class="dialog-footer">
+        <p-button label="Annuler" [disabled]="savingKey()" (click)="showKeyDialog = false" [text]="true" severity="secondary" styleClass="font-bold"></p-button>
+        <p-button label="Sauvegarder" icon="pi pi-check" [loading]="savingKey()" [disabled]="savingKey()" (click)="saveKey()" [rounded]="true" styleClass="font-bold"></p-button>
       </div>
     </div>
   </p-dialog>
@@ -559,7 +448,7 @@
   <!-- ========================================================= -->
   <!-- MODAL: GRANT KEYS TOOL                                    -->
   <!-- ========================================================= -->
-  <p-dialog [(visible)]="showGrantKeyDialog" [dismissableMask]="true" [modal]="true" header="Donner des clés (Test)" [style]="{width: '92vw', maxWidth: '400px'}" styleClass="mobile-dialog">
+  <p-dialog [(visible)]="showGrantKeyDialog" [dismissableMask]="!grantingKey()" [closable]="!grantingKey()" [closeOnEscape]="!grantingKey()" [modal]="true" header="Offrir des clés" [style]="{width: '92vw', maxWidth: '400px'}" styleClass="mobile-dialog">
     <div class="dialog-body">
       <div class="input-group">
         <label>Destinataire</label>
@@ -576,9 +465,10 @@
         <p-inputnumber [(ngModel)]="grantQuantity" [min]="1" [showButtons]="true" styleClass="w-full" inputStyleClass="w-full !rounded-2xl font-bold text-center"></p-inputnumber>
       </div>
 
-      <div class="dialog-footer">
-        <p-button label="Annuler" (click)="showGrantKeyDialog = false" [text]="true" severity="secondary" styleClass="font-bold"></p-button>
-        <p-button label="Envoyer" icon="pi pi-gift" (click)="submitGrantKey()" severity="warn" [rounded]="true" styleClass="font-bold"></p-button>
+      @if (grantKeyError()) { <p class="save-error" role="alert">{{ grantKeyError() }}</p> }
+    <div class="dialog-footer">
+        <p-button label="Annuler" [disabled]="grantingKey()" (click)="showGrantKeyDialog = false" [text]="true" severity="secondary" styleClass="font-bold"></p-button>
+        <p-button label="Envoyer" icon="pi pi-gift" [loading]="grantingKey()" [disabled]="grantingKey()" (click)="submitGrantKey()" severity="warn" [rounded]="true" styleClass="font-bold"></p-button>
       </div>
     </div>
   </p-dialog>

@@ -210,6 +210,20 @@ public class BlindBoxService {
 
 
     @Transactional
+    public BlindBoxCollection saveCollection(BlindBoxCollection request) {
+        // The editor may hold an older snapshot. Never merge its orphan-removing associations.
+        var collection = request.getId() == null ? new BlindBoxCollection()
+                : collectionRepository.findById(request.getId())
+                    .orElseThrow(() -> new NoSuchElementException("Collection introuvable."));
+        collection.setName(request.getName());
+        collection.setDescription(request.getDescription());
+        collection.setBannerUrl(request.getBannerUrl());
+        collection.setActive(request.isActive());
+        collection.setDisplayOrder(request.getDisplayOrder());
+        return collectionRepository.save(collection);
+    }
+
+    @Transactional
     public BlindBoxKey saveKey(BlindBoxKey key) {
         BlindBox box = key.getBlindBox();
         if (box == null) {

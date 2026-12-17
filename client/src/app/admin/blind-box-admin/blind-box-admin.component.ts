@@ -44,7 +44,7 @@ import { SoundService } from '../../service/sound.service';
 import { canCombineEffects, effectChoices, effectLibrary, previewRevealTier, resolveEffects } from '../../blindbox/reveal/effect-library';
 import { RevealFxComponent } from '../../blindbox/reveal/reveal-fx.component';
 import type { RevealTier } from '../../utils/blindbox-tier.utils';
-import { finalize, Subscription, timeout, TimeoutError } from 'rxjs';
+import { type Observable, finalize, Subscription, timeout, TimeoutError } from 'rxjs';
 
 const SAVE_TIMEOUT_MS = 30_000;
 
@@ -117,7 +117,11 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
         : (current + step + soundChoices.length) % soundChoices.length;
       this.editingRarity.revealSound = soundChoices[next].value;
     }
-    if (!this.soundService.playRaritySound(this.editingRarity.revealSound, 4, true)) {
+    this.audition(this.editingRarity);
+  }
+
+  audition(rank: BlindBoxRarity) {
+    if (!this.soundService.playRaritySound(rank.revealSound, 4, true)) {
       this.messageService.add({ severity:'warn', summary:'Audio indisponible',
         detail:'Impossible de lire cet extrait sur cet appareil.' });
     }
@@ -217,7 +221,7 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
   editingRarity: BlindBoxRarity = this.getEmptyRarity();
   editingCollection: BlindBoxCollection = this.getEmptyCollection();
   editingItem: BlindBoxItem = this.getEmptyItem();
-  editingKey: any = this.getEmptyKey();
+  editingKey: BlindBoxKey = this.getEmptyKey();
 
   // Key Granting
   grantTargetUserId: number | null = null;
@@ -275,42 +279,9 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
 
   onRarityDrop(event: DragEvent, targetRarity: BlindBoxRarity): void {
     event.preventDefault();
-    this.hoveredRarityId = null;
-
-    if (
-      !this.draggedItem ||
-      !targetRarity.id ||
-      this.draggedItem.rarity?.id === targetRarity.id
-    ) {
-      return;
-    }
-
     const item = this.draggedItem;
-    const previousRarity = item.rarity;
-
-    // 1. Mise à jour optimiste (0 latence perçue, la pilule change immédiatement)
-    item.rarity = targetRarity;
-
-    // 2. Appel du endpoint Spring Boot existant
-    this.blindBoxService.updateItemRarity(item.id!, targetRarity.id).subscribe({
-      next: () => {
-        this.messageService.add({
-          severity: 'success',
-          summary: 'Rareté ajustée',
-          detail: `${item.name} déplacé en "${targetRarity.name}"`,
-          life: 1500,
-        });
-      },
-      error: (err) => {
-        // Rollback en cas d'erreur
-        item.rarity = previousRarity;
-        this.messageService.add({
-          severity: 'error',
-          summary: 'Erreur',
-          detail: 'Impossible de mettre à jour le rang.',
-        });
-      },
-    });
+    this.onItemDragEnd();
+    if (item) this.assignRarity(item, targetRarity);
   }
 
   ngOnInit(): void {
@@ -318,15 +289,12 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
   }
 
   loadAllData(): void {
-    this.blindBoxService
-      .getRarities()
-      .subscribe((data) => (this.rarities = data || []));
-    this.blindBoxService
-      .getKeys()
-      .subscribe((data) => (this.keys = data || []));
-    this.blindBoxService
-      .isInspectionEnabled()
-      .subscribe((enabled) => (this.partnerInspectionEnabled = enabled));
+    this.load('rarities', this.blindBoxService.getRarities(), data => {
+      this.rarities = data || [];
+      if (!this.rarities.some(r => r.id === this.rarityFilter)) this.rarityFilter = null;
+    });
+    this.load('keys', this.blindBoxService.getKeys(), data => this.keys = data || []);
+    this.load('settings', this.blindBoxService.isInspectionEnabled(), enabled => this.partnerInspectionEnabled = enabled);
     this.loadCollections();
 
     this.adminService.getUsers().subscribe({
@@ -350,7 +318,7 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
   }
 
   loadCollections(): void {
-    this.blindBoxService.getAdminCollections().subscribe((data) => {
+    this.load('collections', this.blindBoxService.getAdminCollections(), data => {
       this.collections = data || [];
       if (this.activeCollection) {
         this.activeCollection =
@@ -360,17 +328,91 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
     });
   }
 
-  // --- FILTERED ITEMS IN ACTIVE COLLECTION ---
+  readonly tabs = [
+    { id: 'collections', icon: 'pi pi-clone', label: 'Collections' },
+    { id: 'rarities', icon: 'pi pi-sparkles', label: 'Raretés' },
+    { id: 'keys', icon: 'pi pi-key', label: 'Clés' },
+    { id: 'settings', icon: 'pi pi-cog', label: 'Réglages' },
+  ] as const;
+  collectionSearch = '';
+  statusFilter = 'all';
+  rarityFilter: number | null = null;
+  readonly changingRank = new Set<number>();
+  readonly savingCollection = signal(false);
+  readonly collectionError = signal('');
+  readonly loading = new Set<AdminTab>();
+  readonly failed = new Set<AdminTab>();
+  private readonly requests = new Map<AdminTab, Subscription>();
+
+  private load<T>(tab: AdminTab, request: Observable<T>, apply: (data: T) => void) {
+    this.requests.get(tab)?.unsubscribe();
+    this.loading.add(tab);
+    this.failed.delete(tab);
+    const sub = request.pipe(timeout(SAVE_TIMEOUT_MS), finalize(() => this.loading.delete(tab))).subscribe({
+      next: apply,
+      error: () => this.failed.add(tab),
+    });
+    this.requests.set(tab, sub);
+    this.subscription.add(sub);
+  }
+
+  selectCollection(collection: BlindBoxCollection | null) {
+    this.activeCollection = collection;
+    this.itemSearchTerm = '';
+    this.rarityFilter = null;
+  }
+
+  private normalize(text?: string) {
+    return (text ?? '').normalize('NFD').replace(/\p{M}/gu, '').trim().toLowerCase();
+  }
+
+  get visibleCollections() {
+    const query = this.normalize(this.collectionSearch);
+    return this.collections.filter(c =>
+      (this.statusFilter === 'all' || !!c.active === (this.statusFilter === 'active')) &&
+      (!query || this.normalize(c.name + ' ' + (c.description ?? '')).includes(query)));
+  }
+
   get filteredActiveItems(): BlindBoxItem[] {
-    if (!this.activeCollection?.items) return [];
-    const term = this.itemSearchTerm.trim().toLowerCase();
-    if (!term) return this.activeCollection.items;
-    return this.activeCollection.items.filter(
-      (i) =>
-        i.name.toLowerCase().includes(term) ||
-        (i.subtitle && i.subtitle.toLowerCase().includes(term)) ||
-        (i.rarity?.name && i.rarity.name.toLowerCase().includes(term))
-    );
+    const query = this.normalize(this.itemSearchTerm);
+    const number = query.match(/^#?(\d+)$/);
+    return (this.activeCollection?.items ?? []).filter(item =>
+      (this.rarityFilter == null || item.rarity?.id === this.rarityFilter) &&
+      (!query || (number && item.itemNumber === Number(number[1])) ||
+        [item.name, item.subtitle, item.rarity?.name].some(s => this.normalize(s).includes(query))))
+      .sort((a, b) => a.itemNumber - b.itemNumber);
+  }
+
+  get rankCounts() {
+    const counts = new Map<number, number>();
+    for (const card of this.activeCollection?.items ?? []) {
+      const id = card.rarity?.id;
+      if (id != null) counts.set(id, (counts.get(id) ?? 0) + 1);
+    }
+    return counts;
+  }
+
+  assignRarity(item: BlindBoxItem, rank: BlindBoxRarity) {
+    const id = item.id;
+    if (!id || !rank?.id || rank.id === item.rarity?.id || this.changingRank.has(id)) return;
+    this.changingRank.add(id);
+    this.subscription.add(this.blindBoxService.updateItemRarity(id, rank.id)
+      .pipe(timeout(SAVE_TIMEOUT_MS), finalize(() => this.changingRank.delete(id)))
+      .subscribe({
+        next: () => {
+          item.rarity = rank;
+          item.rarityId = rank.id;
+          this.messageService.add({ severity: 'success', summary: item.name, detail: rank.name, life: 1600 });
+        },
+        error: () => this.messageService.add({ severity: 'error', summary: 'Modification impossible',
+          detail: 'La rareté de cette carte n’a pas pu être confirmée.' }),
+      }));
+  }
+
+  assignById(item: BlindBoxItem, select: HTMLSelectElement) {
+    const rank = this.rarities.find(r => r.id === Number(select.value));
+    select.value = String(item.rarity?.id ?? '');
+    if (rank) this.assignRarity(item, rank);
   }
 
   // =========================================================
@@ -477,34 +519,40 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
 
   openCreateCollection(): void {
     this.editingCollection = this.getEmptyCollection();
+    this.collectionError.set('');
     this.showCollectionDialog = true;
   }
 
   openEditCollection(col: BlindBoxCollection, event?: Event): void {
     if (event) event.stopPropagation();
     this.editingCollection = { ...col };
+    this.collectionError.set('');
     this.showCollectionDialog = true;
   }
 
   saveCollection(): void {
-    if (!this.editingCollection.name.trim()) return;
-
-    this.blindBoxService.saveCollection(this.editingCollection).subscribe({
+    if (this.savingCollection() || this.isUploadingImage) return;
+    const name = this.editingCollection.name.trim();
+    if (!name) return this.collectionError.set('Indiquez le nom de la collection.');
+    this.collectionError.set('');
+    this.savingCollection.set(true);
+    this.blindBoxService.saveCollection({ ...this.editingCollection, name })
+      .pipe(timeout(SAVE_TIMEOUT_MS), finalize(() => this.savingCollection.set(false))).subscribe({
       next: () => {
+        if (!this.editingCollection.id) {
+          this.collectionSearch = '';
+          this.statusFilter = 'all';
+        }
         this.showCollectionDialog = false;
         this.loadCollections();
+        this.load('keys', this.blindBoxService.getKeys(), data => this.keys = data || []);
         this.messageService.add({
           severity: 'success',
           summary: 'Succès',
           detail: 'Collection enregistrée.',
         });
       },
-      error: () =>
-        this.messageService.add({
-          severity: 'error',
-          summary: 'Erreur',
-          detail: 'Échec de la sauvegarde.',
-        }),
+      error: () => this.collectionError.set('Enregistrement non confirmé. Vérifiez la collection avant de réessayer.'),
     });
   }
 
@@ -568,7 +616,7 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
   getEmptyItem(): BlindBoxItem {
     return {
       collectionId: this.activeCollection?.id,
-      itemNumber: (this.activeCollection?.items?.length || 0) + 1,
+      itemNumber: (this.activeCollection?.items ?? []).reduce((max, i) => Math.max(max, i.itemNumber), 0) + 1,
       name: '',
       subtitle: '',
       description: '',
@@ -711,118 +759,151 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
   // =========================================================
   // 4. KEYS & BOXES MANAGEMENT
   // =========================================================
-  getEmptyKey(): any {
+  readonly keySaveError = signal('');
+  readonly savingKey = signal(false);
+  readonly grantKeyError = signal('');
+  readonly grantingKey = signal(false);
+  private readonly activatingKeyIds = signal<ReadonlySet<number>>(new Set());
+  keyCollectionId: number | null = null;
+
+  getEmptyKey(): BlindBoxKey {
     return {
       name: '',
       description: '',
       icon: 'pi pi-key',
       activated: true,
       color: '#f97316',
-      blindBox: {
-        name: '',
-        description: '',
-        collection: this.collections[0] || null,
-      },
+      blindBox: { name: '', description: '' },
     };
   }
 
   openCreateKey(): void {
+    if (this.savingKey()) return;
     if (this.collections.length === 0) {
       this.messageService.add({
         severity: 'warn',
-        summary: 'Attention',
-        detail: "Créez d'abord une collection avant de configurer une clé.",
+        summary: 'Collection requise',
+        detail: "Créez d’abord une collection avant de configurer une clé.",
       });
       return;
     }
     this.editingKey = this.getEmptyKey();
+    this.keyCollectionId = this.collections[0].id ?? null;
+    this.keySaveError.set('');
+    this.showKeyDialog = true;
+  }
+
+  openEditKey(key: BlindBoxKey): void {
+    if (this.savingKey() || this.activatingKey(key.id)) return;
+    this.editingKey = {
+      ...key,
+      blindBox: { ...(key.blindBox ?? this.getEmptyKey().blindBox) },
+    };
+    this.keyCollectionId = key.blindBox?.collection?.id ?? key.blindBox?.collectionId ?? null;
+    this.keySaveError.set('');
     this.showKeyDialog = true;
   }
 
   saveKey(): void {
-    if (
-      !this.editingKey.name?.trim() ||
-      !this.editingKey.blindBox?.name?.trim()
-    ) {
-      this.messageService.add({
-        severity: 'warn',
-        summary: 'Validation',
-        detail: 'Nom de la clé et du coffre requis.',
-      });
+    const key = this.editingKey;
+    if (this.savingKey() || this.activatingKey(key.id)) return;
+    const name = key.name?.trim();
+    const boxName = key.blindBox.name?.trim();
+    const collectionId = this.keyCollectionId;
+    const color = '#' + (key.color?.trim() || '#f97316').replace(/^#/, '');
+    if (!name || !boxName) {
+      this.keySaveError.set('Indiquez le nom de la clé et celui du coffre.');
+      return;
+    }
+    if (collectionId == null || !this.collections.some(c => c.id === collectionId)) {
+      this.keySaveError.set('Sélectionnez une collection cible.');
+      return;
+    }
+    if (!/^#(?:[\da-f]{3}|[\da-f]{6})$/i.test(color)) {
+      this.keySaveError.set('Saisissez une couleur hexadécimale valide.');
       return;
     }
 
-    if (!this.editingKey.blindBox?.collection?.id) {
-      this.messageService.add({
-        severity: 'warn',
-        summary: 'Validation',
-        detail: 'Sélectionnez une collection cible.',
-      });
-      return;
-    }
-
-    if (!this.editingKey.color.startsWith('#')) {
-      this.editingKey.color = '#' + this.editingKey.color;
-    }
-
-    this.blindBoxService.saveKey(this.editingKey).subscribe({
-      next: () => {
-        this.showKeyDialog = false;
-        this.loadAllData();
-        this.messageService.add({
-          severity: 'success',
-          summary: 'Succès',
-          detail: 'Clé et coffre configurés.',
-        });
+    // The key endpoint resolves the collection by ID.
+    const payload = {
+      id: key.id,
+      name,
+      description: key.description,
+      icon: key.icon?.trim() || 'pi pi-key',
+      color,
+      activated: !!key.activated,
+      blindBox: {
+        id: key.blindBox.id,
+        name: boxName,
+        description: key.blindBox.description,
+        collection: { id: collectionId },
       },
-      error: () =>
-        this.messageService.add({
-          severity: 'error',
-          summary: 'Erreur',
-          detail: 'Échec de la sauvegarde.',
-        }),
-    });
+    };
+    this.keySaveError.set('');
+    this.savingKey.set(true);
+    this.subscription.add(this.blindBoxService.saveKey(payload as BlindBoxKey)
+      .pipe(timeout(SAVE_TIMEOUT_MS), finalize(() => this.savingKey.set(false)))
+      .subscribe({
+        next: (saved) => {
+          if (!saved?.id) {
+            this.keySaveError.set('Le serveur n’a pas confirmé la sauvegarde de la clé.');
+            return;
+          }
+          this.keys = this.keys.some(k => k.id === saved.id)
+            ? this.keys.map(k => k.id === saved.id ? saved : k)
+            : [...this.keys, saved];
+          this.showKeyDialog = false;
+          this.messageService.add({ severity: 'success', summary: 'Clé et coffre enregistrés' });
+        },
+        error: (err) => this.keySaveError.set(this.saveErrorMessage(err)),
+      }));
   }
 
   openGrantKeyDialog(keyId?: number): void {
-    this.grantTargetUserId = this.householdMembers[0]?.id || null;
-    this.grantTargetKeyId = keyId || this.keys[0]?.id || null;
+    if (this.grantingKey()) return;
+    this.grantTargetUserId = this.householdMembers[0]?.id ?? null;
+    this.grantTargetKeyId = keyId ?? this.keys[0]?.id ?? null;
     this.grantQuantity = 1;
+    this.grantKeyError.set('');
     this.showGrantKeyDialog = true;
   }
 
   submitGrantKey(): void {
-    if (
-      !this.grantTargetUserId ||
-      !this.grantTargetKeyId ||
-      this.grantQuantity < 1
-    )
+    if (this.grantingKey()) return;
+    const userId = this.grantTargetUserId;
+    const keyId = this.grantTargetKeyId;
+    const quantity = this.grantQuantity;
+    if (userId == null || keyId == null ||
+        !this.householdMembers.some(member => member.id === userId) ||
+        !this.keys.some(key => key.id === keyId)) {
+      this.grantKeyError.set('Sélectionnez un destinataire et une clé.');
       return;
+    }
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 2_147_483_647) {
+      this.grantKeyError.set('Indiquez un nombre entier de clés entre 1 et 2 147 483 647.');
+      return;
+    }
 
-    this.blindBoxService
-      .grantKey(
-        this.grantTargetUserId,
-        this.grantTargetKeyId,
-        this.grantQuantity
-      )
+    this.grantKeyError.set('');
+    this.grantingKey.set(true);
+    this.subscription.add(this.blindBoxService.grantKey(userId, keyId, quantity)
+      .pipe(timeout(SAVE_TIMEOUT_MS), finalize(() => this.grantingKey.set(false)))
       .subscribe({
         next: () => {
           this.showGrantKeyDialog = false;
-          this.soundService.playKeyAdded();
           this.messageService.add({
             severity: 'success',
             summary: 'Clés envoyées',
-            detail: `${this.grantQuantity} clé(s) attribuée(s) avec succès.`,
+            detail: quantity === 1 ? '1 clé attribuée.' : `${quantity} clés attribuées.`,
           });
+          this.soundService.playKeyAdded();
         },
-        error: () =>
-          this.messageService.add({
-            severity: 'error',
-            summary: 'Erreur',
-            detail: "Échec de l'envoi des clés.",
-          }),
-      });
+        error: () => this.grantKeyError.set(
+          'L’envoi n’a pas été confirmé. Vérifiez le solde du destinataire avant de réessayer.',
+        ),
+      }));
   }
+
 
   onToggleInspection(event: any): void {
     this.blindBoxService.toggleInspection(event.checked).subscribe({
@@ -844,10 +925,52 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
     });
   }
 
-  changeActivationStatus(id: any) {
-    if (!id) return;
-    this.subscription.add(
-      this.blindBoxService.changeActivationKeyStatus(id).subscribe()
-    );
+  activatingKey(id?: number): boolean {
+    return id != null && this.activatingKeyIds().has(id);
+  }
+
+  changeActivationStatus(id?: number): void {
+    if (id == null || this.activatingKey(id) ||
+        (this.showKeyDialog && this.editingKey.id === id)) return;
+    const key = this.keys.find(candidate => candidate.id === id);
+    if (!key) return;
+
+    this.activatingKeyIds.update(ids => new Set([...ids, id]));
+    const done = () => this.activatingKeyIds.update(ids => {
+      const remaining = new Set(ids);
+      remaining.delete(id);
+      return remaining;
+    });
+    this.subscription.add(this.blindBoxService.changeActivationKeyStatus(String(id))
+      .pipe(timeout(SAVE_TIMEOUT_MS))
+      .subscribe({
+        next: () => {
+          this.keys = this.keys.map(candidate =>
+            candidate.id === id ? { ...candidate, activated: !key.activated } : candidate,
+          );
+          this.messageService.add({ severity: 'success', summary: 'Activation de la clé mise à jour' });
+          this.subscription.add(this.blindBoxService.getKeys()
+            .pipe(timeout(SAVE_TIMEOUT_MS), finalize(done))
+            .subscribe({
+              next: (keys) => {
+                const updated = keys?.find(candidate => candidate.id === id);
+                if (updated) this.keys = this.keys.map(candidate => candidate.id === id ? updated : candidate);
+              },
+              error: () => this.messageService.add({
+                severity: 'warn',
+                summary: 'Actualisation indisponible',
+                detail: 'Rechargez la page pour vérifier le statut de la clé.',
+              }),
+            }));
+        },
+        error: () => {
+          done();
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Activation non confirmée',
+            detail: 'Rechargez la page pour vérifier le statut de la clé.',
+          });
+        },
+      }));
   }
 }

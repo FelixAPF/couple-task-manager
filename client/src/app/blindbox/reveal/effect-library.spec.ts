@@ -56,9 +56,12 @@ it('previews collection weights once per non-empty rank and respects edits', () 
 });
 
 function setupAdmin() {
-  const sound = { playRaritySound: vi.fn(() => true), stopRaritySound: vi.fn() };
+  const sound = { playKeyAdded: vi.fn(), playRaritySound: vi.fn(() => true), stopRaritySound: vi.fn() };
   let stored = card;
   const api = {
+    updateItemRarity: vi.fn(() => of<void>(undefined)),
+    saveKey: vi.fn(key => of(key)),
+    grantKey: vi.fn(() => of(undefined)),
     saveRarity: vi.fn((rank: BlindBoxRarity) => of(rank)),
     saveItem: vi.fn((payload: BlindBoxItemSave) => {
       stored = {
@@ -214,4 +217,59 @@ it('auditions sounds in the rarity draft and verifies the saved ID', () => {
   admin.saveRarity();
   expect(api.saveRarity).toHaveBeenCalledWith(expect.objectContaining({ revealSound: 'CROWN' }));
   expect(admin.showRarityDialog).toBe(false);
+});
+
+it('matches accents and padded card numbers, combines rank filters and resets on collection change', () => {
+  const { admin } = setupAdmin();
+  const items = [card, { ...card, id: 2, itemNumber: 7, name: 'Étoile', rarity: { ...rarity, id: 20 } }];
+  admin.selectCollection({ id: 3, name: 'Night', items });
+  expect(admin.filteredActiveItems.map(i => i.itemNumber)).toEqual([7, 12]);
+  expect(admin.getEmptyItem().itemNumber).toBe(13);
+  admin.itemSearchTerm = 'etoile';
+  expect(admin.filteredActiveItems).toEqual([items[1]]);
+  admin.itemSearchTerm = '#007';
+  expect(admin.filteredActiveItems).toEqual([items[1]]);
+  admin.rarityFilter = 10;
+  expect(admin.filteredActiveItems).toEqual([]);
+  admin.selectCollection({ id: 4, name: 'Day', items: [card] });
+  expect(admin.filteredActiveItems).toEqual([card]);
+});
+
+it('keeps the saved rank on error and prevents overlapping changes', () => {
+  const { admin, api } = setupAdmin();
+  const copy = { ...card };
+  const newRank = { ...rarity, id: 20 };
+  const pending = new Subject<void>();
+  api.updateItemRarity.mockReturnValueOnce(pending);
+  admin.assignRarity(copy, newRank);
+  admin.assignRarity(copy, newRank);
+  expect(api.updateItemRarity).toHaveBeenCalledTimes(1);
+  pending.error(new Error('offline'));
+  expect(copy.rarity).toEqual(rarity);
+  admin.assignRarity(copy, newRank);
+  expect(copy.rarity).toEqual(newRank);
+  expect(admin.changingRank.size).toBe(0);
+});
+
+it('keeps key and box identities and validates the gift quantity before sending', () => {
+  const { admin, api } = setupAdmin();
+  const collection = { id: 3, name: 'Night', items: [card] };
+  admin.collections = [collection];
+  const key = { id: 6, name: 'Key', blindBox: { id: 8, name: 'Box', collection } };
+  admin.keys = [key];
+  admin.openEditKey(key);
+  admin.editingKey.blindBox.name = 'New';
+  expect(key.blindBox.name).toBe('Box');
+  admin.saveKey();
+  expect(api.saveKey).toHaveBeenCalledWith(expect.objectContaining({
+    id: 6, blindBox: expect.objectContaining({ id: 8, name: 'New', collection: { id: 3 } }),
+  }));
+  admin.householdMembers = [{ id: 7, name: 'Member' }];
+  admin.openGrantKeyDialog(6);
+  admin.grantQuantity = 1.5;
+  admin.submitGrantKey();
+  expect(api.grantKey).not.toHaveBeenCalled();
+  admin.grantQuantity = 2;
+  admin.submitGrantKey();
+  expect(api.grantKey).toHaveBeenCalledWith(7, 6, 2);
 });

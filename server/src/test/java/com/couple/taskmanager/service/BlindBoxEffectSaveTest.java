@@ -67,13 +67,23 @@ class BlindBoxEffectSaveTest {
             session.clear();
 
             tx = session.beginTransaction();
+            assertEquals("Night", collections.findById(collection.getId()).orElseThrow().getName());
+            // A collection editor opened before this card existed must not remove it.
+            var stale = new BlindBoxCollection();
+            stale.setId(collection.getId());
+            stale.setName("Dawn");
+            admin.saveCollection(stale);
+            tx.commit();
+            session.clear();
+
+            tx = session.beginTransaction();
+            assertEquals("Dawn", collections.findById(collection.getId()).orElseThrow().getName());
             var reloaded = json.valueToTree(admin.getCollections().getBody()).get(0).get("items").get(0);
             assertEquals("CHERRY_BLOSSOM", reloaded.path("overrideEffectType").asText());
             assertTrue(reloaded.path("combineEffects").asBoolean());
             assertEquals("FLAMES", reloaded.path("rarity").path("effectType").asText());
             assertEquals("GLASS", reloaded.path("rarity").path("revealSound").asText());
             assertEquals("Moon", reloaded.path("rarity").path("name").asText());
-            assertEquals("Night", collections.findById(collection.getId()).orElseThrow().getName());
             tx.commit();
         }
     }

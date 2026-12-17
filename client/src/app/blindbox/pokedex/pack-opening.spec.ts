@@ -7,6 +7,7 @@ import { BlindBoxService } from '../../service/blind-box.service';
 import { HouseholdService } from '../../service/household.service';
 import { SoundService } from '../../service/sound.service';
 import { HapticService } from '../../service/haptic.service';
+import type { PokedexCard } from '../../model/blind-box.model';
 import { PokedexComponent } from './pokedex.component';
 
 function setup(chancePercent: number, reduced = false) {
@@ -123,4 +124,58 @@ it('saves quiet mode on the device and keeps it through repeat openings', () => 
   component.openAnother();
   expect(component.subtleMotion).toBe(true);
   expect(setup(1).component.subtleMotion).toBe(true);
+});
+
+const inspected: PokedexCard = {
+  id: 11,
+  itemNumber: 11,
+  name: 'Lake',
+  subtitle: '',
+  description: '',
+  imageUrl: '',
+  unlocked: true,
+  count: 1,
+  firstObtainedDate: '2026-12-14',
+  rarity: {
+    id: 1,
+    name: 'Moon',
+    effectType: 'FLAMES',
+    defaultDropRate: 75,
+    borderColor: '#112233',
+    badgeColor: '#445566',
+    displayOrder: 1,
+  },
+};
+
+it('shows the selected card effects on inspection without starting a pack opening', () => {
+  const { component, openBox, sound } = setup(75);
+  component.closeUnboxing();
+  component.inspectCard({ ...inspected, unlocked: false });
+  expect(component.showDetailDialog).toBe(false);
+  expect(component.detailEffects).toEqual([]);
+  component.inspectCard({ ...inspected, overrideEffectType: 'CHERRY_BLOSSOM' });
+  expect(component.showDetailDialog).toBe(true);
+  expect(component.detailEffects).toEqual(['CHERRY_BLOSSOM']);
+  component.detailReplay++;
+  component.inspectCard({
+    ...inspected,
+    overrideEffectType: 'CHERRY_BLOSSOM',
+    combineEffects: true,
+  });
+  expect(component.detailEffects).toEqual(['FLAMES', 'CHERRY_BLOSSOM']);
+  expect(component.detailReplay).toBe(0);
+  component.inspectCard(inspected);
+  expect(component.detailEffects).toEqual(['FLAMES']);
+  expect(openBox).not.toHaveBeenCalled();
+  expect(sound.playRarityFanfare).not.toHaveBeenCalled();
+  expect(component.revealEffects).toEqual([]);
+  expect(component.showRevealEffects).toBe(false);
+});
+
+it('keeps the selected effect available for a still preview with reduced motion', () => {
+  const { component } = setup(75, true);
+  component.closeUnboxing();
+  component.inspectCard(inspected);
+  expect(component.subtleMotion).toBe(true);
+  expect(component.detailEffects).toEqual(['FLAMES']);
 });

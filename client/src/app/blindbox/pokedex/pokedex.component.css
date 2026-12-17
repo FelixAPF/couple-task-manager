@@ -525,7 +525,7 @@
   transition: transform 0.2s cubic-bezier(0.2, 0, 0.2, 1), box-shadow 0.2s ease;
 }
 
-.s-card:hover:not(.locked, .reveal-card) {
+.s-card:hover:not(.locked, .reveal-card, .detail-card) {
   transform: translateY(-4px) scale(1.02);
 }
 
@@ -747,21 +747,69 @@
   gap: 0.5rem;
 }
 
+::ng-deep .dark-modal.card-detail-dialog.p-dialog { max-height: 100%; }
+::ng-deep .dark-modal.card-detail-dialog .p-dialog-header { padding: .65rem 1.25rem; }
+::ng-deep .dark-modal.card-detail-dialog .p-dialog-content {
+  padding: 0 0 1.25rem;
+}
+
+.detail-stage {
+  width: 100%;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  isolation: isolate;
+  padding: 1.9rem 0;
+  background: radial-gradient(ellipse, #29253b, #0d0c15 80%);
+}
+
 .detail-card {
-  width: 220px;
-  margin: 0.5rem auto 1rem;
+  width: min(54%, clamp(145px, 60dvh - 240px, 220px));
+  aspect-ratio: 280 / 425;
   cursor: default;
 }
+
+.detail-card .detail-art {
+  flex: 1;
+  min-height: 0;
+}
+
+.detail-effects {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem .65rem;
+  padding-inline: 1rem;
+  font-size: .8rem;
+  font-weight: 700;
+}
+
+.detail-replay {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid #ffffff2b;
+  border-radius: 50%;
+  background: #ffffff08;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.detail-replay:is(:hover, :focus-visible) { background: #ffffff1c; }
 
 .detail-notes {
   font-size: 0.8rem;
   color: var(--text-dim);
   line-height: 1.5;
-  padding: 0 0.5rem;
+  margin: 0;
+  padding: 0 1.25rem;
+  overflow-wrap: anywhere;
 }
 
 .detail-footer {
-  width: 100%;
+  width: calc(100% - 2.5rem);
   display: flex;
   justify-content: space-between;
   font-size: 0.7rem;

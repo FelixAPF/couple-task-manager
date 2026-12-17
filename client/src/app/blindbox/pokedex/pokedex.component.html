@@ -757,25 +757,43 @@
             <p-dialog [(visible)]="showDetailDialog"
               [modal]="true"
               [dismissableMask]="true"
-              styleClass="dark-modal"
-              [style]="{width: '90vw', maxWidth: '420px'}"
+              styleClass="dark-modal card-detail-dialog"
+              [style]="{width: '94vw', maxWidth: '460px'}"
               header="Fiche du dossier">
               @if (inspectedCard) {
                 <div class="detail-body">
-                  <div class="s-card detail-card"
-                    [style.borderColor]="inspectedCard.rarity.borderColor">
-                    <span class="s-card-number">N&deg;{{ inspectedCard.itemNumber.toString().padStart(3, '0') }}</span>
-                    <div class="s-card-art detail-art">
-                      <img [src]="inspectedCard.imageUrl" [alt]="inspectedCard.name">
-                      <span class="s-card-badge" [style.backgroundColor]="inspectedCard.rarity.badgeColor">
-                        {{ inspectedCard.rarity.name }}
-                      </span>
-                      <div class="s-card-fade"></div>
+                  <div class="detail-stage">
+                    <div class="s-card detail-card"
+                      [style.borderColor]="inspectedCard.rarity.borderColor">
+                      <span class="s-card-number">N&deg;{{ inspectedCard.itemNumber.toString().padStart(3, '0') }}</span>
+                      <div class="s-card-art detail-art">
+                        <img [src]="inspectedCard.imageUrl" [alt]="inspectedCard.name">
+                        <span class="s-card-badge" [style.backgroundColor]="inspectedCard.rarity.badgeColor">
+                          {{ inspectedCard.rarity.name }}
+                        </span>
+                        <div class="s-card-fade"></div>
+                      </div>
+                      <div class="s-card-name">
+                        <h3>{{ inspectedCard.name }}</h3>
+                        <p>{{ inspectedCard.subtitle || 'Shinobi' }}</p>
+                      </div>
+                      @if (showDetailDialog) {
+                        <app-reveal-fx [effects]="detailEffects" [tier]="detailTier"
+                          [accent]="inspectedCard.rarity.borderColor" [preview]="true"
+                          [still]="subtleMotion" [replay]="detailReplay" />
+                      }
                     </div>
-                    <div class="s-card-name">
-                      <h3>{{ inspectedCard.name }}</h3>
-                      <p>{{ inspectedCard.subtitle || 'Shinobi' }}</p>
-                    </div>
+                  </div>
+                  <div class="detail-effects">
+                    @for (effect of detailEffects; track effect) {
+                      <span [style.color]="effectLibrary[effect].color">{{ effectLibrary[effect].label }}</span>
+                    }
+                    @if (!subtleMotion) {
+                      <button type="button" class="detail-replay" (click)="detailReplay = detailReplay + 1"
+                        aria-label="Rejouer l’effet" title="Rejouer l’effet">
+                        <i class="pi pi-replay" aria-hidden="true"></i>
+                      </button>
+                    }
                   </div>
                   <p class="detail-notes">{{ inspectedCard.description || 'Aucune note au dossier.' }}</p>
                   <div class="detail-footer">

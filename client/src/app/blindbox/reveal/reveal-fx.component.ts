@@ -42,6 +42,7 @@ export class RevealFxComponent implements OnChanges, AfterViewInit, OnDestroy {
   @Input({ required: true }) tier: RevealTier = 3;
   @Input() accent = '#f8c977';
   @Input() preview = false;
+  @Input() still = false;
   @Input() replay = 0;
   @ViewChild('surface') private surface?: ElementRef<HTMLCanvasElement>;
   private zone = inject(NgZone);
@@ -74,16 +75,18 @@ export class RevealFxComponent implements OnChanges, AfterViewInit, OnDestroy {
       let last = -Infinity;
       const tick = (now: number) => {
         const elapsed = Math.max(0, now - start);
-        if (motion.matches || elapsed >= duration) {
+        if (this.still || motion.matches) {
           if (this.preview) paint(0.4, 1.2);
           else canvas.style.opacity = '0';
           return;
         }
-        if (now - last >= 1000 / 30 - 1) {
-          paint(elapsed / duration, elapsed / 1000);
+        // Leave previews on a fully drawn frame without fading out and flashing back.
+        const progress = Math.min(1, elapsed / duration);
+        if (progress === 1 || now - last >= 1000 / 30 - 1) {
+          paint(this.preview ? 0.6 * progress : progress, progress * duration / 1000);
           last = now;
         }
-        this.frame = requestAnimationFrame(tick);
+        if (progress < 1) this.frame = requestAnimationFrame(tick);
       };
       this.frame = requestAnimationFrame(tick);
     });

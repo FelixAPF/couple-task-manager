@@ -13,7 +13,7 @@ import { HouseholdService } from '../../service/household.service';
 import { SoundService } from '../../service/sound.service';
 import { HapticService } from '../../service/haptic.service';
 import { RevealFxComponent } from '../reveal/reveal-fx.component';
-import { durationMs, resolveEffects } from '../reveal/effect-library';
+import { durationMs, effectLibrary, resolveEffects } from '../reveal/effect-library';
 import { resolveRevealTier, RevealTier } from '../../utils/blindbox-tier.utils';
 import {
   CollectionProgress,
@@ -164,6 +164,11 @@ export class PokedexComponent implements OnInit, OnDestroy {
   // --- DETAIL MODAL ---
   showDetailDialog = false;
   inspectedCard: PokedexCard | null = null;
+  readonly effectLibrary = effectLibrary;
+  // Opening a collected card is an intentional preview, independent of draw odds.
+  readonly detailTier: RevealTier = 4;
+  detailEffects: CardEffectType[] = [];
+  detailReplay = 0;
 
   get currentCollection(): CollectionProgress | undefined {
     return this.collections.find((c) => c.id === this.selectedCollectionId);
@@ -553,6 +558,8 @@ export class PokedexComponent implements OnInit, OnDestroy {
     this.soundService.playCardFlip();
     this.hapticService.light();
     this.inspectedCard = card;
+    this.detailEffects = resolveEffects(card, this.detailTier);
+    this.detailReplay = 0;
     this.showDetailDialog = true;
   }
 

@@ -1840,3 +1840,18 @@
   position: relative;
   z-index: 3;
 }
+
+.rip-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .6rem; }
+.rip-actions .quick-rip-btn { min-height: 42px; padding: .6rem .95rem; }
+.rip-actions .secondary { background: #ffffff0a; border-color: #ffffff42; }
+.rip-actions button:disabled { cursor: default; opacity: .48; transform: none; box-shadow: none; }
+.open-error { color: #ffb4ae; font-size: .78rem; max-width: 320px; }
+.rip-stage.stack .foil-booster-pack { isolation: isolate; }
+.rip-stage.stack .foil-booster-pack::before,
+.rip-stage.stack .foil-booster-pack::after {
+  content: ''; position: absolute; inset: 0; z-index: -1;
+  background: var(--foil); border-radius: 10px; border: 1px solid #fff2;
+  transform: rotate(-6deg) translateX(-4%);
+}
+.rip-stage.stack .foil-booster-pack::after { transform: rotate(6deg) translateX(4%); }
+.rip-stage.stack .pack-tear-zone { pointer-events: none; }

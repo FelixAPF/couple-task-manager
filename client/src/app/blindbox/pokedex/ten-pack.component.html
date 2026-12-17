@@ -1,0 +1,64 @@
+<section class="sequence" [class.quiet]="quiet" [class.complete]="complete()" aria-label="Ouverture de dix paquets">
+  <div class="sequence-title">
+    <span>{{ complete() ? 'Résultats' : 'Ouverture' }}</span>
+    <strong>{{ complete() ? '10' : (index() + 1).toString().padStart(2, '0') }} <small>/ 10</small></strong>
+    @if (complete()) {
+      <span class="tally">{{ newCount }} {{ newCount === 1 ? 'nouvelle' : 'nouvelles' }} · {{ 10 - newCount }} {{ newCount === 9 ? 'doublon' : 'doublons' }}</span>
+    } @else {
+      <div class="meter"><i [style.width.%]="(index() + (faceUp() ? 1 : 0)) * 10"></i></div>
+    }
+  </div>
+
+  <div class="spotlight" aria-live="polite" aria-atomic="true">
+    @for (card of [cards[index()]]; track card) {
+      <div class="stage" [style.--accent]="faceUp() ? card.item.rarity?.borderColor : null">
+        @if (faceUp()) {
+          <div class="portrait">
+            <div class="art">
+              <img [src]="card.item.imageUrl || 'assets/placeholder.jpg'" [alt]="card.item.name">
+              <span class="rank" [style.background]="card.item.rarity?.badgeColor">{{ card.item.rarity?.name }}</span>
+            </div>
+            <strong>{{ card.item.name }}</strong>
+            <small [class.fresh]="card.isNew">{{ card.isNew ? 'Nouvelle carte' : 'Doublon · ×' + card.result.count }}</small>
+          </div>
+          @if (card.effects.length && !quiet) {
+            <app-reveal-fx [tier]="card.tier" [effects]="card.effects" [replay]="replay()"
+              [accent]="card.item.rarity?.borderColor || '#efc579'" [preview]="true" />
+          }
+        } @else {
+          <div class="sealed" aria-label="Carte scellée"><span>✦</span></div>
+        }
+      </div>
+    }
+  </div>
+  <div class="strip" aria-label="Cartes du tirage">
+    @for (card of cards; track $index; let i = $index) {
+      @let visible = complete() || i < index() || (i === index() && faceUp());
+      <button type="button" class="mini" [class.current]="index() === i" [style.--slot]="i"
+        [style.--edge]="visible ? card.item.rarity?.borderColor : null"
+        [disabled]="!complete()" [attr.aria-pressed]="i === index()"
+        [attr.aria-label]="(i + 1) + ' · ' + (visible ? card.item.name : 'Carte scellée')"
+        (click)="focusCard(i)">
+        @if (visible) {
+          <img [src]="card.item.imageUrl || 'assets/placeholder.jpg'" alt="">
+          @if (card.isNew) { <i class="new-mark" title="Nouvelle carte"></i> }
+        } @else {
+          <span>{{ (i + 1).toString().padStart(2, '0') }}</span>
+        }
+      </button>
+    }
+  </div>
+  <div class="actions">
+    @if (complete()) {
+      @if (!quiet) {
+        <button type="button" (click)="replayAll()"><i class="pi pi-replay"></i> Tout rejouer</button>
+      }
+      <button class="primary" type="button" (click)="done.emit()">Terminer <i class="pi pi-check"></i></button>
+    } @else {
+      <button type="button" (click)="togglePause()">
+        <i [class]="paused() ? 'pi pi-play' : 'pi pi-pause'"></i>{{ paused() ? 'Reprendre' : 'Pause' }}
+      </button>
+      <button type="button" (click)="finish()">Tout révéler <i class="pi pi-forward"></i></button>
+    }
+  </div>
+</section>

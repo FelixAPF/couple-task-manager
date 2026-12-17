@@ -41,6 +41,12 @@ public class BlindBoxController {
         return ResponseEntity.ok(blindBoxService.openBox(boxId, user));
     }
 
+    @PostMapping("/open/{boxId}/ten")
+    public ResponseEntity<List<UnboxResultDto>> openTen(
+            @PathVariable Long boxId, @AuthenticationPrincipal CTMUser user) {
+        return ResponseEntity.ok(blindBoxService.openTen(boxId, user));
+    }
+
     @GetMapping("/inspection-enabled")
     public ResponseEntity<Boolean> isInspectionEnabled() {
         return ResponseEntity.ok(blindBoxService.isPartnerInspectionAllowed());

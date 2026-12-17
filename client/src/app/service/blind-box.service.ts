@@ -43,6 +43,10 @@ getCollections(targetUserId?: number): Observable<CollectionProgress[]> {
     return this.http.post<UnboxResult>(`${this.userApi}/open/${boxId}`, {});
   }
 
+  openTen(boxId: number): Observable<UnboxResult[]> {
+    return this.http.post<UnboxResult[]>(`${this.userApi}/open/${boxId}/ten`, {});
+  }
+
   isInspectionEnabled(): Observable<boolean> {
     return this.http.get<boolean>(`${this.userApi}/inspection-enabled`);
   }

@@ -17,7 +17,6 @@ import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class BlindBoxRevealTest {
-    @Mock BlindBoxRarityRepository rarities;
     @Mock BlindBoxItemRepository items;
     @Mock BlindBoxRepository boxes;
     @Mock BlindBoxKeyRepository keys;
@@ -46,8 +45,10 @@ class BlindBoxRevealTest {
         var override = new CollectionRarityRateOverride();
         override.setRarity(first);
         override.setCustomDropRate(1.0);
-        collection.setRateOverrides(List.of(override));
-        when(rarities.findAll()).thenReturn(List.of(first, second, empty));
+        var unused = new CollectionRarityRateOverride();
+        unused.setRarity(empty);
+        unused.setCustomDropRate(500.0);
+        collection.setRateOverrides(List.of(override, unused));
         when(items.findByCollectionId(2L)).thenReturn(List.of(
                 card(5L, first), card(6L, second), card(7L, second)));
 
@@ -57,6 +58,61 @@ class BlindBoxRevealTest {
         assertEquals(1, result.getRemainingKeys());
         verify(inventories).save(inventory);
         verify(cards).save(any());
+    }
+
+    @Test void spendsTenKeysOnceAndSnapshotsRepeatedCardsInOrder() {
+        var user = new CTMUser();
+        user.setId(1L);
+        var inventory = prepareInventory(12);
+        when(items.findByCollectionId(2L)).thenReturn(List.of(card(5L, rarity(11L, 40))));
+        var results = service.openTen(4L, user);
+        assertEquals(10, results.size());
+        for (int i = 0; i < 10; i++) {
+            var result = results.get(i);
+            assertEquals(i == 0, result.isNew());
+            assertEquals(i + 1, result.getCount());
+            assertEquals(2, result.getRemainingKeys());
+            assertEquals(100.0, result.getRarityOdds().chancePercent());
+        }
+        assertEquals(2, inventory.getQuantity());
+        verify(items).findByCollectionId(2L);
+        verify(inventories).save(inventory);
+        verify(cards).save(argThat(c -> c.getCount() == 10));
+    }
+
+    @Test void refusesPartialBatchesBeforeRolling() {
+        var user = new CTMUser();
+        user.setId(1L);
+        var inventory = prepareInventory(9);
+        assertThrows(IllegalArgumentException.class, () -> service.openTen(4L, user));
+        assertEquals(9, inventory.getQuantity());
+        verifyNoInteractions(cards, items);
+        verify(inventories, never()).save(any());
+    }
+
+    @Test void refusesAnEmptyPoolWithoutSpendingKeys() {
+        var user = new CTMUser();
+        user.setId(1L);
+        var inventory = prepareInventory(10);
+        assertThrows(IllegalArgumentException.class, () -> service.openTen(4L, user));
+        assertEquals(10, inventory.getQuantity());
+        verifyNoInteractions(cards);
+        verify(inventories, never()).save(any());
+    }
+
+    private UserKeyInventory prepareInventory(int quantity) {
+        var collection = new BlindBoxCollection();
+        collection.setId(2L);
+        var box = new BlindBox();
+        box.setCollection(collection);
+        var key = new BlindBoxKey();
+        key.setId(3L);
+        var inventory = new UserKeyInventory();
+        inventory.setQuantity(quantity);
+        when(boxes.findById(4L)).thenReturn(Optional.of(box));
+        when(keys.findByBlindBoxId(4L)).thenReturn(Optional.of(key));
+        when(inventories.findByUserIdAndKeyId(1L, 3L)).thenReturn(Optional.of(inventory));
+        return inventory;
     }
 
     private BlindBoxRarity rarity(long id, double weight) {

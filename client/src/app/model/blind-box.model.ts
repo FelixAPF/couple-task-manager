@@ -26,6 +26,7 @@ export interface BlindBoxRarity {
   borderColor: string;
   badgeColor: string;
   effectType: CardEffectType;
+  revealSound?: string | null;
   defaultDropRate: number;
   displayOrder: number;
 }

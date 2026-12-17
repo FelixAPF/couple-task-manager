@@ -211,7 +211,7 @@
                 <h3>{{ r.name }}</h3>
                 <span class="effect-tag" [style.borderLeft]="'3px solid ' + library[r.effectType].color">{{ library[r.effectType].label }}</span>
               </div>
-              <p>Taux d'apparition standard : <strong>{{ r.defaultDropRate }}%</strong></p>
+              <p>Taux d'apparition standard : <strong>{{ r.defaultDropRate }}%</strong> · {{ soundLabel(r.revealSound) }}</p>
             </div>
             <div class="card-actions">
               <p-button icon="pi pi-pencil" [rounded]="true" [text]="true" (click)="openEditRarity(r)" severity="secondary"></p-button>
@@ -291,7 +291,7 @@
 <!-- ========================================================= -->
 <!-- MODAL: ADD / EDIT RARITY                                  -->
 <!-- ========================================================= -->
-<p-dialog [(visible)]="showRarityDialog" [dismissableMask]="!savingRarity()" [closable]="!savingRarity()" [closeOnEscape]="!savingRarity()" [modal]="true" header="Rang de Rareté" [style]="{width: '92vw', maxWidth: '440px'}" styleClass="mobile-dialog">
+<p-dialog [(visible)]="showRarityDialog" (onHide)="stopPreview()" [dismissableMask]="!savingRarity()" [closable]="!savingRarity()" [closeOnEscape]="!savingRarity()" [modal]="true" header="Rang de Rareté" [style]="{width: '92vw', maxWidth: '440px'}" styleClass="mobile-dialog">
   <div class="dialog-body">
     <div class="input-group">
       <label>Nom du rang</label>
@@ -319,6 +319,27 @@
         <i class="pi pi-sparkles"></i> Comparer les 20 effets
       </button>
       <small>Après le retournement seulement. Les deux premiers niveaux restent sans effet spécial.</small>
+    </div>
+
+    <div class="input-group sound-library">
+      <label for="rank-sound">Son à la révélation <small>30 sons</small></label>
+      <p-select [options]="soundOptions" [(ngModel)]="editingRarity.revealSound" inputId="rank-sound"
+        optionLabel="label" optionValue="value" appendTo="body" placeholder="Automatique"
+        (onChange)="stopPreview()" styleClass="w-full !rounded-2xl"></p-select>
+      <div class="sound-controls">
+        <button type="button" (click)="previewSound(-1)" aria-label="Écouter le son précédent">
+          <i class="pi pi-step-backward"></i>
+        </button>
+        <button type="button" (click)="previewSound()" [disabled]="editingRarity.revealSound === 'SILENT'">
+          <i class="pi pi-volume-up"></i> Écouter
+        </button>
+        <button type="button" (click)="previewSound(1)" aria-label="Écouter le son suivant">
+          <i class="pi pi-step-forward"></i>
+        </button>
+      </div>
+      @if (!editingRarity.revealSound) {
+        <small>Automatique · Fanfare pour les deux niveaux les plus rares. Écouter joue le premier extrait.</small>
+      }
     </div>
 
     <div class="grid grid-cols-2 gap-3">

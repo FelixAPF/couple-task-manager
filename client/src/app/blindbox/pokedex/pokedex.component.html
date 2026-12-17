@@ -437,10 +437,10 @@
             <!-- ================= CINÉMATIQUE D'OUVERTURE DE BOOSTER TCG ================ -->
             <p-dialog [visible]="showUnboxingDialog"
               (visibleChange)="!$event && closeUnboxing()"
-              [closeOnEscape]="packStage === 'IDLE' || packStage === 'REVEALED'"
+              [closeOnEscape]="canClosePack"
               [modal]="true"
-              [dismissableMask]="packStage === 'IDLE' || packStage === 'REVEALED'"
-              [closable]="packStage === 'IDLE' || packStage === 'REVEALED'"
+              [dismissableMask]="canClosePack"
+              [closable]="canClosePack"
               styleClass="dark-modal unbox-modal"
               [style]="{width: '96vw', maxWidth: '520px'}"
               [showHeader]="false">
@@ -473,7 +473,7 @@
                       [attr.aria-label]="soundService.isMuted ? 'Activer le son' : 'Couper le son'">
                       <i [class]="soundService.isMuted ? 'pi pi-volume-off' : 'pi pi-volume-up'"></i>
                     </button>
-                    @if (packStage === 'IDLE' || packStage === 'REVEALED') {
+                    @if (canClosePack) {
                       <button type="button"
                         class="arena-icon-btn close"
                         (click)="closeUnboxing()"
@@ -486,7 +486,7 @@
 
                 <!-- ================= ACTE 1 & 2 : BOOSTER FOIL + EXTRACTION ================= -->
                 @if (packStage === 'IDLE' || packStage === 'TEARING' || packStage === 'EXTRACTING') {
-                  <div class="rip-stage">
+                  <div class="rip-stage" [class.stack]="confirmTen || openingTen">
                     <div #packElement
                       class="foil-booster-pack"
                       [class.extracting]="packStage === 'EXTRACTING'"
@@ -529,7 +529,7 @@
                         (touchend)="endTear()"
                         (touchcancel)="endTear()"
                         (dblclick)="quickRip()">
-                        @if (tearProgress === 0 && packStage === 'IDLE') {
+                        @if (tearProgress === 0 && packStage === 'IDLE' && !confirmTen) {
                           <div class="tear-guideline">
                             <i class="fa-solid fa-scissors guideline-icon"></i>
                             <span>Glissez ici</span>
@@ -559,7 +559,7 @@
                           </div>
                           <h3 class="booster-name">{{ activeKeyToOpen?.blindBox?.name || 'Sceau Mystérieux' }}</h3>
                           <span class="booster-collection">{{ activeKeyToOpen?.blindBox?.collection?.name || 'Collection' }}</span>
-                          <span class="booster-tier-tag">ÉDITION SCELLÉE</span>
+                          <span class="booster-tier-tag">{{ confirmTen || openingTen ? '10 PAQUETS' : 'ÉDITION SCELLÉE' }}</span>
                         </div>
                         <div class="metallic-crimp bottom"></div>
                       </div>
@@ -567,14 +567,29 @@
 
                     <div class="rip-hint">
                       @if (packStage === 'IDLE') {
-                        <p class="rip-instruction">
-                          <i class="fa-solid fa-hand-pointer mr-1.5"></i>
-                          Déchirez le sceau ou ouvrez le paquet en un geste.
-                        </p>
-                        <button type="button" class="quick-rip-btn" (click)="quickRip()">
-                          <i class="pi pi-arrow-up"></i>
-                          <span>Ouverture rapide</span>
-                        </button>
+                        @if (openError) {
+                          <p class="open-error" role="alert">{{ openError }}</p>
+                        }
+                        @if (confirmTen) {
+                          <p class="rip-instruction">10 paquets · 10 clés utilisées · {{ activeKeyRemainingCount - 10 }} restantes</p>
+                          <div class="rip-actions">
+                            <button type="button" class="quick-rip-btn secondary" (click)="confirmTen = false">Retour</button>
+                            <button type="button" class="quick-rip-btn" (click)="openTen()">
+                              Ouvrir les 10 <i class="pi pi-arrow-right"></i>
+                            </button>
+                          </div>
+                        } @else {
+                          <p class="rip-instruction">Déchirez le sceau ou choisissez une ouverture.</p>
+                          <div class="rip-actions">
+                            <button type="button" class="quick-rip-btn" (click)="quickRip()">
+                              <i class="pi pi-arrow-up"></i> Ouvrir ×1
+                            </button>
+                            <button type="button" class="quick-rip-btn secondary" (click)="confirmTen = true"
+                              [disabled]="activeKeyRemainingCount < 10" aria-label="Ouvrir dix paquets avec dix clés">
+                              <i class="pi pi-clone"></i> Ouvrir ×10
+                            </button>
+                          </div>
+                        }
                       }
                       @if (packStage === 'TEARING') {
                         <div class="tear-progress-wrap">
@@ -585,10 +600,14 @@
                         </div>
                       }
                       @if (packStage === 'EXTRACTING') {
-                        <p class="burst-text">Ouverture du paquet...</p>
+                        <p class="burst-text">{{ openingTen ? 'Ouverture des 10 paquets…' : 'Ouverture du paquet…' }}</p>
                       }
                     </div>
                   </div>
+                }
+
+                @if (packStage === 'BATCH') {
+                  <app-ten-pack [results]="tenResults" [quiet]="subtleMotion" (done)="closeUnboxing()" />
                 }
 
                 @if (packStage === 'SUSPENSE' || isCardFlipped) {

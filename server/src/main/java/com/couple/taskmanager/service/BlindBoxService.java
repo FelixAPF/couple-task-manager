@@ -66,55 +66,60 @@ public class BlindBoxService {
     // === OUVERTURE DE COFFRE AVEC NOTIFICATION AU PARTENAIRE ===
     @Transactional
     public UnboxResultDto openBox(Long boxId, CTMUser user) {
+        return openPacks(boxId, user, 1).getFirst();
+    }
+
+    @Transactional
+    public List<UnboxResultDto> openTen(Long boxId, CTMUser user) {
+        return openPacks(boxId, user, 10);
+    }
+
+    private List<UnboxResultDto> openPacks(Long boxId, CTMUser user, int amount) {
         BlindBox box = boxRepository.findById(boxId)
                 .orElseThrow(() -> new NoSuchElementException("Boîte introuvable"));
-
         BlindBoxKey key = keyRepository.findByBlindBoxId(boxId)
                 .orElseThrow(() -> new NoSuchElementException("Aucune clé associée à cette boîte"));
 
+        // The same write lock protects a single opening, a batch and concurrent grants.
         UserKeyInventory inventory = inventoryRepository.findByUserIdAndKeyId(user.getId(), key.getId())
-                .orElseThrow(() -> new IllegalStateException("Vous n'avez pas de clé pour cette boîte !"));
+                .filter(inv -> inv.getQuantity() >= amount)
+                .orElseThrow(() -> new IllegalArgumentException("Pas assez de clés pour cette boîte."));
 
-        if (inventory.getQuantity() <= 0) {
-            throw new IllegalStateException("Vous n'avez pas de clé pour cette boîte !");
-        }
-
-
-        // Tirage aléatoire
         BlindBoxCollection collection = box.getCollection();
-        Draw draw = rollItem(collection);
-        BlindBoxItem droppedItem = draw.item();
+        DrawPool pool = prepareDrawPool(collection);
+        Map<Long, UserCollectionItem> changed = new LinkedHashMap<>();
+        List<UnboxResultDto> results = new ArrayList<>(amount);
+        int remaining = inventory.getQuantity() - amount;
+        Date now = new Date();
 
-        // Sauvegarde de l'item dans la collection utilisateur
-        Optional<UserCollectionItem> existingOpt = userCollectionRepository.findByUserIdAndItemId(user.getId(), droppedItem.getId());
-        UserCollectionItem userItem;
-        boolean isNew = false;
-        if (existingOpt.isPresent()) {
-            userItem = existingOpt.get();
-            userItem.setCount(userItem.getCount() + 1);
-            userItem.setLastObtainedDate(new Date());
-        } else {
-            userItem = new UserCollectionItem();
-            userItem.setUser(user);
-            userItem.setItem(droppedItem);
-            userItem.setCount(1);
-            userItem.setFirstObtainedDate(new Date());
-            userItem.setLastObtainedDate(new Date());
-            isNew = true;
+        for (int i = 0; i < amount; i++) {
+            Draw draw = pool.roll();
+            BlindBoxItem item = draw.item();
+            UserCollectionItem owned = changed.computeIfAbsent(item.getId(), id ->
+                    userCollectionRepository.findByUserIdAndItemId(user.getId(), id).orElseGet(() -> {
+                        var entry = new UserCollectionItem();
+                        entry.setUser(user);
+                        entry.setItem(item);
+                        entry.setCount(0);
+                        entry.setFirstObtainedDate(now);
+                        return entry;
+                    }));
+            boolean isNew = owned.getCount() == 0;
+            owned.setCount(owned.getCount() + 1);
+            owned.setLastObtainedDate(now);
+            // Snapshot counts before the next draw, even if it repeats this card.
+            results.add(new UnboxResultDto(item, isNew, owned.getCount(), remaining, draw.odds()));
         }
 
-        inventory.setQuantity(inventory.getQuantity() - 1);
+        inventory.setQuantity(remaining);
         inventoryRepository.save(inventory);
-        userCollectionRepository.save(userItem);
+        changed.values().forEach(userCollectionRepository::save);
 
-        // 2.A: Si le drop est  dropRate <= 3%, notifier le partenaire !
-        boolean isHighTier = droppedItem.getRarity().getDefaultDropRate() <= 3.0;
-
-        if (isHighTier) {
-            notifyPartnerHighTierDrop(user, droppedItem, collection);
-        }
-
-        return new UnboxResultDto(droppedItem, isNew, userItem.getCount(), inventory.getQuantity(), draw.odds());
+        // At most one partner notification per opening.
+        results.stream().filter(r -> r.getRarityOdds().chancePercent() <= 3.0)
+                .min(Comparator.comparingDouble(r -> r.getRarityOdds().chancePercent()))
+                .ifPresent(r -> notifyPartnerHighTierDrop(user, r.getItem(), collection));
+        return results;
     }
 
     private void notifyPartnerHighTierDrop(CTMUser user, BlindBoxItem item, BlindBoxCollection collection) {
@@ -257,60 +262,44 @@ public class BlindBoxService {
 
     private record Draw(BlindBoxItem item, UnboxResultDto.RarityOdds odds) {}
 
-    private Draw rollItem(BlindBoxCollection collection) {
-        List<BlindBoxItem> allItems = itemRepository.findByCollectionId(collection.getId());
-        if (allItems.isEmpty()) {
-            throw new IllegalStateException("La collection ne contient aucun item !");
+    private record DrawPool(Map<Long, List<BlindBoxItem>> groups, Map<Long, Double> weights,
+                            double total, double peak) {
+        Draw roll() {
+            double ticket = java.util.concurrent.ThreadLocalRandom.current().nextDouble(total);
+            double edge = 0;
+            for (var entry : weights.entrySet()) {
+                edge += entry.getValue();
+                if (ticket >= edge) continue;
+                var cards = groups.get(entry.getKey());
+                var item = cards.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(cards.size()));
+                return new Draw(item, new UnboxResultDto.RarityOdds(
+                        100 * entry.getValue() / total, 100 * peak / total));
+            }
+            throw new IllegalStateException("Tirage impossible.");
         }
+    }
 
-        // Calculate active drop rates per rarity
-        List<BlindBoxRarity> rarities = rarityRepository.findAll();
-        Map<Long, Double> rates = new HashMap<>();
-
-        Map<Long, Double> overrides = collection.getRateOverrides().stream()
-                .collect(Collectors.toMap(o -> o.getRarity().getId(), CollectionRarityRateOverride::getCustomDropRate));
-
-        for (BlindBoxRarity r : rarities) {
-            double rate = overrides.getOrDefault(r.getId(), r.getDefaultDropRate());
-            rates.put(r.getId(), rate);
-        }
-
-        // Group items by rarity
-        Map<Long, List<BlindBoxItem>> itemsByRarity = allItems.stream()
+    private DrawPool prepareDrawPool(BlindBoxCollection collection) {
+        var groups = itemRepository.findByCollectionId(collection.getId()).stream()
                 .collect(Collectors.groupingBy(item -> item.getRarity().getId()));
+        if (groups.isEmpty()) throw new IllegalArgumentException("La collection ne contient aucune carte.");
 
-        // Filter out rarities with no items
-        double totalWeight = 0.0;
-        Map<Long, Double> validRarities = new HashMap<>();
-        for (Map.Entry<Long, List<BlindBoxItem>> entry : itemsByRarity.entrySet()) {
-            if (!entry.getValue().isEmpty()) {
-                double weight = rates.getOrDefault(entry.getKey(), 10.0);
-                validRarities.put(entry.getKey(), weight);
-                totalWeight += weight;
+        Map<Long, Double> rates = collection.getRateOverrides().stream().collect(Collectors.toMap(
+                o -> o.getRarity().getId(), CollectionRarityRateOverride::getCustomDropRate));
+        Map<Long, Double> weights = new LinkedHashMap<>();
+        double total = 0;
+        for (var group : groups.entrySet()) {
+            var rarity = group.getValue().getFirst().getRarity();
+            double weight = rates.getOrDefault(group.getKey(), rarity.getDefaultDropRate());
+            if (weight > 0) {
+                weights.put(group.getKey(), weight);
+                total += weight;
             }
         }
-
-        // Roll rarity
-        double randomRoll = Math.random() * totalWeight;
-        double accumulated = 0.0;
-        Long chosenRarityId = validRarities.keySet().iterator().next();
-
-        for (Map.Entry<Long, Double> entry : validRarities.entrySet()) {
-            accumulated += entry.getValue();
-            if (randomRoll <= accumulated) {
-                chosenRarityId = entry.getKey();
-                break;
-            }
+        if (total <= 0 || !Double.isFinite(total)) {
+            throw new IllegalArgumentException("Aucun rang disponible pour ce tirage.");
         }
-
-        // Roll uniform random item within chosen rarity
-        List<BlindBoxItem> pool = itemsByRarity.get(chosenRarityId);
-        int itemIndex = (int) (Math.random() * pool.size());
-        // Reuse the actual draw weights, including collection overrides and empty groups.
-        var odds = totalWeight > 0 ? new UnboxResultDto.RarityOdds(
-                100 * validRarities.get(chosenRarityId) / totalWeight,
-                100 * Collections.max(validRarities.values()) / totalWeight) : null;
-        return new Draw(pool.get(itemIndex), odds);
+        return new DrawPool(groups, weights, total, Collections.max(weights.values()));
     }
 
     @Transactional

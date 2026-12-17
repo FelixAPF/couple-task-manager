@@ -1,10 +1,15 @@
 import {
   Component,
+  DestroyRef,
   OnDestroy,
   OnInit,
   inject,
   ChangeDetectionStrategy,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { map, timeout } from 'rxjs';
+import { TenPackComponent } from './ten-pack.component';
+import { soundForRank } from '../reveal/sound-library';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { SharedModule } from '../../shared.module';
@@ -94,13 +99,14 @@ export interface RarityFilterOption {
 @Component({
   selector: 'app-pokedex',
   standalone: true,
-  imports: [CommonModule, FormsModule, SharedModule, RevealFxComponent],
+  imports: [CommonModule, FormsModule, SharedModule, RevealFxComponent, TenPackComponent],
   templateUrl: './pokedex.component.html',
   styleUrls: ['./pokedex.component.css'],
   changeDetection: ChangeDetectionStrategy.Eager,
   providers: [MessageService],
 })
 export class PokedexComponent implements OnInit, OnDestroy {
+  private readonly destroyRef = inject(DestroyRef);
   private blindBoxService = inject(BlindBoxService);
   private householdService = inject(HouseholdService);
   private messageService = inject(MessageService);
@@ -127,6 +133,14 @@ export class PokedexComponent implements OnInit, OnDestroy {
 
   // --- 1.B: UNBOXING ---
   showUnboxingDialog = false;
+  confirmTen = false;
+  openingTen = false;
+  openError = '';
+  tenResults: UnboxResult[] = [];
+
+  get canClosePack(): boolean {
+    return this.packStage === 'IDLE' || this.packStage === 'REVEALED' || this.packStage === 'BATCH';
+  }
   activeKeyToOpen: BlindBoxKey | null = null;
   revealTier: RevealTier = 1;
   showRevealEffects = false;
@@ -152,7 +166,7 @@ export class PokedexComponent implements OnInit, OnDestroy {
   packGlareX = 50;
   packGlareY = 50;
 
-  packStage: 'IDLE' | 'TEARING' | 'EXTRACTING' | 'SUSPENSE' | 'TURNING' | 'REVEALED' =
+  packStage: 'IDLE' | 'TEARING' | 'EXTRACTING' | 'SUSPENSE' | 'TURNING' | 'REVEALED' | 'BATCH' =
     'IDLE';
   tearProgress = 0;
   tearDirection: 'ltr' | 'rtl' = 'ltr';
@@ -216,10 +230,12 @@ export class PokedexComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.soundService.stopRaritySound();
     this.clearUnboxingTimers();
   }
 
   get activeKeyRemainingCount(): number {
+    if (this.tenResults.length) return this.tenResults[0].remainingKeys;
     if (this.revealResult) return this.revealResult.remainingKeys;
     if (!this.activeKeyToOpen) return 0;
     const inv = this.userKeys.find((k) => k.key?.id === this.activeKeyToOpen?.id);
@@ -241,6 +257,7 @@ export class PokedexComponent implements OnInit, OnDestroy {
 
   toggleQuietMode(): void {
     this.quietMode = !this.quietMode;
+    this.soundService.stopRaritySound();
     this.showRevealEffects = false;
     try {
       localStorage.setItem('pokedex_quiet_opening', String(this.quietMode));
@@ -513,8 +530,9 @@ export class PokedexComponent implements OnInit, OnDestroy {
         this.showRevealEffects = true;
         this.scheduleTimer(() => this.showRevealEffects = false, durationMs(this.revealTier));
       }
+      const sound = result.item.rarity?.revealSound;
+      if (soundForRank(sound, this.revealTier)) this.soundService.playRaritySound(sound, this.revealTier);
       if (this.revealTier >= 4) {
-        this.soundService.playRarityFanfare(true, this.revealTier);
         if (this.revealTier === 5) this.hapticService.heavy();
         else this.hapticService.medium();
       } else {
@@ -527,6 +545,11 @@ export class PokedexComponent implements OnInit, OnDestroy {
 
   openAnother(): void {
     this.clearUnboxingTimers();
+    this.soundService.stopRaritySound();
+    this.openError = '';
+    this.confirmTen = false;
+    this.openingTen = false;
+    this.tenResults = [];
     this.revealResult = null;
     this.revealTier = 1;
     this.revealEffects = [];
@@ -564,7 +587,7 @@ export class PokedexComponent implements OnInit, OnDestroy {
   }
 
   startTear(event: MouseEvent | TouchEvent, _packEl: HTMLElement): void {
-    if (this.packStage !== 'IDLE') return;
+    if (this.confirmTen || this.packStage !== 'IDLE') return;
     if ('touches' in event) event.preventDefault();
     this.isTearing = true;
     this.packStage = 'TEARING';
@@ -629,6 +652,7 @@ export class PokedexComponent implements OnInit, OnDestroy {
   }
 
   quickRip(): void {
+    if (this.confirmTen) return;
     if (this.packStage !== 'IDLE' && this.packStage !== 'TEARING') return;
     this.isTearing = false;
     this.tearDirection = 'ltr';
@@ -636,36 +660,61 @@ export class PokedexComponent implements OnInit, OnDestroy {
     this.finalizeRipping();
   }
 
-  private finalizeRipping(): void {
-    if (!this.activeKeyToOpen?.blindBox?.id) return;
+  openTen(): void {
+    if (!this.confirmTen || this.activeKeyRemainingCount < 10 || this.packStage !== 'IDLE') return;
+    this.finalizeRipping(true);
+  }
+
+  private finalizeRipping(batch = false): void {
+    const boxId = this.activeKeyToOpen?.blindBox?.id;
+    if (!boxId || this.packStage === 'EXTRACTING') return;
     this.packStage = 'EXTRACTING';
+    this.confirmTen = false;
+    this.openingTen = batch;
+    this.openError = '';
     const startedAt = Date.now();
 
     this.soundService.playSealBreak();
     if (!this.subtleMotion) this.hapticService.light();
 
-    this.blindBoxService.openBox(this.activeKeyToOpen.blindBox.id).subscribe({
-      next: (res) => {
-        this.revealResult = res;
-        const elapsed = Date.now() - startedAt;
-        const remainingSlideMs = this.subtleMotion ? 0 : Math.max(0, 480 - elapsed);
-
+    // A batch is one purchase. Never retry a spend automatically after a lost response.
+    const opening = batch ? this.blindBoxService.openTen(boxId)
+      : this.blindBoxService.openBox(boxId).pipe(map(result => [result]));
+    opening.pipe(timeout(30000), takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (results) => {
+        if (results?.length !== (batch ? 10 : 1)) {
+          this.openFailed(true);
+          return;
+        }
+        const inventory = this.userKeys.find(entry => entry.key.id === this.activeKeyToOpen?.id);
+        if (inventory) inventory.quantity = results[0].remainingKeys;
+        const remainingSlideMs = this.subtleMotion ? 0 : Math.max(0, 480 - (Date.now() - startedAt));
         this.scheduleTimer(() => {
-          this.packStage = 'SUSPENSE';
+          if (batch) {
+            this.tenResults = results;
+            this.packStage = 'BATCH';
+            this.loadPokedex();
+          } else {
+            this.revealResult = results[0];
+            this.packStage = 'SUSPENSE';
+          }
           this.loadInitialData();
         }, remainingSlideMs);
       },
-      error: (err) => {
-        this.packStage = 'IDLE';
-        this.tearProgress = 0;
-        this.lastTearTickBucket = 0;
-        this.messageService.add({
-          severity: 'error',
-          summary: 'Erreur',
-          detail: err?.error?.message || "Impossible d'ouvrir le coffre",
-        });
-      },
+      error: (err) => this.openFailed(batch && err?.status !== 400),
     });
+  }
+
+  private openFailed(uncertain: boolean): void {
+    this.packStage = 'IDLE';
+    this.openingTen = false;
+    this.tearProgress = 0;
+    this.lastTearTickBucket = 0;
+    this.openError = uncertain
+      ? 'Ouverture non confirmée. Vérifiez vos clés et votre collection avant de réessayer.'
+      : 'Ouverture impossible. Vérifiez vos clés et les cartes disponibles.';
+    this.loadInitialData();
+    if (uncertain) this.loadPokedex();
   }
 
   private scheduleTimer(fn: () => void, ms: number): void {

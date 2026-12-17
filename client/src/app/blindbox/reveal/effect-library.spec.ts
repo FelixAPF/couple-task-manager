@@ -56,9 +56,10 @@ it('previews collection weights once per non-empty rank and respects edits', () 
 });
 
 function setupAdmin() {
+  const sound = { playRaritySound: vi.fn(() => true), stopRaritySound: vi.fn() };
   let stored = card;
   const api = {
-    saveRarity: vi.fn(() => of(rarity)),
+    saveRarity: vi.fn((rank: BlindBoxRarity) => of(rank)),
     saveItem: vi.fn((payload: BlindBoxItemSave) => {
       stored = {
         ...card,
@@ -73,14 +74,15 @@ function setupAdmin() {
     providers: [
       { provide: BlindBoxService, useValue: api },
       { provide: MessageService, useValue: { add: vi.fn() } },
-      ...[ConfirmationService, AdminService, HouseholdService, FileService, SoundService].map(
+      { provide: SoundService, useValue: sound },
+      ...[ConfirmationService, AdminService, HouseholdService, FileService].map(
         (provide) => ({ provide, useValue: {} })
       ),
     ],
   });
   const admin = runInInjectionContext(injector, () => new BlindBoxAdminComponent());
   vi.spyOn(admin, 'loadAllData').mockImplementation(() => {});
-  return { api, admin };
+  return { api, admin, sound };
 }
 
 it('stages the gallery choice and sends it only on save for ranks and cards', () => {
@@ -194,4 +196,22 @@ it('unlocks the editor if the server never confirms the save', () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+it('auditions sounds in the rarity draft and verifies the saved ID', () => {
+  const { admin, api, sound } = setupAdmin();
+  admin.openEditRarity(rarity);
+  admin.previewSound(1);
+  expect(sound.playRaritySound).toHaveBeenCalledWith('GLASS', 4, true);
+  expect(api.saveRarity).not.toHaveBeenCalled();
+  expect(rarity.revealSound).toBeUndefined();
+  admin.previewSound(-1);
+  expect(admin.editingRarity.revealSound).toBe('CROWN');
+  api.saveRarity.mockReturnValueOnce(of(rarity));
+  admin.saveRarity();
+  expect(admin.showRarityDialog).toBe(true);
+  expect(admin.raritySaveError()).toContain('confirmé');
+  admin.saveRarity();
+  expect(api.saveRarity).toHaveBeenCalledWith(expect.objectContaining({ revealSound: 'CROWN' }));
+  expect(admin.showRarityDialog).toBe(false);
 });

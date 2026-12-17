@@ -34,4 +34,8 @@ public class BlindBoxRarity {
 
     @Column(nullable = false)
     private Integer displayOrder; // 1, 2, 3...
+
+    // Stable library ID. Null keeps the automatic sound for existing ranks.
+    @Column(name = "reveal_sound", length = 32)
+    private String revealSound;
 }

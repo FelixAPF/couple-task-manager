@@ -36,7 +36,7 @@ class BlindBoxEffectSaveTest {
 
             var tx = session.beginTransaction();
             var rarity = rarities.save(new BlindBoxRarity(null, "Moon", "#112233", "#445566",
-                    CardEffectType.FLAMES, 1.0, 1));
+                    CardEffectType.FLAMES, 1.0, 1, null));
             var collection = new BlindBoxCollection();
             collection.setName("Night");
             collections.save(collection);
@@ -46,6 +46,13 @@ class BlindBoxEffectSaveTest {
             card.setRarity(rarity);
             card.setItemNumber(1);
             items.save(card);
+            tx.commit();
+            session.clear();
+
+            tx = session.beginTransaction();
+            var rankEdit = json.readValue(json.writeValueAsString(rarity), BlindBoxRarity.class);
+            rankEdit.setRevealSound("GLASS");
+            admin.saveRarity(rankEdit);
             tx.commit();
             session.clear();
 
@@ -64,6 +71,7 @@ class BlindBoxEffectSaveTest {
             assertEquals("CHERRY_BLOSSOM", reloaded.path("overrideEffectType").asText());
             assertTrue(reloaded.path("combineEffects").asBoolean());
             assertEquals("FLAMES", reloaded.path("rarity").path("effectType").asText());
+            assertEquals("GLASS", reloaded.path("rarity").path("revealSound").asText());
             assertEquals("Moon", reloaded.path("rarity").path("name").asText());
             assertEquals("Night", collections.findById(collection.getId()).orElseThrow().getName());
             tx.commit();

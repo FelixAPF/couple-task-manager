@@ -39,6 +39,7 @@ import {
   BlindBoxCollection,
   CardEffectType,
 } from '../../model/blind-box.model';
+import { soundChoices } from '../../blindbox/reveal/sound-library';
 import { SoundService } from '../../service/sound.service';
 import { canCombineEffects, effectChoices, effectLibrary, previewRevealTier, resolveEffects } from '../../blindbox/reveal/effect-library';
 import { RevealFxComponent } from '../../blindbox/reveal/reveal-fx.component';
@@ -99,6 +100,33 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
   itemSearchTerm: string = '';
 
   readonly canCombineEffects = canCombineEffects;
+  readonly soundOptions = [
+    {label:'Automatique',value:null},
+    {label:'Silence',value:'SILENT'},
+    ...soundChoices,
+  ];
+
+  soundLabel(id?:string|null): string {
+    return this.soundOptions.find(s=>s.value===id)?.label ?? 'Automatique';
+  }
+
+  previewSound(step=0): void {
+    if (step) {
+      const current = soundChoices.findIndex(s => s.value === this.editingRarity.revealSound);
+      const next = current < 0 ? (step > 0 ? 0 : soundChoices.length - 1)
+        : (current + step + soundChoices.length) % soundChoices.length;
+      this.editingRarity.revealSound = soundChoices[next].value;
+    }
+    if (!this.soundService.playRaritySound(this.editingRarity.revealSound, 4, true)) {
+      this.messageService.add({ severity:'warn', summary:'Audio indisponible',
+        detail:'Impossible de lire cet extrait sur cet appareil.' });
+    }
+  }
+
+  stopPreview(): void {
+    this.soundService.stopRaritySound();
+  }
+
   readonly effectOptions = effectChoices;
   readonly library = effectLibrary;
   readonly cardOverrideOptions = [
@@ -222,6 +250,7 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.stopPreview();
     this.subscription.unsubscribe();
   }
 
@@ -353,6 +382,7 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
       borderColor: '#3b82f6',
       badgeColor: '#1d4ed8',
       effectType: 'STANDARD',
+      revealSound: null,
       defaultDropRate: 15.0,
       displayOrder: (this.rarities?.length || 0) + 1,
     };
@@ -390,7 +420,11 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
       timeout(SAVE_TIMEOUT_MS),
       finalize(() => this.savingRarity.set(false))
     ).subscribe({
-      next: () => {
+      next: (saved) => {
+        if ((saved?.revealSound ?? null) !== (this.editingRarity.revealSound ?? null)) {
+          this.raritySaveError.set('Le serveur n’a pas confirmé le son choisi. Vérifiez la version du serveur.');
+          return;
+        }
         this.showRarityDialog = false;
         this.loadAllData();
         this.messageService.add({

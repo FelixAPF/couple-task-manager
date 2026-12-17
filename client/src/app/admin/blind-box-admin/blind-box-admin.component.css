@@ -797,3 +797,16 @@
   .fx-card { width: clamp(106px, 18dvh, 168px); }
   .fx-caption, .fx-controls, .fx-note { margin-top: .45rem; }
 }
+
+.sound-library label { display:flex; justify-content:space-between; align-items:center; }
+.sound-library small { opacity:.78; font-size:.75rem; }
+.sound-controls { display:grid; grid-template-columns: 2.65rem 1fr 2.65rem; gap:.45rem; }
+.sound-controls button {
+  display:flex; justify-content:center; align-items:center; gap:.55rem;
+  font-size:.82rem; font-weight:700; min-height:2.5rem; cursor:pointer;
+  border:1px solid color-mix(in srgb,currentColor 16%,transparent);
+  border-radius:12px; background:color-mix(in srgb,currentColor 5%,transparent);
+}
+.sound-controls button:nth-child(2) { background:#634acf; color:white; }
+.sound-controls button:disabled { opacity:.45; cursor:default; }
+.sound-controls button:active:not(:disabled) { transform:scale(.97); }

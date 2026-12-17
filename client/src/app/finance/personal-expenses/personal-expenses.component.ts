@@ -72,6 +72,7 @@ export class PersonalExpensesComponent implements OnInit {
   presetFormEmoji = '🚀';
   presetFormColor = '#6366f1';
   presetFormDescription = '';
+  presetFormSkipHousehold = false;
 
   funEmojis = ['💼', '🚀', '❄️', '🏖️', '🔥', '💎', '🏡', '🎉', '🐷', '⚡', '🌱', '🎯'];
 
@@ -134,6 +135,7 @@ export class PersonalExpensesComponent implements OnInit {
   paycheckNetAmount = computed(() => this.financeService.paycheckConfig()?.amount || 0);
 
   householdSharePerPaycheck = computed(() => {
+    if (this.activePreset()?.skipHouseholdContribution) return 0;
     const members = this.financeService.householdMembers();
     const me = members.find((m) => m.isCurrentUser) || members[0];
     const myPercentage = me ? me.proratedPercentage : 50;
@@ -254,6 +256,7 @@ export class PersonalExpensesComponent implements OnInit {
     this.presetFormEmoji = '🚀';
     this.presetFormColor = '#6366f1';
     this.presetFormDescription = '';
+    this.presetFormSkipHousehold = false;
     this.showPresetDialog = true;
   }
 
@@ -264,6 +267,7 @@ export class PersonalExpensesComponent implements OnInit {
     this.presetFormEmoji = preset.emoji || '✨';
     this.presetFormColor = preset.color || '#6366f1';
     this.presetFormDescription = preset.description || '';
+    this.presetFormSkipHousehold = !!preset.skipHouseholdContribution;
     this.showPresetDialog = true;
   }
 
@@ -277,6 +281,7 @@ export class PersonalExpensesComponent implements OnInit {
       emoji: this.presetFormEmoji,
       color: this.presetFormColor,
       description: this.presetFormDescription.trim() || undefined,
+      skipHouseholdContribution: this.presetFormSkipHousehold,
     };
 
     if (this.editingPresetId) {

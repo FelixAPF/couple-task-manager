@@ -78,6 +78,7 @@ export interface PersonalExpensePresetItem {
 }
 
 export interface PersonalExpensePreset {
+  skipHouseholdContribution?: boolean;
   id: string;
   name: string;
   emoji: string;
@@ -92,6 +93,7 @@ export interface PersonalExpensePreset {
 }
 
 export interface PersonalExpensePresetRequest {
+  skipHouseholdContribution?: boolean;
   name?: string;
   emoji?: string;
   color?: string;

@@ -37,6 +37,9 @@ public class PersonalExpensePreset {
     @Column(nullable = false, columnDefinition = "BOOLEAN DEFAULT false")
     private Boolean isActive = false;
 
+    @Column(nullable = false, columnDefinition = "BOOLEAN DEFAULT false")
+    private Boolean skipHouseholdContribution = false;
+
     @OneToMany(mappedBy = "preset", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("orderIndex ASC")
     private List<PersonalExpensePresetItem> items = new ArrayList<>();

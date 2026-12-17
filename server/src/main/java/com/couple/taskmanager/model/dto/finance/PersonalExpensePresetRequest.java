@@ -9,6 +9,7 @@ public class PersonalExpensePresetRequest {
     private String emoji;
     private String color;
     private String description;
+    private Boolean skipHouseholdContribution;
     private Boolean overwriteWithCurrent;
     private List<PersonalExpensePresetItemDto> items;
 }

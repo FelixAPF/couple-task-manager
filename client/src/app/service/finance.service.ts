@@ -24,6 +24,7 @@ export class FinanceService {
   public commonExpensePresets = signal<CommonExpensePreset[]>([]);
   public bankAccounts = signal<BankAccount[]>([]);
   public personalExpenses = signal<PersonalExpense[]>([]);
+  readonly personalPresetStatus = signal<'loading' | 'ready' | 'error'>('loading');
   public personalExpensePresets = signal<PersonalExpensePreset[]>([]);
   public paycheckConfig = signal<PaycheckConfig | null>(null);
   
@@ -57,7 +58,11 @@ export class FinanceService {
     this.http.get<CommonExpensePreset[]>(`${this.apiUrl}/common-expense-presets`).subscribe(res => this.commonExpensePresets.set(res));
     this.http.get<BankAccount[]>(`${this.apiUrl}/bank-accounts`).subscribe(res => this.bankAccounts.set(res));
     this.http.get<PersonalExpense[]>(`${this.apiUrl}/personal-expenses`).subscribe(res => this.personalExpenses.set(res));
-    this.http.get<PersonalExpensePreset[]>(`${this.apiUrl}/personal-expense-presets`).subscribe(res => this.personalExpensePresets.set(res));
+    this.personalPresetStatus.set('loading');
+    this.loadPersonalExpensePresets().subscribe({
+      next: () => this.personalPresetStatus.set('ready'),
+      error: () => this.personalPresetStatus.set('error'),
+    });
     this.http.get<PaycheckConfig>(`${this.apiUrl}/paycheck-config`).subscribe(res => this.paycheckConfig.set(res));
     
     this.http.get<GroceryFund>(`${this.apiUrl}/grocery-fund`).subscribe(res => this.groceryFund.set(res));

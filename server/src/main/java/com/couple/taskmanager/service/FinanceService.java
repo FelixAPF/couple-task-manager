@@ -262,6 +262,7 @@ public class FinanceService {
         preset.setColor(normalizeColor(req.getColor()));
         preset.setDescription(req.getDescription() != null ? req.getDescription().trim() : null);
         preset.setIsActive(true);
+        preset.setSkipHouseholdContribution(Boolean.TRUE.equals(req.getSkipHouseholdContribution()));
 
         if (req.getItems() != null && !req.getItems().isEmpty()) {
             populatePresetFromDtoItems(preset, req.getItems());
@@ -295,6 +296,9 @@ public class FinanceService {
         }
         if (req.getDescription() != null) {
             preset.setDescription(req.getDescription().trim());
+        }
+        if (req.getSkipHouseholdContribution() != null) {
+            preset.setSkipHouseholdContribution(req.getSkipHouseholdContribution());
         }
         if (Boolean.TRUE.equals(req.getOverwriteWithCurrent())) {
             preset.getItems().clear();
@@ -409,6 +413,7 @@ public class FinanceService {
         dto.setColor(normalizeColor(preset.getColor()));
         dto.setDescription(preset.getDescription());
         dto.setIsActive(Boolean.TRUE.equals(preset.getIsActive()));
+        dto.setSkipHouseholdContribution(Boolean.TRUE.equals(preset.getSkipHouseholdContribution()));
         List<PersonalExpensePresetItemDto> itemDtos = (preset.getItems() != null ? preset.getItems() : List.<PersonalExpensePresetItem>of())
                 .stream()
                 .map(PersonalExpensePresetItemDto::new)

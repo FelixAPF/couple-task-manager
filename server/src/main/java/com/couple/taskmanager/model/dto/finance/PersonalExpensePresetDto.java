@@ -11,6 +11,7 @@ public class PersonalExpensePresetDto {
     private String emoji;
     private String color;
     private String description;
+    private Boolean skipHouseholdContribution;
     private Boolean isActive;
     private Integer itemCount;
     private Double totalMonthly;

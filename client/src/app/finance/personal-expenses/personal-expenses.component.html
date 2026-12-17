@@ -110,6 +110,7 @@
               <div class="min-w-0">
                 <div class="font-extrabold text-xs sm:text-sm text-surface-900 dark:text-surface-50 truncate">
                   {{ preset.name }}
+                  @if (preset.skipHouseholdContribution) { <span class="block text-xs font-medium">Sans cotisation au foyer</span> }
                 </div>
                 <div class="text-[11px] text-surface-500 dark:text-surface-400 truncate">
                   {{ preset.description || (preset.itemCount + ' dépense' + (preset.itemCount > 1 ? 's' : '')) }}
@@ -193,6 +194,7 @@
         <div class="col-span-2 sm:col-span-1 sm:border-l sm:border-surface-200 dark:sm:border-surface-800 sm:pl-5 pt-2 sm:pt-0 border-t sm:border-t-0 border-surface-100 dark:border-surface-800">
           <span class="text-[11px] font-bold uppercase tracking-wider text-surface-400 block mb-0.5">
             Reste estimé / paie
+            @if (activePreset()?.skipHouseholdContribution) { <span class="block text-xs normal-case">Sans cotisation au foyer</span> }
           </span>
           <span
             class="text-xl sm:text-2xl font-extrabold tabular-nums"
@@ -466,6 +468,14 @@
         placeholder="Ex : Fin QPP (Nov+), Budget régulier, Été..."
         class="w-full !rounded-xl font-semibold" />
     </div>
+
+    <label class="flex items-start gap-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 p-3 cursor-pointer">
+      <input type="checkbox" [(ngModel)]="presetFormSkipHousehold" class="mt-1 size-4 shrink-0 accent-indigo-600">
+      <span>
+        <span class="block font-bold text-sm">Ne pas cotiser au foyer</span>
+        <span class="block text-xs mt-1">Tant que ce preset est actif, le reste de la paie exclut les dépenses communes. Aucun dépôt automatique dans les fonds du foyer. Les virements personnels restent prévus, même vers le compte conjoint.</span>
+      </span>
+    </label>
 
     <div>
       <label class="block text-xs font-bold uppercase tracking-wider text-surface-500 mb-1">Note courte (optionnel)</label>

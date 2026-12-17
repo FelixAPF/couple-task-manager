@@ -69,6 +69,9 @@ export class FinanceDashboardComponent implements OnInit {
     this.financeService.personalExpensePresets().find((p) => p.isActive) || null
   );
 
+  skipHousehold = computed(() => this.activePersonalPreset()?.skipHouseholdContribution === true);
+  skipJointStep = false;
+
   activeCommonPreset = computed(() =>
     this.financeService.commonExpensePresets().find((p) => p.isActive) || null
   );
@@ -396,7 +399,7 @@ export class FinanceDashboardComponent implements OnInit {
     if (!config || !config.amount) return 0;
     const remaining =
       config.amount -
-      this.householdYourSharePerPaycheck() -
+      (this.skipHousehold() ? 0 : this.householdYourSharePerPaycheck()) -
       this.personalTotalPerPaycheck();
     return Math.round(remaining * 100) / 100;
   });
@@ -650,12 +653,14 @@ export class FinanceDashboardComponent implements OnInit {
   }
 
   initiatePaycheck() {
+    if (this.financeService.personalPresetStatus() !== 'ready') return;
     this.showPaycheckWizard = true;
-    this.wizardStep = 1;
     this.transferSortMode = 'amount';
     this.checkedBanks.clear();
     this.checkedSubTransfers.clear();
     this.compileTransfers();
+    this.skipJointStep = this.skipHousehold() && this.jointTransferAmount === 0;
+    this.wizardStep = this.skipJointStep ? 2 : 1;
   }
 
   get sortedPersonalTransfers(): TransferCompilation[] {
@@ -707,7 +712,8 @@ export class FinanceDashboardComponent implements OnInit {
     this.electricityTransferAmount = 0;
     this.householdTransferAmount = 0;
 
-    this.financeService.commonExpenses().forEach((exp) => {
+    const commonExpenses = this.skipHousehold() ? [] : this.financeService.commonExpenses();
+    commonExpenses.forEach((exp) => {
       const paycheckAmount = this.calculatePaycheckAmount(
         exp.amount,
         'Mensuel',
@@ -731,10 +737,12 @@ export class FinanceDashboardComponent implements OnInit {
     });
 
     const transferMap = new Map<string, TransferCompilation>();
-    this.groceryTransferAmount += this.financeService
-      .personalExpenses()
-      .filter((p) => p.isGrocery)
-      .reduce((prev, curr) => prev + curr.amount, 0);
+    if (!this.skipHousehold()) {
+      this.groceryTransferAmount += this.financeService
+        .personalExpenses()
+        .filter((p) => p.isGrocery)
+        .reduce((prev, curr) => prev + curr.amount, 0);
+    }
 
     this.financeService.personalExpenses().forEach((exp) => {
       const paycheckAmount = this.calculatePaycheckAmount(
@@ -822,6 +830,10 @@ export class FinanceDashboardComponent implements OnInit {
   }
 
   processFundTransfersAndClose() {
+    if (this.skipHousehold()) {
+      this.showPaycheckWizard = false;
+      return;
+    }
     const currentUser = this.financeService
       .householdMembers()
       .find((m) => m.isCurrentUser);

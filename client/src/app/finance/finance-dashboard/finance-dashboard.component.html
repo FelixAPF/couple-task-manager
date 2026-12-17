@@ -55,7 +55,10 @@
               <p class="text-surface-600 dark:text-surface-300 mb-5 text-sm">
                 La paie du <span class="font-bold text-surface-900 dark:text-white">{{ pendingPaycheckDate | date:'dd MMM yyyy' }}</span> n'a pas encore été actionnée.
               </p>
-              <p-button label="Initier les transferts" icon="pi pi-play" class="w-full sm:w-auto" (click)="initiatePaycheck()" severity="success" [rounded]="true" size="large" [fluid]="true" styleClass="font-bold shadow-md shadow-emerald-500/20"></p-button>
+              @if (financeService.personalPresetStatus() === 'error') {
+                <button type="button" (click)="financeService.loadFinanceData()">Preset indisponible · Réessayer</button>
+              }
+              <p-button [disabled]="financeService.personalPresetStatus() !== 'ready'" label="Initier les transferts" icon="pi pi-play" class="w-full sm:w-auto" (click)="initiatePaycheck()" severity="success" [rounded]="true" size="large" [fluid]="true" styleClass="font-bold shadow-md shadow-emerald-500/20"></p-button>
             </div>
           } @else {
             <span class="text-xs font-bold uppercase tracking-widest text-surface-400 dark:text-surface-500 block mb-2">
@@ -77,12 +80,16 @@
                   {{ config.amount | number:'1.2-2':'fr-CA' }} $
                 </span>
               </div>
-              <div class="flex justify-between items-center px-3 py-2 rounded-xl bg-surface-50 dark:bg-surface-900/40">
-                <span class="text-sm font-medium text-surface-500 dark:text-surface-400">Dépenses du foyer</span>
-                <span class="font-bold text-red-500 dark:text-red-400 tabular-nums">
-                  -{{ householdYourSharePerPaycheck() | number:'1.2-2':'fr-CA' }} $
-                </span>
-              </div>
+              @if (skipHousehold()) {
+                <div class="px-3 py-2 text-sm font-medium">Sans cotisation au foyer · {{ activePersonalPreset()?.name }}</div>
+              } @else {
+                <div class="flex justify-between items-center px-3 py-2 rounded-xl bg-surface-50 dark:bg-surface-900/40">
+                  <span class="text-sm font-medium text-surface-500 dark:text-surface-400">Dépenses du foyer</span>
+                  <span class="font-bold text-red-500 dark:text-red-400 tabular-nums">
+                    -{{ householdYourSharePerPaycheck() | number:'1.2-2':'fr-CA' }} $
+                  </span>
+                </div>
+              }
               <div class="flex justify-between items-center px-3 py-2 rounded-xl bg-surface-50 dark:bg-surface-900/40">
                 <span class="text-sm font-medium text-surface-500 dark:text-surface-400">Dépenses personnelles</span>
                 <span class="font-bold text-red-500 dark:text-red-400 tabular-nums">
@@ -373,10 +380,13 @@
 
 <!-- Paycheck Wizard Dialog -->
 <p-dialog [(visible)]="showPaycheckWizard" [modal]="true" header="Transferts de la paie" [style]="{width: '92vw', maxWidth: '580px'}" [draggable]="false" [resizable]="false">
+  @if (skipHousehold()) {
+    <p class="text-sm text-center font-semibold">{{ activePersonalPreset()?.name }} · Aucun dépôt automatique dans les fonds du foyer</p>
+  }
   @if (wizardStep === 1) {
     <div class="flex flex-col items-center text-center py-4">
       <h3 class="text-xl font-bold text-surface-800 dark:text-surface-100 mt-0">Étape 1 : Compte Conjoint</h3>
-      <p class="text-surface-600 dark:text-surface-300 text-sm">Transférez le montant suivant vers le compte conjoint pour les dépenses communes :</p>
+      <p class="text-surface-600 dark:text-surface-300 text-sm">Transférez le montant suivant vers le compte conjoint pour {{ skipHousehold() ? 'vos dépenses personnelles' : 'les dépenses communes' }} :</p>
       <div class="text-5xl font-black text-primary-500 my-6 tabular-nums">{{ jointTransferAmount | currency:'CAD':'symbol-narrow':'1.2-2' }}</div>
       <p-button label="Complété - Suivant" icon="pi pi-arrow-right" iconPos="right" class="w-full sm:w-auto" (click)="wizardStep = 2" [rounded]="true" [fluid]="true"></p-button>
     </div>
@@ -385,7 +395,7 @@
   @if (wizardStep === 2) {
     <div class="flex flex-col py-2 max-h-[72vh] overflow-y-auto pr-1">
       <div class="text-center mb-4">
-        <h3 class="text-xl font-extrabold text-surface-900 dark:text-surface-50 mt-0 mb-1">Étape 2 : Transferts Personnels</h3>
+        <h3 class="text-xl font-extrabold text-surface-900 dark:text-surface-50 mt-0 mb-1">Étape {{ skipJointStep ? 1 : 2 }} : Transferts Personnels</h3>
         <p class="text-xs sm:text-sm text-surface-500 dark:text-surface-400 m-0">
           Total des transferts personnels :
           <strong class="text-indigo-600 dark:text-indigo-400 tabular-nums">{{ totalPersonalTransfersAmount | currency:'CAD':'symbol-narrow':'1.2-2' }}</strong>
@@ -510,7 +520,9 @@
       }
 
       <div class="flex gap-2.5 pt-1 sticky bottom-0 bg-white dark:bg-surface-900">
-        <p-button label="Retour" icon="pi pi-arrow-left" severity="secondary" [outlined]="true" (click)="wizardStep = 1" [rounded]="true"></p-button>
+        @if (!skipJointStep) {
+          <p-button label="Retour" icon="pi pi-arrow-left" severity="secondary" [outlined]="true" (click)="wizardStep = 1" [rounded]="true"></p-button>
+        }
         <p-button label="Complété - Suivant" icon="pi pi-arrow-right" iconPos="right" class="flex-1" (click)="wizardStep = 3" [rounded]="true" [fluid]="true"></p-button>
       </div>
     </div>

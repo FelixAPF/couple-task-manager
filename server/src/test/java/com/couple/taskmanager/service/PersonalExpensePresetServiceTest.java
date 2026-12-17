@@ -63,6 +63,25 @@ class PersonalExpensePresetServiceTest {
     }
 
     @Test
+    void personalContributionCanBeSkippedAndRestoredWithoutEditingHouseholdFunds() {
+        var preset = new PersonalExpensePreset();
+        preset.setUser(owner);
+        preset.setId("third-pay");
+        when(personalExpensePresetRepository.findById("third-pay")).thenReturn(Optional.of(preset));
+        when(personalExpensePresetRepository.save(preset)).thenReturn(preset);
+        var request = new PersonalExpensePresetRequest();
+        assertFalse(financeService.updatePersonalExpensePreset("third-pay", request, owner).getSkipHouseholdContribution());
+        request.setSkipHouseholdContribution(true);
+        assertTrue(financeService.updatePersonalExpensePreset("third-pay", request, owner).getSkipHouseholdContribution());
+        request.setSkipHouseholdContribution(null);
+        assertTrue(financeService.updatePersonalExpensePreset("third-pay", request, owner).getSkipHouseholdContribution());
+        request.setSkipHouseholdContribution(false);
+        assertFalse(financeService.updatePersonalExpensePreset("third-pay", request, owner).getSkipHouseholdContribution());
+        org.mockito.Mockito.verifyNoInteractions(commonExpenseRepository, householdFundRepository,
+                electricityFundRepository, groceryFundRepository);
+    }
+
+    @Test
     void createPreset_snapshotsCurrentPersonalExpensesAndCalculatesMonthlyTotal() {
         PersonalExpense e1 = new PersonalExpense();
         e1.setId("e1");
@@ -96,7 +115,9 @@ class PersonalExpensePresetServiceTest {
         req.setColor("#10b981");
         req.setDescription("Plus de retenues RRQ");
 
+        req.setSkipHouseholdContribution(true);
         PersonalExpensePresetDto dto = financeService.createPersonalExpensePreset(req, owner);
+        assertTrue(dto.getSkipHouseholdContribution());
 
         assertEquals("preset-nov", dto.getId());
         assertEquals("Fin QPP (Nov+)", dto.getName());

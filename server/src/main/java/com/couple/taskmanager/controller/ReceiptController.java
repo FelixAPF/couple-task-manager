@@ -6,6 +6,7 @@ import com.couple.taskmanager.model.dto.ParsedReceiptDto;
 import com.couple.taskmanager.repository.ReceiptRepository;
 import com.couple.taskmanager.service.OllamaClientService;
 import com.couple.taskmanager.service.ReceiptParserService;
+import com.couple.taskmanager.service.ReceiptDraftService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -28,6 +29,9 @@ public class ReceiptController {
     @Autowired
     private ReceiptParserService receiptParserService;
 
+    @Autowired
+    private ReceiptDraftService drafts;
+
     @GetMapping("/ai-health")
     public ResponseEntity<OllamaClientService.OllamaHealthStatus> getAiHealth() {
         return ResponseEntity.ok(receiptParserService.getAiHealth());
@@ -39,7 +43,7 @@ public class ReceiptController {
             @AuthenticationPrincipal UserDetails userDetails) {
         try {
             CTMUser user = (CTMUser) userDetails;
-            String jobId = receiptParserService.startAsyncAnalysis(file, user.getHousehold().getId());
+            String jobId = receiptParserService.startAsyncAnalysis(file, user.getHousehold());
             return ResponseEntity.accepted().body(Map.of("jobId", jobId));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("message", e.getMessage()));
@@ -88,24 +92,26 @@ public class ReceiptController {
     @PostMapping
     public ResponseEntity<Receipt> saveReceipt(@RequestBody Receipt receipt, @AuthenticationPrincipal UserDetails userDetails) {
         CTMUser user = (CTMUser) userDetails;
-        receipt.setHousehold(user.getHousehold());
-
-        if (receipt.getItems() != null) {
-            receipt.getItems().forEach(item -> item.setReceipt(receipt));
-        }
-        return ResponseEntity.ok(receiptRepository.save(receipt));
+        return ResponseEntity.ok(drafts.saveLegacy(null, receipt, user));
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<Receipt> updateReceipt(@PathVariable Long id, @RequestBody Receipt receipt, @AuthenticationPrincipal UserDetails userDetails) {
         CTMUser user = (CTMUser) userDetails;
-        receipt.setId(id);
-        receipt.setHousehold(user.getHousehold());
+        return ResponseEntity.ok(drafts.saveLegacy(id, receipt, user));
+    }
 
-        if (receipt.getItems() != null) {
-            receipt.getItems().forEach(item -> item.setReceipt(receipt));
-        }
-        return ResponseEntity.ok(receiptRepository.save(receipt));
+    @PutMapping("/{id}/confirm")
+    public Receipt confirm(@PathVariable Long id, @RequestBody Receipt receipt,
+                           @AuthenticationPrincipal CTMUser user) {
+        receipt.setStatus("COMPLETED");
+        return drafts.save(id, receipt, user);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteDraft(@PathVariable Long id, @AuthenticationPrincipal CTMUser user) {
+        drafts.delete(id, user);
     }
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)

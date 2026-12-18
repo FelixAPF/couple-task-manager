@@ -15,13 +15,11 @@ import { HouseholdMember, Household } from '../model/household';
 import { HouseholdService } from '../service/household.service';
 import {
   OllamaHealthStatus,
-  ReceiptAnalysisJobView,
   ReceiptService,
 } from '../service/receipt.service';
 import { FinanceService } from '../service/finance.service';
 import { MessageService } from 'primeng/api';
-import { Subscription, interval, of } from 'rxjs';
-import { catchError, switchMap } from 'rxjs/operators';
+import { Subscription } from 'rxjs';
 import { ToastModule } from 'primeng/toast';
 import { TooltipModule } from 'primeng/tooltip';
 import { DialogModule } from 'primeng/dialog';
@@ -69,7 +67,9 @@ export class ReceiptSplitterComponent implements OnInit, OnDestroy {
   aiHealth: OllamaHealthStatus | null = null;
   analysisError: string | null = null;
   analysisStage: string = 'Préparation de l’image...';
-  analysisElapsedSeconds: number = 0;
+  private refreshTimer?: ReturnType<typeof setTimeout>;
+  private listRequest?: Subscription;
+  private destroyed = false;
   expectedSubtotal: number | null = null;
   expectedItemCount: number | null = null;
   private analysisSub: Subscription | null = null;
@@ -105,7 +105,10 @@ export class ReceiptSplitterComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy() {
-    this.stopAnalysisPolling();
+    this.destroyed = true;
+    clearTimeout(this.refreshTimer);
+    this.listRequest?.unsubscribe();
+    this.stopUpload();
     // Clear the browser trap if the user uses the navigation bar to leave the page
     if (this.trapActive) {
       this.isSkippingPop = true;
@@ -195,13 +198,21 @@ export class ReceiptSplitterComponent implements OnInit, OnDestroy {
   }
 
   loadSavedReceipts(): void {
-    this.receiptService.getAllReceipts().subscribe({
+    if (this.destroyed) return;
+    clearTimeout(this.refreshTimer);
+    this.listRequest?.unsubscribe();
+    this.listRequest = this.receiptService.getAllReceipts().subscribe({
       next: (receipts) => {
         this.pastReceipts = receipts.sort(
           (a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()
         );
+        if (receipts.some(r => r.analysisStatus === 'PROCESSING')) {
+          this.refreshTimer = setTimeout(() => this.loadSavedReceipts(), 8000);
+        }
       },
-      error: (err) => console.error('Error loading receipts:', err),
+      error: () => {
+        this.refreshTimer = setTimeout(() => this.loadSavedReceipts(), 15000);
+      },
     });
   }
 
@@ -225,22 +236,27 @@ export class ReceiptSplitterComponent implements OnInit, OnDestroy {
     }
     if (!file) return;
 
-    this.stopAnalysisPolling();
+    this.stopUpload();
     this.analysisError = null;
     this.loading = true;
     this.analysisStage = 'Optimisation de la photo...';
-    this.analysisElapsedSeconds = 0;
+
 
     try {
       const optimizedBlob = await this.compressReceiptImage(file);
+      if (this.destroyed) return;
       this.analysisStage = 'Envoi vers le serveur...';
 
       this.analysisSub = this.receiptService
         .startAsyncAnalysis(optimizedBlob, file.name || 'receipt.jpg')
         .subscribe({
-          next: ({ jobId }) => {
-            this.analysisStage = 'Analyse par l’IA locale en cours...';
-            this.startPollingJob(jobId);
+          next: () => {
+            this.loading = false;
+            this.loadSavedReceipts();
+            this.messageService.add({
+              severity: 'success', summary: 'Brouillon enregistré',
+              detail: 'Vous pouvez quitter l’application. L’analyse continue en arrière-plan.'
+            });
           },
           error: (err) => {
             this.handleAnalysisError(this.extractErrorMessage(err));
@@ -251,67 +267,18 @@ export class ReceiptSplitterComponent implements OnInit, OnDestroy {
     }
   }
 
-  private startPollingJob(jobId: string): void {
-    let consecutivePollErrors = 0;
-
-    this.analysisSub = interval(2000)
-      .pipe(
-        switchMap(() =>
-          this.receiptService.getAnalysisStatus(jobId).pipe(
-            catchError((err) => of({ __pollError: err } as any))
-          )
-        )
-      )
-      .subscribe((resp: ReceiptAnalysisJobView & { __pollError?: any }) => {
-        if (resp?.__pollError) {
-          consecutivePollErrors++;
-          if (consecutivePollErrors >= 5) {
-            this.handleAnalysisError(this.extractErrorMessage(resp.__pollError));
-          }
-          return;
-        }
-
-        consecutivePollErrors = 0;
-        this.analysisElapsedSeconds = resp.elapsedSeconds || 0;
-        if (resp.stage) {
-          this.analysisStage = resp.stage;
-        }
-
-        if (resp.status === 'COMPLETED' && resp.result) {
-          this.stopAnalysisPolling();
-          this.currentReceipt.storeName = resp.result.storeName || 'Magasin Inconnu';
-          this.receiptTax = resp.result.totalReceiptTaxes || 0.0;
-          this.expectedSubtotal =
-            typeof resp.result.subtotalBeforeTaxes === 'number'
-              ? resp.result.subtotalBeforeTaxes
-              : null;
-          this.expectedItemCount =
-            typeof resp.result.receiptReportedItemCount === 'number'
-              ? resp.result.receiptReportedItemCount
-              : null;
-          this.currentReceipt.items = (resp.result.items || []).map((item: any) => ({
-            ...item,
-            assignmentType: 'grocery',
-          }));
-          this.step = 2;
-          this.isViewingPastReceipt = false;
-          this.trapBrowserBackButton();
-          this.loading = false;
-        } else if (resp.status === 'FAILED') {
-          this.handleAnalysisError(
-            resp.errorMessage || "L'IA locale n'a pas pu analyser ce reçu."
-          );
-          this.checkAiHealth();
-        }
-      });
+  deleteDraft(receipt: Receipt): void {
+    if (!receipt.id || receipt.status !== 'DRAFT' || !confirm('Supprimer définitivement ce brouillon ?')) return;
+    this.receiptService.deleteDraft(receipt.id).subscribe({
+      next: () => this.loadSavedReceipts(),
+      error: () => {
+        this.analysisError = 'Impossible de supprimer ce brouillon.';
+        this.loadSavedReceipts();
+      }
+    });
   }
 
-  public cancelAnalysis(): void {
-    this.stopAnalysisPolling();
-    this.loading = false;
-  }
-
-  private stopAnalysisPolling(): void {
+  private stopUpload(): void {
     if (this.analysisSub) {
       this.analysisSub.unsubscribe();
       this.analysisSub = null;
@@ -319,7 +286,7 @@ export class ReceiptSplitterComponent implements OnInit, OnDestroy {
   }
 
   private handleAnalysisError(message: string): void {
-    this.stopAnalysisPolling();
+    this.stopUpload();
     this.loading = false;
     this.analysisError = message;
     this.messageService.add({
@@ -571,7 +538,10 @@ export class ReceiptSplitterComponent implements OnInit, OnDestroy {
   resumeReceipt(receipt: Receipt): void {
     this.currentReceipt = JSON.parse(JSON.stringify(receipt));
     this.reconstructExtrasFromReceipt(this.currentReceipt);
-    this.step = 3;
+    this.receiptTax = receipt.receiptTax ?? 0;
+    this.expectedSubtotal = receipt.expectedSubtotal ?? null;
+    this.expectedItemCount = receipt.expectedItemCount ?? null;
+    this.step = 2;
     this.isViewingPastReceipt = false;
     this.trapBrowserBackButton();
   }
@@ -597,6 +567,11 @@ export class ReceiptSplitterComponent implements OnInit, OnDestroy {
 
   saveDraft(): void {
     this.currentReceipt.status = 'DRAFT';
+    this.currentReceipt.totals = {};
+    for (const person of this.activeSplitters) {
+      this.currentReceipt.totals['SPLIT_PCT_' + person.id] = this.splitPercentages[person.id];
+      if (person.isExtra) this.currentReceipt.totals['EXTRA_' + person.id + '_' + person.name] = 0;
+    }
     this.processSaveRequest('Brouillon sauvegardé avec succès.');
   }
 
@@ -693,40 +668,19 @@ export class ReceiptSplitterComponent implements OnInit, OnDestroy {
   }
 
   private processSaveRequest(successMessage: string): void {
+    if (this.loading || this.isViewingPastReceipt) return;
+    this.currentReceipt.receiptTax = this.receiptTax;
+    this.analysisStage = 'Enregistrement de la facture…';
     this.loading = true;
-    const request = this.currentReceipt.id
-      ? this.receiptService.updateReceipt(
-          this.currentReceipt.id,
-          this.currentReceipt
-        )
-      : this.receiptService.saveReceipt(this.currentReceipt);
-
-    request.subscribe({
-      next: () => {
-        // Enregistre la transaction de dépense uniquement pour les nouvelles factures finalisées
-        if (
-          this.currentReceipt.status === 'COMPLETED' &&
-          this.groceryTotal > 0 &&
-          !this.isViewingPastReceipt
-        ) {
-          const currentUser = this.financeService
-            .householdMembers()
-            .find((m) => m.isCurrentUser);
-          if (currentUser) {
-            this.financeService
-              .addGroceryTransaction({
-                userId: currentUser.userId,
-                storeName: this.currentReceipt.storeName || 'Épicerie',
-                description: `Facture ${
-                  this.currentReceipt.storeName || 'Épicerie'
-                }`,
-                amount: this.groceryTotal,
-                transactionType: 'SPEND',
-                date: this.currentReceipt.date || new Date().toISOString(),
-              })
-              .subscribe();
-          }
-        }
+    const id = this.currentReceipt.id;
+    if (!id) {
+      this.loading = false;
+      this.messageService.add({ severity: 'error', summary: 'Brouillon introuvable' });
+      return;
+    }
+    this.receiptService.updateReceipt(id, this.currentReceipt).subscribe({
+      next: (saved) => {
+        if (saved.status === 'COMPLETED') this.financeService.loadFinanceData();
         this.releaseTrap();
         this.step = 1;
         this.isViewingPastReceipt = false;
@@ -737,7 +691,10 @@ export class ReceiptSplitterComponent implements OnInit, OnDestroy {
         this.messageService.add({
           severity: 'success',
           summary: 'Succès',
-          detail: successMessage,
+          detail: saved.status === 'COMPLETED' && saved.totals['grocery'] > 0
+            ? successMessage + ' Débit du fonds d’épicerie : ' +
+              saved.totals['grocery'].toLocaleString('fr-CA', { style: 'currency', currency: 'CAD' })
+            : successMessage,
         });
         this.loading = false;
       },

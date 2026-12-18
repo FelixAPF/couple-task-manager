@@ -62,7 +62,14 @@ export class ReceiptService {
     return this.http.get<Receipt[]>(this.baseUrl);
   }
 
+  deleteDraft(id: number): Observable<void> {
+    return this.http.delete<void>(this.baseUrl + '/' + id);
+  }
+
   updateReceipt(id: number, receipt: Receipt): Observable<Receipt> {
+    if (receipt.status === 'COMPLETED') {
+      return this.http.put<Receipt>(this.baseUrl + '/' + id + '/confirm', receipt);
+    }
     return this.http.put<Receipt>(`${this.baseUrl}/${id}`, receipt);
   }
 }

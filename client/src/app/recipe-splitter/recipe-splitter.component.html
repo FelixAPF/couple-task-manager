@@ -18,20 +18,7 @@
         <div class="font-extrabold text-base text-surface-900 dark:text-surface-50">
           {{ analysisStage }}
         </div>
-        <div class="text-xs text-surface-500 dark:text-surface-400 mt-1">
-          Temps écoulé : {{ analysisElapsedSeconds }} s · L’IA locale peut prendre 15 à 60 secondes selon la longueur du reçu.
-        </div>
       </div>
-      <p-button
-        type="button"
-        label="Annuler"
-        icon="pi pi-times"
-        severity="secondary"
-        [outlined]="true"
-        [rounded]="true"
-        size="small"
-        (onClick)="cancelAnalysis()">
-      </p-button>
     </div>
   }
 
@@ -84,10 +71,15 @@
           @for (r of pastReceipts; track r.id || $index) {
             <div class="flex justify-between items-center p-4 border border-surface-200 rounded-xl bg-surface-0 mb-3 shadow-sm transition-all hover:shadow-md">
               <div class="flex flex-col">
-                <span class="font-bold text-lg text-surface-800">{{r.date | date:'longDate'}}</span>
+                <span class="font-bold text-lg text-surface-800">{{ r.storeName || 'Reçu' }}</span>
+                <span class="text-xs text-surface-500">{{ r.date | date:'d MMM y, HH:mm' }}</span>
                 <span class="text-sm font-medium flex items-center gap-2 mt-1" [ngClass]="r.status === 'DRAFT' ? 'text-orange-500' : 'text-green-500'">
                   <i class="pi" [ngClass]="r.status === 'DRAFT' ? 'pi-clock' : 'pi-check-circle'"></i>
-                  {{ r.status === 'DRAFT' ? 'Brouillon en cours' : 'Terminé' }}
+                  @switch (r.analysisStatus) {
+                    @case ('PROCESSING') { Brouillon · Analyse en cours }
+                    @case ('FAILED') { Échec de l’analyse · Importez une nouvelle photo }
+                    @default { {{ r.status === 'DRAFT' ? 'Brouillon à vérifier' : 'Terminé' }} }
+                  }
                 </span>
               </div>
               <div class="flex items-center gap-4">
@@ -100,7 +92,10 @@
                   <p-button icon="pi pi-eye" (click)="viewReceipt(r)" pTooltip="Voir les détails" [rounded]="true" [outlined]="true" severity="info"></p-button>
                 }
                 @if (r.status === 'DRAFT') {
-                  <p-button icon="pi pi-pencil" (click)="resumeReceipt(r)" pTooltip="Reprendre la séparation" [rounded]="true" [outlined]="true" severity="warn"></p-button>
+                  @if (!r.analysisStatus || r.analysisStatus === 'READY') {
+                    <p-button icon="pi pi-pencil" (click)="resumeReceipt(r)" aria-label="Vérifier le brouillon" pTooltip="Vérifier le brouillon" [rounded]="true" [outlined]="true" severity="warn"></p-button>
+                  }
+                  <p-button icon="pi pi-trash" (click)="deleteDraft(r)" aria-label="Supprimer le brouillon" pTooltip="Supprimer le brouillon" [rounded]="true" [outlined]="true" severity="danger"></p-button>
                 }
               </div>
             </div>
@@ -430,7 +425,7 @@
         </p-button>
         @if (!isViewingPastReceipt) {
           <p-button
-            label="Enregistrer la facture"
+            label="Confirmer la facture"
             icon="pi pi-check"
             (click)="saveReceipt()">
           </p-button>

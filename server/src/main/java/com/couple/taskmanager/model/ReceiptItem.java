@@ -18,7 +18,12 @@ public class ReceiptItem {
     private String assignmentType;
 
     @ManyToOne
+    @JsonIgnore
     private CTMUser assignee;
+
+    // Splitters can also be temporary guests without a user account.
+    @Column(name = "splitter_id")
+    private Long assigneeId;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "receipt_id")

@@ -31,6 +31,7 @@ export class LoadingInterceptor implements HttpInterceptor {
        request.url.includes('travel') || 
        request.url.includes('finance') || 
        request.url.includes('notifications/unread-count') ||
+       (request.method === 'GET' && request.url.endsWith('api/receipts')) ||
        request.url.includes('api/receipts/analyze') ||
        request.url.includes('api/receipts/ai-health')) { 
       

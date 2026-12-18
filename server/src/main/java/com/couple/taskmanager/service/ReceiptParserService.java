@@ -86,7 +86,11 @@ public class ReceiptParserService {
         return ollamaClientService.checkHealth();
     }
 
-    public String startAsyncAnalysis(MultipartFile file, Long householdId) throws IOException {
+    @Autowired
+    private ReceiptDraftService drafts;
+
+    public String startAsyncAnalysis(MultipartFile file, com.couple.taskmanager.model.Household household) throws IOException {
+        Long householdId = household.getId();
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Le fichier image du reçu est vide.");
         }
@@ -97,6 +101,7 @@ public class ReceiptParserService {
         String jobId = UUID.randomUUID().toString();
         long now = System.currentTimeMillis();
         ReceiptAnalysisJob job = new ReceiptAnalysisJob(jobId, householdId, now);
+        Long draftId = drafts.begin(household);
         jobs.put(jobId, job);
 
         try {
@@ -107,16 +112,19 @@ public class ReceiptParserService {
 
                     job.setStage("Lecture de chaque ligne du reçu par l'IA...");
                     ParsedReceiptDto result = parseReceiptBytesWithProgress(optimizedBytes, job);
+                    drafts.finish(draftId, householdId, result);
                     job.complete(result);
                 } catch (Exception e) {
                     String msg = e.getMessage() != null && !e.getMessage().isBlank()
                             ? e.getMessage()
                             : "Erreur lors de l'analyse du reçu par l'IA locale.";
                     job.fail(msg);
+                    drafts.finish(draftId, householdId, null);
                 }
             });
         } catch (RejectedExecutionException e) {
             jobs.remove(jobId);
+            drafts.finish(draftId, householdId, null);
             throw new IllegalStateException("La file d’analyse des reçus est pleine.", e);
         }
 

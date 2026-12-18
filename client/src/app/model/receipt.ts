@@ -14,5 +14,9 @@ export interface Receipt {
   items: ReceiptItem[];
   totals: Record<string, number>;
   status?: 'DRAFT' | 'COMPLETED';
-  householdId?: number; // <--- ADD THIS LINE
+  householdId?: number;
+  analysisStatus?: 'PROCESSING' | 'READY' | 'FAILED' | null;
+  receiptTax?: number | null;
+  expectedSubtotal?: number | null;
+  expectedItemCount?: number | null;
 }

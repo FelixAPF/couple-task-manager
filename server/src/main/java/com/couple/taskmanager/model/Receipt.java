@@ -20,7 +20,10 @@ public class Receipt {
     private String storeName;
     private Double groceryTotal;
 
-    // 1. NEW: Store the Draft/Completed status
+    private String analysisStatus;
+    private Double receiptTax;
+    private Double expectedSubtotal;
+    private Integer expectedItemCount;
     private String status;
 
     // 2. NEW: Store the calculated totals in a connected database table
@@ -36,6 +39,6 @@ public class Receipt {
     private Household household;
 
     @OneToMany(mappedBy = "receipt", cascade = CascadeType.ALL, orphanRemoval = true)
-    private List<ReceiptItem> items;
+    private List<ReceiptItem> items = new java.util.ArrayList<>();
 
 }

@@ -18,7 +18,7 @@
           {{ 'register.register' | translate }}
         </h1>
         <p class="text-sm text-surface-500 dark:text-surface-400 mt-1.5 m-0">
-          {{ currentLang === 'en' ? 'Create your profile and join or start a household' : 'Créez votre profil pour rejoindre ou créer un foyer' }}
+          {{ currentLang === 'en' ? 'Use your invitation to set up your profile' : 'Utilisez votre invitation pour créer votre profil' }}
         </p>
       </div>
 
@@ -177,14 +177,15 @@
                 <input
                   pInputText
                   id="householdToken"
-                  type="text"
+                  type="password"
+                  autocomplete="off"
                   formControlName="householdToken"
                   [placeholder]="'register.placeholder.please-enter-token' | translate"
                   class="w-full !rounded-2xl !py-2.5"
                   [ngClass]="{'ng-invalid ng-dirty': householdToken?.invalid && (householdToken?.dirty || householdToken?.touched)}"
                   aria-describedby="householdToken-error" />
               </p-iconfield>
-              @if (householdToken?.invalid && (householdToken?.dirty || householdToken?.touched) && !createNewHousehold?.value) {
+              @if (householdToken?.invalid && (householdToken?.dirty || householdToken?.touched)) {
                 <small id="householdToken-error" class="text-red-500 dark:text-red-400 text-xs font-medium pl-1">
                   @if (householdToken?.errors?.['required']) {
                     <span>{{ 'register.household-token-required' | translate }}</span>
@@ -192,9 +193,7 @@
                 </small>
               }
             </div>
-          }
-
-          @if (createNewHousehold?.value) {
+          } @else {
             <div class="flex flex-col gap-1.5">
               <label for="newHouseholdName" class="text-xs font-bold uppercase tracking-wider text-surface-600 dark:text-surface-300">
                 {{ 'register.household-name' | translate }}

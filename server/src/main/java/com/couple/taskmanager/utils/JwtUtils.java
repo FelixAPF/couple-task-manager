@@ -2,8 +2,6 @@ package com.couple.taskmanager.utils;
 
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.io.Decoders;
-import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
@@ -16,13 +14,23 @@ import java.util.function.Function;
 
 @Component
 public class JwtUtils {
-    private final String secretKey;
+    private final SecretKey signingKey;
     private final long jwtExpiration; // Read from properties
 
     public JwtUtils(
             @Value("${app.jwt.secret}") String secretKey,
             @Value("${app.jwt.expiration-ms}") long jwtExpiration) {
-        this.secretKey = secretKey;
+        byte[] decoded;
+        try {
+            decoded = java.util.Base64.getDecoder().decode(secretKey.strip());
+        } catch (IllegalArgumentException invalid) {
+            throw new IllegalArgumentException("JWT_SECRET must be valid Base64");
+        }
+        if (decoded.length < 32 || java.util.stream.IntStream.range(0, decoded.length).allMatch(i -> decoded[i] == decoded[0])
+                || jwtExpiration <= 0) {
+            throw new IllegalArgumentException("Require a 256-bit or longer JWT_SECRET and positive JWT lifetime");
+        }
+        signingKey = new javax.crypto.spec.SecretKeySpec(decoded, "HmacSHA256");
         this.jwtExpiration = jwtExpiration;
     }
 
@@ -41,11 +49,16 @@ public class JwtUtils {
     }
 
     private Claims extractAllClaims(String token) {
-        return Jwts.parser()
-                .verifyWith(getSignKey())
+        var signed = Jwts.parser()
+                .verifyWith(signingKey)
                 .build()
-                .parseSignedClaims(token)
-                .getPayload();
+                .parseSignedClaims(token);
+        Claims claims = signed.getPayload();
+        if (!Jwts.SIG.HS256.getId().equals(signed.getHeader().getAlgorithm())
+                || claims.getExpiration() == null || claims.getSubject() == null) {
+            throw new io.jsonwebtoken.JwtException("Invalid access token");
+        }
+        return claims;
     }
 
     private Boolean isTokenExpired(String token) {
@@ -70,12 +83,7 @@ public class JwtUtils {
                 .subject(userName)
                 .issuedAt(new Date(System.currentTimeMillis()))
                 .expiration(new Date(System.currentTimeMillis() + jwtExpiration))
-                .signWith(getSignKey(), Jwts.SIG.HS256)
+                .signWith(signingKey, Jwts.SIG.HS256)
                 .compact();
-    }
-
-    private SecretKey getSignKey() {
-        byte[] keyBytes = Decoders.BASE64.decode(this.secretKey);
-        return Keys.hmacShaKeyFor(keyBytes);
     }
 }

@@ -3,6 +3,7 @@ export default {
   oxc: { decorator: { legacy: true } },
   test: {
     include: [
+      'src/app/shared/pipes/private-image.pipe.spec.ts',
       'src/app/blindbox/reveal/effect-library.spec.ts',
       'src/app/blindbox/pokedex/pack-opening.spec.ts',
       'src/app/utils/blindbox-tier.utils.spec.ts',

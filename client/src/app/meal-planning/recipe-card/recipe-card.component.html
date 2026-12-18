@@ -8,7 +8,7 @@
       }
       @if (recipe.imageUrl) {
         <img
-          [src]="recipe.imageUrl | thumbUrl:400"
+          [attr.src]="(recipe.imageUrl | thumbUrl:400 | privateImage | async)"
           [alt]="recipe.name"
           loading="lazy"
           decoding="async"

@@ -25,13 +25,18 @@ import java.util.*;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
 @Service
 public class ReceiptParserService {
 
     private static final int MAX_IMAGE_WIDTH = 1600;
     private static final int MAX_IMAGE_HEIGHT = 3200;
+    private static final int MAX_UPLOAD_BYTES = 12 * 1024 * 1024;
+    private static final long MAX_UPLOAD_PIXELS = 40_000_000L;
     private static final float JPEG_QUALITY = 0.92f;
     private static final long JOB_TTL_MS = 30 * 60 * 1000L;
 
@@ -46,7 +51,8 @@ public class ReceiptParserService {
             .configure(com.fasterxml.jackson.core.JsonParser.Feature.ALLOW_COMMENTS, true)
             .configure(com.fasterxml.jackson.core.JsonParser.Feature.ALLOW_UNQUOTED_CONTROL_CHARS, true);
 
-    private final ExecutorService executor = Executors.newFixedThreadPool(2, r -> {
+    private final ExecutorService executor = new ThreadPoolExecutor(2, 2, 0, TimeUnit.SECONDS,
+            new ArrayBlockingQueue<>(16), r -> {
         Thread t = new Thread(r, "receipt-ai-worker");
         t.setDaemon(true);
         return t;
@@ -84,6 +90,7 @@ public class ReceiptParserService {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Le fichier image du reçu est vide.");
         }
+        checkUploadSize(file);
         cleanupExpiredJobs();
 
         byte[] rawBytes = file.getBytes();
@@ -92,21 +99,26 @@ public class ReceiptParserService {
         ReceiptAnalysisJob job = new ReceiptAnalysisJob(jobId, householdId, now);
         jobs.put(jobId, job);
 
-        executor.submit(() -> {
-            try {
-                job.setStage("Préparation de l'image...");
-                byte[] optimizedBytes = optimizeImageBytes(rawBytes);
+        try {
+            executor.submit(() -> {
+                try {
+                    job.setStage("Préparation de l'image...");
+                    byte[] optimizedBytes = optimizeImageBytes(rawBytes);
 
-                job.setStage("Lecture de chaque ligne du reçu par l'IA...");
-                ParsedReceiptDto result = parseReceiptBytesWithProgress(optimizedBytes, job);
-                job.complete(result);
-            } catch (Exception e) {
-                String msg = e.getMessage() != null && !e.getMessage().isBlank()
-                        ? e.getMessage()
-                        : "Erreur lors de l'analyse du reçu par l'IA locale.";
-                job.fail(msg);
-            }
-        });
+                    job.setStage("Lecture de chaque ligne du reçu par l'IA...");
+                    ParsedReceiptDto result = parseReceiptBytesWithProgress(optimizedBytes, job);
+                    job.complete(result);
+                } catch (Exception e) {
+                    String msg = e.getMessage() != null && !e.getMessage().isBlank()
+                            ? e.getMessage()
+                            : "Erreur lors de l'analyse du reçu par l'IA locale.";
+                    job.fail(msg);
+                }
+            });
+        } catch (RejectedExecutionException e) {
+            jobs.remove(jobId);
+            throw new IllegalStateException("La file d’analyse des reçus est pleine.", e);
+        }
 
         return jobId;
     }
@@ -126,6 +138,7 @@ public class ReceiptParserService {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Le fichier image du reçu est vide.");
         }
+        checkUploadSize(file);
         byte[] optimizedBytes = optimizeImageBytes(file.getBytes());
         return parseReceiptBytes(optimizedBytes);
     }
@@ -387,7 +400,7 @@ public class ReceiptParserService {
     }
 
     protected ParsedReceiptDto parseJsonTolerantly(String rawJson) {
-        if (rawJson == null || rawJson.isBlank()) {
+        if (rawJson == null || rawJson.isBlank() || rawJson.length() > 128_000) {
             throw new RuntimeException("L'IA locale a retourné une réponse vide.");
         }
         try {
@@ -401,21 +414,18 @@ public class ReceiptParserService {
                     // Fall through to structured error
                 }
             }
-            System.err.println("==== OLLAMA RECEIPT PARSING ERROR ====");
-            System.err.println("Clean JSON: " + rawJson);
-            primaryErr.printStackTrace();
             throw new RuntimeException("L'IA locale n'a pas pu structurer le reçu en JSON valide.");
         }
     }
 
     private ParsedReceiptDto mapJsonTree(JsonNode root) {
-        if (root == null || root.isMissingNode()) {
+        if (root == null || !root.isObject()) {
             throw new RuntimeException("Réponse JSON invalide de l'IA locale.");
         }
 
         ParsedReceiptDto dto = new ParsedReceiptDto();
         String store = root.path("storeName").asText("").trim();
-        dto.setStoreName(store.isEmpty() ? "Magasin" : store);
+        dto.setStoreName(store.isEmpty() ? "Magasin" : limitReceiptText(store));
         dto.setTotalReceiptTaxes(parseFlexibleDouble(root.path("totalReceiptTaxes"), 0.0));
 
         Double subtotal = root.has("subtotalBeforeTaxes") && !root.path("subtotalBeforeTaxes").isNull()
@@ -425,17 +435,18 @@ public class ReceiptParserService {
 
         if (root.has("receiptReportedItemCount") && !root.path("receiptReportedItemCount").isNull()) {
             int cnt = (int) Math.round(parseFlexibleDouble(root.path("receiptReportedItemCount"), 0.0));
-            dto.setReceiptReportedItemCount(cnt > 0 ? cnt : null);
+            dto.setReceiptReportedItemCount(cnt > 0 && cnt <= 250 ? cnt : null);
         }
 
         List<ReceiptItem> items = new ArrayList<>();
         JsonNode itemsNode = root.path("items");
         if (itemsNode.isArray()) {
+            if (itemsNode.size() > 250) throw new IllegalArgumentException("Trop d’articles détectés.");
             for (JsonNode n : itemsNode) {
                 String name = n.path("name").asText("").trim();
                 if (name.isEmpty()) continue;
                 ReceiptItem item = new ReceiptItem();
-                item.setName(name);
+                item.setName(limitReceiptText(name));
                 item.setPrice(parseFlexibleDouble(n.path("price"), 0.0));
                 item.setTaxable(parseFlexibleBoolean(n.path("taxable")));
                 items.add(item);
@@ -461,7 +472,7 @@ public class ReceiptParserService {
 
     private double parseFlexibleDouble(JsonNode node, double fallback) {
         if (node == null || node.isMissingNode() || node.isNull()) return fallback;
-        if (node.isNumber()) return node.asDouble();
+        if (node.isNumber()) return limitReceiptAmount(node.asDouble(), fallback);
         String raw = node.asText("").trim().replace(",", ".");
         boolean trailingMinus = raw.endsWith("-");
         String cleaned = raw.replaceAll("[^0-9.-]", "");
@@ -472,9 +483,23 @@ public class ReceiptParserService {
         }
         if (cleaned.isEmpty() || "-".equals(cleaned) || ".".equals(cleaned)) return fallback;
         try {
-            return Double.parseDouble(cleaned);
+            return limitReceiptAmount(Double.parseDouble(cleaned), fallback);
         } catch (NumberFormatException e) {
             return fallback;
+        }
+    }
+
+    private double limitReceiptAmount(double amount, double fallback) {
+        return Double.isFinite(amount) && Math.abs(amount) <= 100_000 ? amount : fallback;
+    }
+
+    private String limitReceiptText(String value) {
+        return value.substring(0, Math.min(value.length(), 255));
+    }
+
+    private void checkUploadSize(MultipartFile file) {
+        if (file.getSize() > MAX_UPLOAD_BYTES) {
+            throw new IllegalArgumentException("Le fichier image du reçu est trop volumineux.");
         }
     }
 
@@ -490,10 +515,19 @@ public class ReceiptParserService {
      * so small dense receipt text stays legible while bounding total image size.
      */
     protected byte[] optimizeImageBytes(byte[] rawBytes) {
-        try {
-            BufferedImage original = ImageIO.read(new ByteArrayInputStream(rawBytes));
-            if (original == null) {
-                return rawBytes;
+        try (var input = new javax.imageio.stream.MemoryCacheImageInputStream(new ByteArrayInputStream(rawBytes))) {
+            var readers = ImageIO.getImageReaders(input);
+            if (!readers.hasNext()) return rawBytes;
+            var reader = readers.next();
+            BufferedImage original;
+            try {
+                reader.setInput(input, true, true);
+                if ((long) reader.getWidth(0) * reader.getHeight(0) > MAX_UPLOAD_PIXELS) {
+                    throw new IllegalArgumentException("L’image du reçu comporte trop de pixels.");
+                }
+                original = reader.read(0);
+            } finally {
+                reader.dispose();
             }
             int w = original.getWidth();
             int h = original.getHeight();
@@ -532,6 +566,8 @@ public class ReceiptParserService {
                 ImageIO.write(resized, "jpg", out);
             }
             return out.toByteArray();
+        } catch (IllegalArgumentException e) {
+            throw e;
         } catch (Exception e) {
             return rawBytes;
         }

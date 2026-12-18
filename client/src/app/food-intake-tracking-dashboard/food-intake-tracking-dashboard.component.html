@@ -12,7 +12,7 @@
             <div class="w-6"></div> <h3 class="text-center text-sm uppercase tracking-wider font-bold text-primary-600 dark:text-primary-300">
             {{ selectedDay ? selectedDay.formattedDate : "Aujourd'hui" }}
           </h3>
-          <img [src]="selectedMember.imageUrl || 'assets/placeholder.jpg'" class="w-6 h-6 rounded-full object-cover shadow-sm border border-surface-200" [title]="selectedMember.name">
+          <img [attr.src]="(selectedMember.imageUrl || 'assets/placeholder.jpg' | privateImage | async) ?? 'assets/placeholder.jpg'" class="w-6 h-6 rounded-full object-cover shadow-sm border border-surface-200" [title]="selectedMember.name">
         </div>
       </ng-template>
       <div class="p-4 flex flex-col gap-4">
@@ -132,7 +132,7 @@
                       <div (click)="openEditMealDialog(meal)" class="flex items-start gap-3 p-2 -mx-2 rounded-lg hover:bg-surface-50 dark:hover:bg-surface-700 transition-colors cursor-pointer group/card">
                         @if (meal.imageUrl) {
                           <div class="relative w-10 h-10 rounded-md overflow-hidden shadow-sm flex-shrink-0 group/img" (click)="openImageViewer(meal.imageUrl, $event)" [pTooltip]="'Agrandir'" tooltipPosition="top">
-                            <img [src]="meal.imageUrl" class="w-full h-full object-cover" alt="Meal">
+                            <img [attr.src]="(meal.imageUrl | privateImage | async)" class="w-full h-full object-cover" alt="Meal">
                             <div class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover/img:opacity-100 transition-opacity">
                               <i class="pi pi-search-plus text-white text-[12px]"></i>
                             </div>
@@ -192,7 +192,7 @@
       }
 
       @if (editingMeal.imageUrl) {
-        <img [src]="editingMeal.imageUrl" class="w-full h-full object-cover" alt="Meal preview">
+        <img [attr.src]="(editingMeal.imageUrl | privateImage | async)" class="w-full h-full object-cover" alt="Meal preview">
         <div class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover/upload:opacity-100 transition-opacity">
           <span class="text-white font-medium flex items-center gap-2"><i class="pi pi-sync"></i> Changer l'image</span>
         </div>
@@ -327,6 +327,6 @@
 <p-dialog [(visible)]="displayImageViewer" [modal]="true" [dismissableMask]="true" [showHeader]="false" [style]="{width: '95vw', maxWidth: '800px', margin: '0'}" contentStyleClass="!p-0 !bg-transparent !overflow-hidden">
   <div class="relative flex justify-center items-center p-2 rounded-xl bg-surface-900/90 backdrop-blur-sm">
     <p-button icon="pi pi-times" (click)="displayImageViewer = false" [rounded]="true" severity="secondary" [text]="true" styleClass="!text-white absolute top-2 right-2 z-10 hover:bg-white/20"></p-button>
-    <img [src]="viewerImageUrl" class="max-w-full max-h-[85vh] object-contain rounded-lg shadow-2xl" alt="Full size preview">
+    <img [attr.src]="(viewerImageUrl | privateImage | async)" class="max-w-full max-h-[85vh] object-contain rounded-lg shadow-2xl" alt="Full size preview">
   </div>
 </p-dialog>

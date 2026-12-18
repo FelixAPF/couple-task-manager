@@ -11,10 +11,10 @@ export class FileService {
 
   constructor(private http: HttpClient) { }
 
-  postFile(file: any) {
+  postFile(file: File, catalog = false) {
     const formData = new FormData();
     formData.append('file', file);
   
-    return this.http.post<any>(this.baseUrl, formData);
+    return this.http.post<any>(catalog ? this.baseUrl + '/catalog' : this.baseUrl, formData);
   }
 }

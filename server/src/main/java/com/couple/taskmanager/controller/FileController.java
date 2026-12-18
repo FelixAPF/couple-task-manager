@@ -1,104 +1,106 @@
 package com.couple.taskmanager.controller;
 
 import com.couple.taskmanager.exception.StorageFileNotFoundException;
-import com.couple.taskmanager.service.HouseholdService;
+import com.couple.taskmanager.model.CTMUser;
+import com.couple.taskmanager.repository.CTMUserRepository;
 import com.couple.taskmanager.service.IFileService;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.Resource;
 import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.MediaTypeFactory;
 import org.springframework.http.ResponseEntity;
-import org.springframework.ui.Model;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
-import org.springframework.web.servlet.mvc.method.annotation.MvcUriComponentsBuilder;
 
-import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
+import java.util.Set;
 
 @RestController
 @RequestMapping("/files")
 public class FileController {
+    private static final Set<String> INLINE_IMAGE_TYPES = Set.of(
+            "image/png", "image/jpeg", "image/gif", "image/webp", "image/bmp", "image/avif");
     private final IFileService storageService;
+    private final CTMUserRepository users;
 
     @Value("${app.base-url}")
     private String baseUrl;
 
-    @Autowired
-    HouseholdService householdService;
-
-    @Autowired
-    public FileController(IFileService storageService) {
+    public FileController(IFileService storageService, CTMUserRepository users) {
         this.storageService = storageService;
+        this.users = users;
     }
 
-    @GetMapping
-    public String listUploadedFiles(Model model) throws IOException {
-        model.addAttribute("files", storageService.loadAll().map(
-                        path -> MvcUriComponentsBuilder.fromMethodName(FileController.class,
-                                "serveFile", path.getFileName().toString(), (Integer) null).build().toUri().toString())
-                .toList());
-
-        return "uploadForm";
+    @GetMapping("/{filename}")
+    public ResponseEntity<Resource> serveFile(@PathVariable String filename,
+                                               @RequestParam(value = "w", required = false) Integer width) {
+        return imageResponse(storageService.loadImage(filename, width, false));
     }
 
-    @GetMapping("/{filename:.+}")
-    @ResponseBody
-    public ResponseEntity<Resource> serveFile(
-            @PathVariable String filename,
-            @RequestParam(value = "w", required = false) Integer width) {
+    @GetMapping("/catalog/{filename}")
+    public ResponseEntity<Resource> serveCatalogFile(@PathVariable String filename,
+                                                      @RequestParam(value = "w", required = false) Integer width) {
+        return imageResponse(storageService.loadImage(filename, width, true));
+    }
 
-        Resource file = (width != null && width > 0)
-                ? storageService.loadAsThumbnailResource(filename, width)
-                : storageService.loadAsResource(filename);
-
-        if (file == null) {
-            return ResponseEntity.notFound().build();
-        }
-
-        MediaType mediaType = MediaTypeFactory.getMediaType(file)
-                .orElse(MediaType.APPLICATION_OCTET_STREAM);
-
+    private ResponseEntity<Resource> imageResponse(Resource file) {
+        MediaType mediaType = MediaTypeFactory.getMediaType(file).orElse(MediaType.APPLICATION_OCTET_STREAM);
+        boolean inline = INLINE_IMAGE_TYPES.contains(mediaType.toString());
+        ContentDisposition disposition = (inline ? ContentDisposition.inline() : ContentDisposition.attachment())
+                .filename(file.getFilename(), StandardCharsets.UTF_8)
+                .build();
         return ResponseEntity.ok()
-                .contentType(mediaType)
-                .cacheControl(CacheControl.maxAge(365, TimeUnit.DAYS).cachePublic().immutable())
-                .header(HttpHeaders.PRAGMA, "")
-                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + file.getFilename() + "\"")
+                .contentType(inline ? mediaType : MediaType.APPLICATION_OCTET_STREAM)
+                .cacheControl(CacheControl.noStore().cachePrivate())
+                .header("X-Content-Type-Options", "nosniff")
+                .header("Content-Security-Policy", "default-src 'none'; sandbox")
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
                 .body(file);
     }
 
     @PostMapping
-    public ResponseEntity<?> handleFileUpload(@RequestParam("file") MultipartFile file) {
-        String fileName = storageService.store(file);
-        String fileUrl = baseUrl + "/files/" + fileName;
+    public Map<String, String> handleFileUpload(@RequestParam("file") MultipartFile file) {
+        String filename = storageService.store(file);
+        return uploadResponse(filename, "/files/");
+    }
 
-        return ResponseEntity.ok().body(Map.of(
-                "fileName", fileName,
-                "url", fileUrl,
-                "message", "Upload successful"
-        ));
+    @PostMapping("/catalog")
+    @PreAuthorize("hasRole('ADMIN')")
+    public Map<String, String> handleCatalogImageUpload(@RequestParam("file") MultipartFile file) {
+        String filename = storageService.storeCatalogImage(file);
+        return uploadResponse(filename, "/files/catalog/");
     }
 
     @PostMapping("/household/{memberId}/image")
-    public ResponseEntity<?> handleHouseholdImageUpload(
-            @RequestParam("file") MultipartFile file,
-            @PathVariable("memberId") Long memberId) {
-        String fileName = storageService.store(file);
-        String imageUrl = baseUrl + "/files/" + fileName;
-        householdService.setHouseholdMemberImage(memberId, imageUrl);
+    public Map<String, String> handleHouseholdImageUpload(
+            @RequestParam("file") MultipartFile file, @PathVariable Long memberId,
+            @AuthenticationPrincipal CTMUser principal) {
+        if (principal == null || principal.getHousehold() == null) {
+            throw new StorageFileNotFoundException("Household member not found.");
+        }
+        Long householdId = principal.getHousehold().getId();
+        users.findByIdAndHouseholdId(memberId, householdId)
+                .orElseThrow(() -> new StorageFileNotFoundException("Household member not found."));
+        String filename = storageService.store(file);
+        Map<String, String> response = uploadResponse(filename, "/files/");
+        if (users.updateHouseholdMemberImage(memberId, householdId, response.get("url")) == 0) {
+            throw new StorageFileNotFoundException("Household member not found.");
+        }
+        return response;
+    }
 
-        return ResponseEntity.ok().body(Map.of(
-                "message", "Upload successful",
-                "url", imageUrl
-        ));
+    private Map<String, String> uploadResponse(String filename, String path) {
+        return Map.of("fileName", filename, "url", baseUrl + path + filename, "message", "Upload successful");
     }
 
     @ExceptionHandler(StorageFileNotFoundException.class)
-    public ResponseEntity<?> handleStorageFileNotFound(StorageFileNotFoundException exc) {
-        return ResponseEntity.notFound().build();
+    public ResponseEntity<?> handleStorageFileNotFound() {
+        return ResponseEntity.notFound().cacheControl(CacheControl.noStore()).build();
     }
 }

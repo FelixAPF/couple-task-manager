@@ -1,0 +1,42 @@
+import '@angular/compiler';
+import { HttpClient, HttpRequest, HttpResponse } from '@angular/common/http';
+import { Injector, runInInjectionContext } from '@angular/core';
+import { of } from 'rxjs';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { environment } from '../../environment';
+import { AuthInterceptor } from '../../interceptors/auth.interceptor';
+import { AuthService } from '../../service/auth.service';
+import { PrivateImagePipe } from './private-image.pipe';
+
+beforeEach(() => vi.stubGlobal('document', { baseURI: 'https://app.example/' }));
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+it('loads private images with a fresh URL and releases the blob after navigation', () => {
+  const get = vi.fn(() => of(new Blob(['image'], { type: 'image/png' })));
+  const injector = Injector.create({ providers: [{ provide: HttpClient, useValue: { get } }] });
+  const pipe = runInInjectionContext(injector, () => new PrivateImagePipe());
+  const revoke = vi.spyOn(URL, 'revokeObjectURL');
+  const image = environment.apiUrl + 'files/photo.png?w=200';
+  let displayed = '';
+  const sub = pipe.transform(image).subscribe(url => displayed = url ?? '');
+  expect(get).toHaveBeenCalledWith(image + '&private=1', expect.objectContaining({ responseType: 'blob' }));
+  expect(displayed.startsWith('blob:')).toBe(true);
+  sub.unsubscribe();
+  expect(revoke).toHaveBeenCalledWith(displayed);
+  pipe.transform('https://images.example/photo.png').subscribe();
+  expect(get).toHaveBeenCalledTimes(1);
+});
+
+it('sends bearer credentials only to protected requests on the configured API origin', () => {
+  const injector = Injector.create({ providers: [{ provide: AuthService, useValue: { getToken: () => 'test' } }] });
+  const interceptor = runInInjectionContext(injector, () => new AuthInterceptor());
+  const handle = vi.fn((request: HttpRequest<unknown>) => of(new HttpResponse()));
+  for (const url of [environment.apiUrl + 'files/a.png', environment.apiUrl + 'auth/login',
+    'https://example.org/files/a.png', environment.apiUrl.replace(/\/$/, '.example/') + 'files/a.png']) {
+    interceptor.intercept(new HttpRequest('GET', url), { handle }).subscribe();
+  }
+  expect(handle.mock.calls.map(([req]) => req.headers.get('Authorization'))).toEqual(['Bearer test', null, null, null]);
+});

@@ -1,3 +1,4 @@
+import { PrivateImagePipe } from '../pipes/private-image.pipe';
 import {
   Component,
   EventEmitter,
@@ -15,7 +16,7 @@ import { CommonModule } from '@angular/common';
 
 @Component({
   selector: 'app-household-member-selector',
-  imports: [CommonModule],
+  imports: [PrivateImagePipe, CommonModule],
   templateUrl: './household-member-selector.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrl: './household-member-selector.component.css',

@@ -42,6 +42,7 @@
           },
           "configurations": {
             "production": {
+              "sourceMap": false,
               "fileReplacements": [
                 {
                   "replace": "src/app/environment.ts",

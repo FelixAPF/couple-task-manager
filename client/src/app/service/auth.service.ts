@@ -162,8 +162,8 @@ export class AuthService {
     return this.refreshInFlight$;
   }
 
-  register(registerRequest: RegisterRequest): Observable<RegisterRequest> {
-    return this.http.post<RegisterRequest>(
+  register(registerRequest: RegisterRequest): Observable<void> {
+    return this.http.post<void>(
       `${this.baseUrl}/register`,
       registerRequest
     );

@@ -47,6 +47,7 @@ public class ToDoListService implements IGenericService<ToDoItem, ToDoItemDto>{
 
     @Override
     public ToDoItemDto update(Long id, ToDoItem toDoItem, CTMUser user) {
+        HouseholdCost.validate(toDoItem.getCost());
         if(!user.getHousehold().getEnableToDoList()){
             throw new IllegalArgumentException("To do list has not been enabled for household " + user.getHousehold().getName());
         }
@@ -77,6 +78,8 @@ public class ToDoListService implements IGenericService<ToDoItem, ToDoItemDto>{
 
     @Override
     public ToDoItemDto create(ToDoItem toDoItem, CTMUser user) {
+        HouseholdCost.validate(toDoItem.getCost());
+        toDoItem.setId(null);
         Household household = householdRepository.findById(user.getHousehold().getId()).orElseThrow(NoSuchElementException::new);
         if(!household.getEnableToDoList()){
             throw new IllegalArgumentException("To do list has not been enabled for household " + user.getHousehold().getName());

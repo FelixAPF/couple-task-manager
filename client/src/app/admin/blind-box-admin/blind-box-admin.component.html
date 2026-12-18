@@ -64,7 +64,7 @@
               <span class="art">
                 <i class="pi pi-clone"></i>
                 @if (col.bannerUrl) {
-                  <img loading="lazy" [src]="col.bannerUrl" alt="" (error)="$any($event.target).hidden=true" (load)="$any($event.target).hidden=false">
+                  <img loading="lazy" [attr.src]="(col.bannerUrl | privateImage | async)" alt="" (error)="$any($event.target).hidden=true" (load)="$any($event.target).hidden=false">
                 }
                 <span class="status" [class.live]="col.active">{{ col.active ? 'Active' : 'Inactive' }}</span>
               </span>
@@ -112,7 +112,7 @@
             <button class="portrait" [style.border-color]="item.rarity?.borderColor" [attr.aria-label]="'Aperçu de ' + item.name" (click)="openPreview(item)">
               <i class="pi pi-image"></i>
               @if (item.imageUrl) {
-                <img loading="lazy" draggable="false" [src]="item.imageUrl" alt="" (error)="$any($event.target).hidden=true" (load)="$any($event.target).hidden=false">
+                <img loading="lazy" draggable="false" [attr.src]="(item.imageUrl | privateImage | async)" alt="" (error)="$any($event.target).hidden=true" (load)="$any($event.target).hidden=false">
               }
               <span>#{{ item.itemNumber | number:'3.0-0' }}</span><i class="pi pi-eye"></i>
             </button>
@@ -278,7 +278,7 @@
         <input pInputText [(ngModel)]="editingCollection.bannerUrl" placeholder="Ou URL d'image..." class="min-w-0 flex-grow !rounded-2xl text-xs" />
       </div>
       @if (editingCollection.bannerUrl) {
-        <img [src]="editingCollection.bannerUrl" class="image-preview mt-2">
+        <img [attr.src]="(editingCollection.bannerUrl | privateImage | async)" class="image-preview mt-2">
       }
     </div>
 
@@ -373,7 +373,7 @@
             (click)="openPreview(editingItem)"
             pTooltip="Cliquer pour voir le rendu avec effets"
             tooltipPosition="bottom">
-            <img [src]="editingItem.imageUrl" class="image-preview item-preview mt-2">
+            <img [attr.src]="(editingItem.imageUrl | privateImage | async)" class="image-preview item-preview mt-2">
             <div class="preview-test-tag">
               <i class="pi pi-sparkles"></i> Tester le tirage dans cette collection
             </div>
@@ -484,7 +484,7 @@
           <div class="fx-card">
             <div class="fx-art">
               @if (demoImage) {
-                <img [src]="demoImage" alt="" (error)="demoImage = ''">
+                <img [attr.src]="(demoImage | privateImage | async)" alt="" (error)="demoImage = ''">
               } @else {
                 <div class="fx-landscape" aria-hidden="true"></div>
               }

@@ -289,7 +289,7 @@
                       class="member-pill"
                       [class.active]="viewingUserId === member.id"
                       (click)="switchMemberView(member.id)">
-                      <img [src]="member.imageUrl || 'assets/placeholder.jpg'" [alt]="member.name" class="member-avatar">
+                      <img [attr.src]="(member.imageUrl || 'assets/placeholder.jpg' | privateImage | async) ?? 'assets/placeholder.jpg'" [alt]="member.name" class="member-avatar">
                       <span class="member-name">{{ isCurrentMember(member.id) ? 'Mon Registre' : member.name }}</span>
                       @if (!isCurrentMember(member.id)) {
                         <i class="pi pi-eye member-icon"></i>
@@ -398,7 +398,7 @@
                       }
                       <div class="s-card-art">
                         @if (card.unlocked && card.imageUrl) {
-                          <img [src]="card.imageUrl" [alt]="card.name">
+                          <img [attr.src]="(card.imageUrl | privateImage | async)" [alt]="card.name">
                         }
                         @if (!card.unlocked) {
                           <div class="s-card-locked">
@@ -664,7 +664,7 @@
                               </div>
                               <span class="s-card-number">N&deg;{{ (revealResult.item.itemNumber || 1).toString().padStart(3, '0') }}</span>
                               <div class="s-card-art">
-                                <img [src]="revealResult.item.imageUrl || 'assets/placeholder.jpg'" [alt]="revealResult.item.name">
+                                <img [attr.src]="(revealResult.item.imageUrl || 'assets/placeholder.jpg' | privateImage | async) ?? 'assets/placeholder.jpg'" [alt]="revealResult.item.name">
                                 <span class="s-card-badge" [style.backgroundColor]="revealResult.item.rarity?.badgeColor">
                                   {{ revealResult.item.rarity?.name }}
                                 </span>
@@ -745,7 +745,7 @@
                       class="forge-dup-item"
                       [class.selected]="selectedDuplicateIds.includes(d.id)"
                       (click)="toggleSelectDuplicate(d)">
-                      <img [src]="d.imageUrl || 'assets/placeholder.jpg'" [alt]="d.name">
+                      <img [attr.src]="(d.imageUrl || 'assets/placeholder.jpg' | privateImage | async) ?? 'assets/placeholder.jpg'" [alt]="d.name">
                       <span class="dup-badge">x{{ d.count }}</span>
                       <span class="dup-name">{{ d.name }}</span>
                       @if (selectedDuplicateIds.includes(d.id)) {
@@ -786,7 +786,7 @@
                       [style.borderColor]="inspectedCard.rarity.borderColor">
                       <span class="s-card-number">N&deg;{{ inspectedCard.itemNumber.toString().padStart(3, '0') }}</span>
                       <div class="s-card-art detail-art">
-                        <img [src]="inspectedCard.imageUrl" [alt]="inspectedCard.name">
+                        <img [attr.src]="(inspectedCard.imageUrl | privateImage | async)" [alt]="inspectedCard.name">
                         <span class="s-card-badge" [style.backgroundColor]="inspectedCard.rarity.badgeColor">
                           {{ inspectedCard.rarity.name }}
                         </span>

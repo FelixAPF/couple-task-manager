@@ -1,7 +1,6 @@
 package com.couple.taskmanager.filter;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import io.jsonwebtoken.ExpiredJwtException; // Assuming you're using io.jsonwebtoken for JWTs
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -23,15 +22,7 @@ public class JwtAuthenticationEntryPoint implements AuthenticationEntryPoint {
     public void commence(HttpServletRequest request, HttpServletResponse response,
                          AuthenticationException authException) throws IOException, ServletException {
 
-        // Determine the specific error to provide a more descriptive message
-        String errorMessage;
-        if (authException.getCause() instanceof ExpiredJwtException) {
-            errorMessage = "JWT token has expired.";
-        } else if (authException.getCause() != null) {
-            errorMessage = "Authentication failed: " + authException.getCause().getMessage();
-        } else {
-            errorMessage = "Authentication failed: " + authException.getMessage();
-        }
+        String errorMessage = "Authentication required.";
 
         // Set the HTTP status to 401 Unauthorized
         response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);

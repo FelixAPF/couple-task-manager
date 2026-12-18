@@ -14,7 +14,8 @@ import java.util.*;
 
 @Repository
 public interface CTMUserRepository extends JpaRepository<CTMUser, Long> {
-    Optional<CTMUser> findByEmail(String email); // Added findByEmail
+    Optional<CTMUser> findByEmail(String email);
+    boolean existsByEmail(String email);
 
     @Modifying
     @Transactional
@@ -23,6 +24,12 @@ public interface CTMUserRepository extends JpaRepository<CTMUser, Long> {
 
     @Query("SELECT u FROM CTMUser u WHERE u.id = :userId AND u.household.id = :householdId")
     Optional<CTMUser> findByIdAndHouseholdId(@Param("userId") Long userId, @Param("householdId") Long householdId);
+
+    @Modifying
+    @Transactional
+    @Query("UPDATE CTMUser u SET u.imageUrl = :imageUrl WHERE u.id = :userId AND u.household.id = :householdId")
+    int updateHouseholdMemberImage(@Param("userId") Long userId, @Param("householdId") Long householdId,
+                                   @Param("imageUrl") String imageUrl);
 
     @Query("SELECT u FROM CTMUser u WHERE u.id IN :userIds AND u.household.id = :householdId")
     List<CTMUser> findAllByIdInAndHouseholdId(@Param("userIds") Set<Long> userIds, @Param("householdId") Long householdId);

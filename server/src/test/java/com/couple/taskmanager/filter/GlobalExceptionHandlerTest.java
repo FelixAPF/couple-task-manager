@@ -39,6 +39,14 @@ class GlobalExceptionHandlerTest {
     }
 
     @Test
+    void unexpectedErrorsDoNotExposeExceptionDetails() {
+        var response = handler.handleGeneralException(
+                new IllegalStateException("internal details"), request("/api"));
+        assertEquals(HttpStatus.INTERNAL_SERVER_ERROR, response.getStatusCode());
+        assertEquals("An unexpected error occurred.", response.getBody().get("message"));
+    }
+
+    @Test
     void returns403ForAccessDeniedAnd404ForNotFoundAnd400ForBadRequest() {
         assertEquals(HttpStatus.FORBIDDEN,
                 handler.handleAccessDeniedException(new AccessDeniedException("Denied"), request("/api")).getStatusCode());

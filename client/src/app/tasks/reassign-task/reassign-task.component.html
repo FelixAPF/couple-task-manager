@@ -9,7 +9,7 @@
         (click)="selectMember(member)"
         [class.selected]="selectedMember?.id === member.id"
         class="member-item flex items-center gap-3 p-3 rounded-lg cursor-pointer border border-surface-200 dark:border-surface-700 bg-surface-0 dark:bg-surface-800">
-        <img [src]="member.imageUrl || 'assets/placeholder.jpg'"
+        <img [attr.src]="(member.imageUrl || 'assets/placeholder.jpg' | privateImage | async) ?? 'assets/placeholder.jpg'"
           class="w-10 h-10 rounded-full object-cover"
           onError="this.src='assets/placeholder.jpg'"
           alt="Avatar">

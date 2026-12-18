@@ -104,11 +104,15 @@ export class RegisterComponent implements OnInit {
     {
       name: ['', [Validators.required]],
       email: ['', [Validators.required, Validators.email]],
-      householdToken: ['', []],
+      householdToken: ['', [Validators.required]],
       createNewHousehold: [false],
       birthDay: [null, [Validators.required]],
       newHouseholdName: ['', []], // Add householdName, not required by default
-      password: ['', [Validators.required, Validators.minLength(6)]], // Add minLength or other password rules
+      password: ['', [Validators.required, (control: AbstractControl) => {
+        const text = String(control.value ?? '');
+        return text.trim() && Array.from(text).length >= 15 && new TextEncoder().encode(text).length <= 72
+          ? null : { minlength: true };
+      }]],
       confirmPassword: ['', [Validators.required]],
     },
     { validators: [passwordMatchValidator, dateOfBirthValidator] }
@@ -141,28 +145,12 @@ export class RegisterComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    // Dynamically update validators based on createNewHousehold changes
     this.createNewHousehold?.valueChanges.subscribe((isCreatingNew) => {
-      if (isCreatingNew) {
-        // Clear token validation/value
-        this.householdToken?.clearValidators();
-        this.householdToken?.setValue('');
-        // Add householdName validation
-        this.newHouseholdName?.setValidators([Validators.required]);
-      } else {
-        // Add token validation
-        this.householdToken?.setValidators([Validators.required]);
-        // Clear householdName validation/value
-        this.newHouseholdName?.clearValidators();
-        this.newHouseholdName?.setValue('');
-      }
-      // Trigger re-validation for both fields
-      this.householdToken?.updateValueAndValidity();
-      this.newHouseholdName?.updateValueAndValidity();
+      this.householdToken?.setValidators(isCreatingNew ? null : Validators.required);
+      this.householdToken?.reset('');
+      this.newHouseholdName?.setValidators(isCreatingNew ? Validators.required : null);
+      this.newHouseholdName?.reset('');
     });
-
-    // Set initial validator states based on default value
-    this.updateInitialValidators();
 
     this.registerForm.valueChanges.subscribe(() => {
       if (this.registerError()) {
@@ -170,45 +158,11 @@ export class RegisterComponent implements OnInit {
       }
     });
   }
-  updateInitialValidators() {
-    if (!this.createNewHousehold?.value) {
-      this.householdToken?.setValidators([Validators.required]);
-      this.newHouseholdName?.clearValidators();
-    } else {
-      this.householdToken?.clearValidators();
-      this.newHouseholdName?.setValidators([Validators.required]);
-    }
-    this.householdToken?.updateValueAndValidity();
-    this.newHouseholdName?.updateValueAndValidity();
-  }
-
   // --- Methods ---
   onSubmit(): void {
     this.registerError.set(null);
     this.registerForm.markAllAsTouched();
 
-    if (!this.createNewHousehold?.value && !this.householdToken?.value) {
-      // Manually set error on the control for UI feedback
-      this.householdToken?.setErrors({
-        ...this.householdToken?.errors,
-        required: true,
-      });
-      this.registerError.set(
-        this.currentLang === 'en'
-          ? 'Household Token is required if you are not creating a new household.'
-          : "La clé d'invitation est requise si vous ne créez pas un nouveau domicile."
-      );
-      return; // Stop submission
-    } else if (!this.createNewHousehold?.value && this.householdToken?.value) {
-      // If token has value and not creating new, ensure 'required' error is removed if it was manually set
-      const errors = { ...this.householdToken?.errors };
-      delete errors['required'];
-      this.householdToken?.setErrors(
-        Object.keys(errors).length > 0 ? errors : null
-      );
-    }
-
-    // Check overall form validity *after* conditional check
     if (this.registerForm.invalid) {
       this.registerError.set(
         this.currentLang === 'en'
@@ -237,9 +191,7 @@ export class RegisterComponent implements OnInit {
         ? registrationData.newHouseholdName
         : null, // Only include if creating a new household
       createNewHousehold: registrationData.createNewHousehold || false,
-      householdToken: registrationData.createNewHousehold
-        ? null
-        : registrationData.householdToken, // Only include if not creating a new household
+      householdToken: registrationData.createNewHousehold ? null : registrationData.householdToken?.trim() || null,
     };
 
     this.isSubmitting.set(true);
@@ -252,23 +204,20 @@ export class RegisterComponent implements OnInit {
             severity: 'success',
             summary:
               this.currentLang === 'en'
-                ? 'Registration Successful'
-                : 'Inscription réussie',
+                ? 'Registration submitted'
+                : 'Inscription soumise',
             detail:
               this.currentLang === 'en'
-                ? 'Account created! Please login.'
-                : 'Compte créé ! Vous pouvez maintenant vous connecter.',
+                ? 'You can now try signing in.'
+                : 'Vous pouvez maintenant essayer de vous connecter.',
             life: 4000,
           });
           this.router.navigate(['/login']);
         },
-        error: (err) => {
-          console.error('Registration failed:', err);
-          const msg =
-            err?.error?.message ||
-            (this.currentLang === 'en'
-              ? 'Could not create account. Please try again.'
-              : 'Impossible de créer le compte. Veuillez réessayer.');
+        error: () => {
+          const msg = this.currentLang === 'en'
+            ? 'Could not complete registration. Check the information you entered and try again.'
+            : 'Impossible de terminer l’inscription. Vérifiez les informations saisies et réessayez.';
           this.registerError.set(msg);
           this.messageService.add({
             severity: 'error',

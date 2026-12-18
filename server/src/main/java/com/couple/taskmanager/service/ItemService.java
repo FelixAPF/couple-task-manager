@@ -43,10 +43,14 @@ public class ItemService implements IGenericService<Item, ItemDto>{
 
     @Override
     public ItemDto update(Long id, Item item, CTMUser user) {
+        HouseholdCost.validate(item.getCost());
         if(!user.getHousehold().getEnableWishList()){
             throw new IllegalArgumentException("Wish lists has not been enabled for household " + user.getHousehold().getName());
         }
         CTMUser assignee = userRepository.findById(item.getAssignee().getId()).orElseThrow(IllegalArgumentException::new);
+        if (assignee.getHousehold() == null || !assignee.getHousehold().getId().equals(user.getHousehold().getId())) {
+            throw new org.springframework.security.access.AccessDeniedException("Accès refusé.");
+        }
 
         Optional<Item> retrievedItem = repository.findById(id);
         if(retrievedItem.isEmpty()) return null;
@@ -81,6 +85,8 @@ public class ItemService implements IGenericService<Item, ItemDto>{
 
     @Override
     public ItemDto create(Item item, CTMUser user) {
+        HouseholdCost.validate(item.getCost());
+        item.setId(null);
         if(!user.getHousehold().getEnableWishList()){
             throw new IllegalArgumentException("Wish lists has not been enabled for household " + user.getHousehold().getName());
         }

@@ -14,10 +14,13 @@ import { AuthService } from '../service/auth.service';
 export class AuthInterceptor implements HttpInterceptor {
   private authService = inject(AuthService);
 
-  private readonly AUTH_URLS = ['/auth/login', '/auth/refresh', '/auth/register'];
+  private readonly api = new URL(environment.apiUrl, document.baseURI);
 
-  private isAuthUrl(url: string): boolean {
-    return this.AUTH_URLS.some((authUrl) => url.includes(authUrl));
+  private requiresAuth(url: string): boolean {
+    const target = new URL(url, document.baseURI);
+    if (target.origin !== this.api.origin || !target.pathname.startsWith(this.api.pathname)) return false;
+    const route = target.pathname.slice(this.api.pathname.length);
+    return !['auth/login', 'auth/refresh', 'auth/register'].includes(route);
   }
 
   private addToken(request: HttpRequest<any>, token: string): HttpRequest<any> {
@@ -61,19 +64,19 @@ export class AuthInterceptor implements HttpInterceptor {
     req: HttpRequest<any>,
     next: HttpHandler
   ): Observable<HttpEvent<any>> {
-    if (this.isAuthUrl(req.url)) {
+    if (!this.requiresAuth(req.url)) {
       return next.handle(req);
     }
 
     const token = this.authService.getToken();
     const authReq =
-      token && req.url.startsWith(environment.apiUrl)
+      token
         ? this.addToken(req, token)
         : req;
 
     return next.handle(authReq).pipe(
       catchError((error: HttpErrorResponse) => {
-        if (error.status === 401 && req.url.startsWith(environment.apiUrl)) {
+        if (error.status === 401) {
           return this.handle401Error(authReq, next, error);
         }
 

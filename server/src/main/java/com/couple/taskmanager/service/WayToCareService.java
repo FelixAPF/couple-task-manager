@@ -44,10 +44,14 @@ public class WayToCareService implements IGenericService<WayToCare, WayToCareDto
 
     @Override
     public WayToCareDto update(Long id, WayToCare wayToCare, CTMUser user) {
+        HouseholdCost.validate(wayToCare.getCost());
         if(!user.getHousehold().getEnableWaysToCare()){
             throw new IllegalArgumentException("Ways to care has not been enabled for household " + user.getHousehold().getName());
         }
         CTMUser assignee = userRepository.findById(wayToCare.getAssignee().getId()).orElseThrow(IllegalArgumentException::new);
+        if (assignee.getHousehold() == null || !assignee.getHousehold().getId().equals(user.getHousehold().getId())) {
+            throw new org.springframework.security.access.AccessDeniedException("Accès refusé.");
+        }
 
         Optional<WayToCare> retrievedWayToCare = repository.findById(id);
         if(retrievedWayToCare.isEmpty()) return null;
@@ -82,6 +86,8 @@ public class WayToCareService implements IGenericService<WayToCare, WayToCareDto
 
     @Override
     public WayToCareDto create(WayToCare wayToCare, CTMUser user) {
+        HouseholdCost.validate(wayToCare.getCost());
+        wayToCare.setId(null);
         if(!user.getHousehold().getEnableWaysToCare()){
             throw new IllegalArgumentException("Ways to care has not been enabled for household " + user.getHousehold().getName());
         }

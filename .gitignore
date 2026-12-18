@@ -1,0 +1,7 @@
+# Local credentials and deployment secrets
+/Google Test Account.txt
+*.p12
+*.jks
+.env
+.env.*
+!.env.example

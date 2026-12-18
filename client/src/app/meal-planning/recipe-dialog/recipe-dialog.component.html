@@ -16,7 +16,7 @@
 
       @if (recipe?.imageUrl) {
         <img
-          [src]="recipe.imageUrl | thumbUrl:600"
+          [attr.src]="(recipe.imageUrl | thumbUrl:600 | privateImage | async)"
           [alt]="recipe.name"
           class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105">
 
@@ -222,7 +222,7 @@
     </button>
 
     <img
-      [src]="recipe.imageUrl"
+      [attr.src]="(recipe.imageUrl | privateImage | async)"
       [alt]="recipe.name"
       (click)="$event.stopPropagation()"
       class="max-w-[94vw] max-h-[86dvh] object-contain rounded-2xl shadow-2xl cursor-default select-none" />

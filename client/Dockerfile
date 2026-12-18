@@ -10,6 +10,7 @@ COPY dist/client/browser/ /usr/share/nginx/html
 
 # Copy your custom Nginx configuration
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+RUN nginx -t
 
 # Tell Docker that the container listens on port 80
 EXPOSE 80

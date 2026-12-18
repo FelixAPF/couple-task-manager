@@ -59,7 +59,7 @@
             <!-- Recipe Image -->
             @if (meal.recipe.imageUrl) {
               <img
-                [src]="meal.recipe.imageUrl | thumbUrl:400"
+                [attr.src]="(meal.recipe.imageUrl | thumbUrl:400 | privateImage | async)"
                 [alt]="recipeName"
                 loading="lazy"
                 decoding="async"
@@ -105,7 +105,7 @@
             <!-- Chef / Assignee Avatar Badge (Bottom-Right) -->
             @if (meal?.assignedUser; as assignee) {
               <div class="absolute bottom-2 right-2 z-20">
-                <img [src]="assignee.imageUrl ? (assignee.imageUrl | thumbUrl:100) : 'assets/placeholder.jpg'"
+                <img [attr.src]="((assignee.imageUrl ? (assignee.imageUrl | thumbUrl:100) : 'assets/placeholder.jpg') | privateImage | async) ?? 'assets/placeholder.jpg'"
                   [alt]="assignee.name || 'Chef'"
                   loading="lazy"
                   decoding="async"

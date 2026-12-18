@@ -128,7 +128,7 @@
                             [class.cursor-pointer]="enableCardModification">
                             @if (dish.recipe.imageUrl) {
                               <img
-                                [src]="dish.recipe.imageUrl | thumbUrl:200"
+                                [attr.src]="(dish.recipe.imageUrl | thumbUrl:200 | privateImage | async)"
                                 [alt]="dish.recipe.name"
                                 loading="lazy"
                                 decoding="async"
@@ -177,7 +177,7 @@
                               <div class="flex items-center gap-2 mt-1 text-[11px] text-surface-500 dark:text-surface-400">
                                 @if (dish.assignedUser; as assignee) {
                                   <span class="inline-flex items-center gap-1 min-w-0 truncate">
-                                    <img [src]="assignee.imageUrl ? (assignee.imageUrl | thumbUrl:100) : 'assets/placeholder.jpg'"
+                                    <img [attr.src]="((assignee.imageUrl ? (assignee.imageUrl | thumbUrl:100) : 'assets/placeholder.jpg') | privateImage | async) ?? 'assets/placeholder.jpg'"
                                       [alt]="assignee.name || 'Chef'"
                                       onError="this.src='assets/placeholder.jpg'"
                                       class="w-4 h-4 rounded-full object-cover ring-1 ring-white dark:ring-surface-700 flex-shrink-0" />

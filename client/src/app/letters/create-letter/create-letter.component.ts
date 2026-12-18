@@ -1,3 +1,4 @@
+import { PrivateImagePipe } from '../../shared/pipes/private-image.pipe';
 import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import {
@@ -15,7 +16,7 @@ import { HouseholdMember } from '../../model/household';
 @Component({
   selector: 'app-create-letter',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [PrivateImagePipe, CommonModule, ReactiveFormsModule],
   templateUrl: './create-letter.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./create-letter.component.css'],

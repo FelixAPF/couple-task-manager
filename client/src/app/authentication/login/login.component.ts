@@ -173,9 +173,11 @@ export class LoginComponent implements OnInit {
             );
           }
 
-          const returnUrl =
-            this.route.snapshot.queryParams['returnUrl'] || '/dashboard';
-          this.router.navigateByUrl(returnUrl);
+          const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl');
+          const returnPath = returnUrl?.split(/[?#]/, 1)[0];
+          const internalUrl = returnPath && /^\/(?![\/\\])/.test(returnPath) &&
+            !/[\\\u0000-\u001f\u007f]|%2f|%5c/i.test(returnPath);
+          this.router.navigateByUrl(internalUrl && returnUrl ? returnUrl : '/dashboard');
         },
         error: (err) => {
           const errorMessage = this.resolveLoginErrorMessage(err);
@@ -201,6 +203,11 @@ export class LoginComponent implements OnInit {
       return isEn
         ? 'Invalid email or password.'
         : 'Courriel ou mot de passe incorrect.';
+    }
+    if (status === 429) {
+      return isEn
+        ? 'Too many sign-in attempts. Please try again in a minute.'
+        : 'Trop de tentatives de connexion. Réessayez dans une minute.';
     }
     if (status === 0) {
       return isEn

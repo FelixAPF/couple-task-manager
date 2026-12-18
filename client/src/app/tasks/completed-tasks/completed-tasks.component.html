@@ -21,10 +21,7 @@
       <!-- Assignee Image (Consistent Size) -->
       <div class="flex-shrink-0">
         <img
-          [src]="
-            taskAssignment.householdMemberDto?.imageUrl ||
-            'assets/placeholder.jpg'
-          "
+          [attr.src]="(taskAssignment.householdMemberDto?.imageUrl || 'assets/placeholder.jpg' | privateImage | async) ?? 'assets/placeholder.jpg'"
           [alt]="
             'Photo de ' +
             $safeNavigationMigration(taskAssignment.householdMemberDto?.name)

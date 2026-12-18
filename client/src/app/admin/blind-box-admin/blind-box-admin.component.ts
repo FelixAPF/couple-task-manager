@@ -589,7 +589,7 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
     if (!file) return;
 
     this.isUploadingImage = true;
-    this.fileService.postFile(file).subscribe({
+    this.fileService.postFile(file, true).subscribe({
       next: (res: any) => {
         this.isUploadingImage = false;
         this.editingCollection.bannerUrl = res.url || `${res.fileName}`;
@@ -735,7 +735,7 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
     if (!file) return;
 
     this.isUploadingImage = true;
-    this.fileService.postFile(file).subscribe({
+    this.fileService.postFile(file, true).subscribe({
       next: (res: any) => {
         this.isUploadingImage = false;
         this.editingItem.imageUrl = res.url || res.fileName;

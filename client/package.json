@@ -74,6 +74,7 @@
   },
   "overrides": {
     "@grpc/grpc-js": ">=1.13.6",
+    "@capacitor/assets": { "node-html-parser": "9.0.20" },
     "tar": ">=8.0.2"
   }
 }

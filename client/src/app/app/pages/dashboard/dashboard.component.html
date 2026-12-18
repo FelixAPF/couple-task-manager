@@ -187,7 +187,7 @@
                 <div class="flex -space-x-2">
                   @for (p of nextUpcomingTrip.participants; track p.id) {
                     <img
-                      [src]="p.imageUrl || 'assets/placeholder.jpg'"
+                      [attr.src]="(p.imageUrl || 'assets/placeholder.jpg' | privateImage | async) ?? 'assets/placeholder.jpg'"
                       [alt]="p.name"
                       class="w-7 h-7 rounded-full object-cover ring-2 ring-slate-900 bg-slate-800" />
                   }
@@ -267,7 +267,7 @@
                 <div class="relative w-16 h-16 rounded-xl overflow-hidden flex-shrink-0 bg-surface-100 dark:bg-surface-700 border border-surface-200/60 dark:border-surface-600/50">
                   @if (dish.recipe.imageUrl) {
                     <img
-                      [src]="dish.recipe.imageUrl | thumbUrl:200"
+                      [attr.src]="(dish.recipe.imageUrl | thumbUrl:200 | privateImage | async)"
                       [alt]="dish.recipe.name"
                       loading="lazy"
                       decoding="async"
@@ -301,7 +301,7 @@
                     <div class="flex items-center gap-3 mt-1 text-xs text-surface-500 dark:text-surface-400">
                       @if (dish.assignedUser; as assignee) {
                         <span class="inline-flex items-center gap-1.5 truncate">
-                          <img [src]="assignee.imageUrl ? (assignee.imageUrl | thumbUrl:100) : 'assets/placeholder.jpg'"
+                          <img [attr.src]="((assignee.imageUrl ? (assignee.imageUrl | thumbUrl:100) : 'assets/placeholder.jpg') | privateImage | async) ?? 'assets/placeholder.jpg'"
                             [alt]="assignee.name || 'Chef'"
                             onError="this.src='assets/placeholder.jpg'"
                             class="w-5 h-5 rounded-full object-cover ring-1 ring-white dark:ring-surface-700" />

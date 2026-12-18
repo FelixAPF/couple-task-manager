@@ -24,7 +24,7 @@ public class Recipe {
     @Column(name = "description", length = 5000)
     private String description;
 
-    @Column(columnDefinition = "SMALLINT USING category::smallint")
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.SMALLINT)
     private RecipeType category;
 
     private String imageUrl;

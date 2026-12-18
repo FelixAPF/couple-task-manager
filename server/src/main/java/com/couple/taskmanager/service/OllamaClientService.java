@@ -6,14 +6,18 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.client.ClientHttpResponse;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.ResourceAccessException;
-import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.client.NoOpResponseErrorHandler;
 import org.springframework.web.client.RestTemplate;
 
+import java.io.IOException;
 import java.net.ConnectException;
+import java.net.HttpURLConnection;
+import java.nio.charset.StandardCharsets;
 import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.UnknownHostException;
@@ -23,6 +27,9 @@ import java.util.Map;
 
 @Service
 public class OllamaClientService {
+
+    private static final int MAX_RESPONSE_BYTES = 512 * 1024;
+    private static final int MAX_MODEL_OUTPUT_CHARS = 128_000;
 
     @Value("${ollama.api.url}")
     private String ollamaApiUrl;
@@ -52,22 +59,36 @@ public class OllamaClientService {
             .configure(com.fasterxml.jackson.core.JsonParser.Feature.ALLOW_UNQUOTED_CONTROL_CHARS, true);
 
     public OllamaClientService() {
-        // Fast connect timeout when checking/calling Primary (RTX 3080 LAN PC that may be asleep/off)
-        SimpleClientHttpRequestFactory primaryFactory = new SimpleClientHttpRequestFactory();
-        primaryFactory.setConnectTimeout(3_500);
-        primaryFactory.setReadTimeout(300_000);
-        this.primaryFailFastRestTemplate = new RestTemplate(primaryFactory);
+        this.primaryFailFastRestTemplate = createClient(3_500, 300_000);
+        this.standardRestTemplate = createClient(15_000, 300_000);
+        this.healthRestTemplate = createClient(2_500, 3_000);
+    }
 
-        // Standard connect timeout when no fallback exists or when invoking Secondary server Ollama
-        SimpleClientHttpRequestFactory standardFactory = new SimpleClientHttpRequestFactory();
-        standardFactory.setConnectTimeout(15_000);
-        standardFactory.setReadTimeout(300_000);
-        this.standardRestTemplate = new RestTemplate(standardFactory);
+    private RestTemplate createClient(int connectTimeout, int readTimeout) {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory() {
+            @Override
+            protected void prepareConnection(HttpURLConnection connection, String method) throws IOException {
+                super.prepareConnection(connection, method);
+                connection.setInstanceFollowRedirects(false);
+            }
+        };
+        factory.setConnectTimeout(connectTimeout);
+        factory.setReadTimeout(readTimeout);
+        RestTemplate client = new RestTemplate(factory);
+        client.setErrorHandler(new NoOpResponseErrorHandler());
+        return client;
+    }
 
-        SimpleClientHttpRequestFactory healthFactory = new SimpleClientHttpRequestFactory();
-        healthFactory.setConnectTimeout(2_500);
-        healthFactory.setReadTimeout(3_000);
-        this.healthRestTemplate = new RestTemplate(healthFactory);
+    private String readResponse(ClientHttpResponse response) throws IOException {
+        int status = response.getStatusCode().value();
+        if (!response.getStatusCode().is2xxSuccessful()) {
+            throw new OllamaException("OLLAMA_HTTP_" + status, "Erreur HTTP Ollama (" + status + ").");
+        }
+        byte[] bytes = response.getBody().readNBytes(MAX_RESPONSE_BYTES + 1);
+        if (bytes.length > MAX_RESPONSE_BYTES) {
+            throw new OllamaException("OLLAMA_RESPONSE_SIZE", "La réponse de l’IA locale est trop volumineuse.");
+        }
+        return new String(bytes, StandardCharsets.UTF_8);
     }
 
     /**
@@ -108,10 +129,10 @@ public class OllamaClientService {
         }
         String tagsUrl = deriveTagsUrl(url);
         try {
-            ResponseEntity<String> res = healthRestTemplate.getForEntity(tagsUrl, String.class);
+            String response = healthRestTemplate.execute(tagsUrl, HttpMethod.GET, null, this::readResponse);
             boolean modelFound = false;
-            if (res.getBody() != null) {
-                Map<String, Object> root = objectMapper.readValue(res.getBody(), Map.class);
+            if (response != null) {
+                Map<String, Object> root = objectMapper.readValue(response, Map.class);
                 Object modelsObj = root.get("models");
                 if (modelsObj instanceof List<?> models) {
                     String prefix = model != null ? model.split(":")[0] : "";
@@ -219,14 +240,10 @@ public class OllamaClientService {
             headers.setContentType(MediaType.APPLICATION_JSON);
             var entity = new HttpEntity<>(requestBody, headers);
 
-            ResponseEntity<String> response = client.postForEntity(targetUrl, entity, String.class);
-            return extractMessageJsonFromRawResponse(response.getBody());
+            String response = client.execute(targetUrl, HttpMethod.POST, client.httpEntityCallback(entity), this::readResponse);
+            return extractMessageJsonFromRawResponse(response);
         } catch (OllamaException e) {
             throw e;
-        } catch (RestClientResponseException e) {
-            System.err.println("Ollama HTTP Error (" + targetUrl + ", " + e.getStatusCode() + "): " + e.getResponseBodyAsString());
-            throw new OllamaException("OLLAMA_HTTP_" + e.getStatusCode().value(),
-                    "Erreur Ollama (" + e.getStatusCode().value() + ") : vérifiez le modèle " + selectedModel + ".");
         } catch (ResourceAccessException e) {
             Throwable rootCause = unwrapCause(e);
             if (rootCause instanceof SocketTimeoutException && !isConnectTimeout(rootCause)) {
@@ -238,19 +255,22 @@ public class OllamaClientService {
             throw new OllamaException("OLLAMA_UNREACHABLE",
                     "Impossible de joindre Ollama (" + targetUrl + ").");
         } catch (Exception e) {
-            System.err.println("Ollama API Error (" + targetUrl + "): " + e.getMessage());
-            throw new OllamaException("OLLAMA_ERROR", "Erreur IA locale : " + simplifyConnectionError(e));
+            throw new OllamaException("OLLAMA_ERROR", "La réponse de l’IA locale est invalide.");
         }
     }
 
-    @SuppressWarnings("unchecked")
     protected String extractMessageJsonFromRawResponse(String rawBody) throws Exception {
-        Map<String, Object> root = objectMapper.readValue(rawBody, Map.class);
-        Map<String, Object> responseMessage = (Map<String, Object>) root.get("message");
-        if (responseMessage == null || !responseMessage.containsKey("content")) {
+        if (rawBody == null || rawBody.length() > MAX_RESPONSE_BYTES) {
+            throw new OllamaException("OLLAMA_RESPONSE_SIZE", "Réponse de l’IA locale absente ou trop volumineuse.");
+        }
+        var content = objectMapper.readTree(rawBody).path("message").path("content");
+        if (!content.isTextual() || content.asText().isBlank()) {
             throw new OllamaException("OLLAMA_EMPTY", "L'IA locale n'a retourné aucun contenu.");
         }
-        String rawText = (String) responseMessage.get("content");
+        String rawText = content.asText();
+        if (rawText.length() > MAX_MODEL_OUTPUT_CHARS) {
+            throw new OllamaException("OLLAMA_RESPONSE_SIZE", "La réponse de l’IA locale est trop volumineuse.");
+        }
         return extractCleanJson(rawText);
     }
 

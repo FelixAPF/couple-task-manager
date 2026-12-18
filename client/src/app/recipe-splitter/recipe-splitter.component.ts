@@ -1,3 +1,4 @@
+import { PrivateImagePipe } from '../shared/pipes/private-image.pipe';
 import {
   Component,
   NgZone,
@@ -37,6 +38,7 @@ export interface Splitter {
   selector: 'app-recipe-splitter',
   standalone: true,
   imports: [
+    PrivateImagePipe,
     CommonModule,
     FormsModule,
     ButtonModule,

@@ -1,3 +1,4 @@
+import { PrivateImagePipe } from '../../shared/pipes/private-image.pipe';
 import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -8,7 +9,7 @@ import { Letter } from '../../model/letter';
 @Component({
   selector: 'app-letter-detail',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [PrivateImagePipe, CommonModule, FormsModule, RouterModule],
   templateUrl: './letter-detail.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./letter-detail.component.css'],

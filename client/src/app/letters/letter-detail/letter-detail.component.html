@@ -11,7 +11,7 @@
           <div class="absolute bottom-0 left-0 -ml-10 -mb-10 w-32 h-32 bg-pink-500 opacity-20 rounded-full blur-2xl"></div>
           <div class="relative z-10 flex justify-between items-start">
             <div class="flex items-center gap-4">
-              <img [src]="letter.sender.imageUrl || 'assets/placeholder.jpg'" class="w-14 h-14 rounded-full border-4 border-slate-800 shadow-md object-cover">
+              <img [attr.src]="(letter.sender.imageUrl || 'assets/placeholder.jpg' | privateImage | async) ?? 'assets/placeholder.jpg'" class="w-14 h-14 rounded-full border-4 border-slate-800 shadow-md object-cover">
               <div>
                 <p class="text-slate-400 text-xs font-bold uppercase tracking-widest">Message entrant</p>
                 <h1 class="text-2xl font-bold text-white">{{ letter.title }}</h1>

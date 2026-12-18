@@ -206,6 +206,18 @@ jobs:
         working-directory: ./client
         run: npx ng build --configuration=production
 
+      - name: Reject sensitive web artifacts before packaging
+        working-directory: ./client/dist/client/browser
+        run: |
+          if find . \( -name '.git' -o -name '.env*' -o -name '*.map' -o -name '*.p12' -o -name '*.jks' \) -print -quit | grep -q .; then
+            echo "::error::Unexpected private file or source map in the web build"
+            exit 1
+          fi
+          if grep -riEl --include='*.js' --include='*.html' 'polyfill[.]io|sourceMappingURL=data:' .; then
+            echo "::error::Unexpected external polyfill or embedded source map"
+            exit 1
+          fi
+
       - name: Sync Capacitor Android Assets
         if: needs.prepare.outputs.run_android == 'true'
         working-directory: ./client

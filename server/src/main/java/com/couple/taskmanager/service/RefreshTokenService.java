@@ -14,7 +14,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -64,34 +63,30 @@ public class RefreshTokenService {
     }
 
     @Transactional
-    public RefreshToken rotateRefreshToken(RefreshToken existingToken) {
+    public RefreshToken rotateRefreshToken(RefreshTokenRequest request) {
+        if (request == null || request.getRefreshToken() == null || request.getRefreshToken().isBlank()) {
+            throw new TokenRefreshException("Invalid refresh token.");
+        }
+
+        RefreshToken existingToken = refreshTokenRepository.findByToken(request.getRefreshToken())
+                .orElseThrow(() -> new TokenRefreshException("Invalid refresh token."));
+        Instant now = Instant.now();
+        if (!existingToken.getExpiryDate().isAfter(now)) {
+            throw new TokenRefreshException("Invalid refresh token.");
+        }
+
         existingToken.setToken(UUID.randomUUID().toString());
-        existingToken.setExpiryDate(Instant.now().plusMillis(refreshTokenDurationMs));
+        existingToken.setExpiryDate(now.plusMillis(refreshTokenDurationMs));
         if (existingToken.getCreatedAt() == null) {
-            existingToken.setCreatedAt(Instant.now());
+            existingToken.setCreatedAt(now);
         }
         return refreshTokenRepository.save(existingToken);
-    }
-
-    public Optional<RefreshToken> findByToken(RefreshTokenRequest request) {
-        if (request == null || request.getRefreshToken() == null || request.getRefreshToken().isBlank()) {
-            return Optional.empty();
-        }
-        return refreshTokenRepository.findByToken(request.getRefreshToken());
     }
 
     @Transactional
     @Scheduled(cron = "0 0 0 * * ?")
     public void purgeExpiredRefreshTokens() {
         refreshTokenRepository.deleteByExpiryDateBefore(Instant.now());
-    }
-
-    public RefreshToken verifyExpiration(RefreshToken token) {
-        if (token.getExpiryDate().compareTo(Instant.now()) < 0) {
-            refreshTokenRepository.delete(token);
-            throw new TokenRefreshException("Refresh token was expired. Please make a new signin request");
-        }
-        return token;
     }
 
     @Transactional

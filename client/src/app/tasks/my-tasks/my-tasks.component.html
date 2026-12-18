@@ -24,7 +24,7 @@
           @for (log of todayCompleted; track log) {
             <div class="flex items-center gap-2 bg-surface-50 dark:bg-surface-800/70 px-3 py-1.5 rounded-full border border-surface-200 dark:border-surface-700">
               <img
-                [src]="log.completedBy?.imageUrl || 'assets/placeholder.jpg'"
+                [attr.src]="(log.completedBy?.imageUrl || 'assets/placeholder.jpg' | privateImage | async) ?? 'assets/placeholder.jpg'"
                 class="w-5 h-5 rounded-full object-cover shadow-sm"
                 [pTooltip]="log.completedBy?.name || ''"
                 tooltipPosition="top"
@@ -288,7 +288,7 @@
                 @if (task.claimedBy) {
                   <div class="relative">
                     <img
-                      [src]="task.claimedBy.imageUrl || 'assets/placeholder.jpg'"
+                      [attr.src]="(task.claimedBy.imageUrl || 'assets/placeholder.jpg' | privateImage | async) ?? 'assets/placeholder.jpg'"
                       class="w-9 h-9 rounded-full object-cover shadow-sm ring-2 ring-purple-400 dark:ring-purple-500"
                       [pTooltip]="'Prise en charge par ' + task.claimedBy.name + ' pour cette fois'"
                       tooltipPosition="left"
@@ -304,7 +304,7 @@
                   </div>
                 } @else if (task.assignee) {
                   <img
-                    [src]="task.assignee.imageUrl || 'assets/placeholder.jpg'"
+                    [attr.src]="(task.assignee.imageUrl || 'assets/placeholder.jpg' | privateImage | async) ?? 'assets/placeholder.jpg'"
                     class="w-9 h-9 rounded-full object-cover shadow-sm ring-2 ring-white dark:ring-surface-800"
                     [pTooltip]="'Assignée à ' + task.assignee.name"
                     tooltipPosition="left"
@@ -483,7 +483,7 @@
                 >
                   <div class="relative">
                     <img
-                      [src]="member.imageUrl || 'assets/placeholder.jpg'"
+                      [attr.src]="(member.imageUrl || 'assets/placeholder.jpg' | privateImage | async) ?? 'assets/placeholder.jpg'"
                       [alt]="member.name"
                       class="w-16 h-16 rounded-full object-cover shadow-md border-[3px] border-solid"
                       [style.border-color]="member.rewardColor || '#6366f1'"
@@ -519,7 +519,7 @@
             <div class="flex items-center justify-between gap-3 p-3 rounded-2xl bg-surface-50 dark:bg-surface-800/70 border border-surface-200 dark:border-surface-700">
               <div class="flex items-center gap-3 min-w-0">
                 <img
-                  [src]="holdSelectedMember.imageUrl || 'assets/placeholder.jpg'"
+                  [attr.src]="(holdSelectedMember.imageUrl || 'assets/placeholder.jpg' | privateImage | async) ?? 'assets/placeholder.jpg'"
                   [alt]="holdSelectedMember.name"
                   class="w-11 h-11 rounded-full object-cover shadow-sm ring-2 ring-indigo-500 shrink-0"
                   onError="this.src='assets/placeholder.jpg'"

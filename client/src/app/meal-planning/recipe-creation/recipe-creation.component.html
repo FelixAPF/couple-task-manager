@@ -139,7 +139,7 @@
 
             <!-- État : Image présente -->
             @if (imagePreviewUrl || imageUrl.value) {
-              <img [src]="imagePreviewUrl || imageUrl.value"
+              <img [attr.src]="(imagePreviewUrl || imageUrl.value | privateImage | async)"
                 class="w-full h-full"
                 style="object-fit: cover; object-position: center; display: block;">
                 <p-button icon="pi pi-times"

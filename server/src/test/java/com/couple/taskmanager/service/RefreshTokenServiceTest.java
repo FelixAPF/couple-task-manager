@@ -1,7 +1,9 @@
 package com.couple.taskmanager.service;
 
+import com.couple.taskmanager.exception.TokenRefreshException;
 import com.couple.taskmanager.model.CTMUser;
 import com.couple.taskmanager.model.RefreshToken;
+import com.couple.taskmanager.model.dto.RefreshTokenRequest;
 import com.couple.taskmanager.repository.CTMUserRepository;
 import com.couple.taskmanager.repository.RefreshTokenRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -74,10 +76,15 @@ class RefreshTokenServiceTest {
 
         when(refreshTokenRepository.save(any(RefreshToken.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        RefreshToken rotated = service.rotateRefreshToken(token);
+        when(refreshTokenRepository.findByToken("old-token")).thenReturn(Optional.of(token), Optional.empty());
+        RefreshTokenRequest request = new RefreshTokenRequest();
+        request.setRefreshToken("old-token");
+
+        RefreshToken rotated = service.rotateRefreshToken(request);
 
         assertEquals(11L, rotated.getId());
         assertNotEquals("old-token", rotated.getToken());
+        assertThrows(TokenRefreshException.class, () -> service.rotateRefreshToken(request));
         verify(refreshTokenRepository, never()).deleteByUser(any());
     }
 

@@ -26,7 +26,7 @@
                   [ngClass]="{'scale-110': letterForm.get('receiverId')?.value === member.id}">
                   <div class="absolute -inset-1 rounded-full opacity-0 group-hover:opacity-50 transition-opacity duration-300"
                   [ngClass]="{'bg-gradient-to-tr from-pink-500 to-purple-600 opacity-100': letterForm.get('receiverId')?.value === member.id}"></div>
-                  <img [src]="member.imageUrl || 'assets/placeholder.jpg'"
+                  <img [attr.src]="(member.imageUrl || 'assets/placeholder.jpg' | privateImage | async) ?? 'assets/placeholder.jpg'"
                     class="relative w-16 h-16 rounded-full object-cover border-4 border-white shadow-md">
                     <p class="mt-2 text-xs font-semibold text-slate-600 group-hover:text-pink-600 transition-colors">
                       {{ member.name }}

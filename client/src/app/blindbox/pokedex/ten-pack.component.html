@@ -15,7 +15,7 @@
         @if (faceUp()) {
           <div class="portrait">
             <div class="art">
-              <img [src]="card.item.imageUrl || 'assets/placeholder.jpg'" [alt]="card.item.name">
+              <img [attr.src]="(card.item.imageUrl || 'assets/placeholder.jpg' | privateImage | async) ?? 'assets/placeholder.jpg'" [alt]="card.item.name">
               <span class="rank" [style.background]="card.item.rarity?.badgeColor">{{ card.item.rarity?.name }}</span>
             </div>
             <strong>{{ card.item.name }}</strong>
@@ -40,7 +40,7 @@
         [attr.aria-label]="(i + 1) + ' · ' + (visible ? card.item.name : 'Carte scellée')"
         (click)="focusCard(i)">
         @if (visible) {
-          <img [src]="card.item.imageUrl || 'assets/placeholder.jpg'" alt="">
+          <img [attr.src]="(card.item.imageUrl || 'assets/placeholder.jpg' | privateImage | async) ?? 'assets/placeholder.jpg'" alt="">
           @if (card.isNew) { <i class="new-mark" title="Nouvelle carte"></i> }
         } @else {
           <span>{{ (i + 1).toString().padStart(2, '0') }}</span>

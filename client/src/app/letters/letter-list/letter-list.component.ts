@@ -1,3 +1,4 @@
+import { PrivateImagePipe } from '../../shared/pipes/private-image.pipe';
 import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule } from '@angular/router';
@@ -10,7 +11,7 @@ import { listAnimation } from '../../animations';
 @Component({
   selector: 'app-letter-list',
   standalone: true,
-  imports: [CommonModule, RouterModule],
+  imports: [PrivateImagePipe, CommonModule, RouterModule],
   templateUrl: './letter-list.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   animations: [listAnimation], // Register it

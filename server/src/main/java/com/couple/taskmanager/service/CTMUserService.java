@@ -7,6 +7,7 @@ import com.couple.taskmanager.repository.*;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -15,6 +16,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.*;
 
@@ -29,6 +31,7 @@ public class CTMUserService implements UserDetailsService {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
 
     @Autowired
     private TaskRepository taskRepository;
@@ -98,41 +101,63 @@ public class CTMUserService implements UserDetailsService {
         return ctmUserRepository.save(user);
     }
 
-    @Transactional // Add transactional annotation to manage the persistence context
-    public CTMUser register(RegisterRequestDto user) {
-        if(!user.isCreateNewHousehold() && user.getHouseholdToken() == null) throw new IllegalArgumentException();
+    @Transactional
+    public void register(RegisterRequestDto request) {
+        Household household = request.isCreateNewHousehold()
+                ? newHousehold(request.getNewHouseholdName())
+                : invitedHousehold(request.getHouseholdToken());
 
-        // Check if email already exists
-        Optional<CTMUser> existingUser = ctmUserRepository.findByEmail(user.getEmail());
-        if(existingUser.isPresent()){
-            throw new IllegalStateException("User with email " + user.getEmail() + " already exists");
-        }
-        CTMUser ctmUser = new CTMUser();
-        ctmUser.setEmail(user.getEmail());
-        ctmUser.setPassword(passwordEncoder.encode(user.getPassword()));
-        ctmUser.setName(user.getName());
-        ctmUser.setRole(UserRole.USER);
-        ctmUser.setBirthDay(user.getBirthDay());
-
-        Household household = householdRepository.findByToken(user.getHouseholdToken()).orElse(null);
-        if(household == null){
-            household = new Household();
-            household.setName(user.getNewHouseholdName());
-            household.setHouseholdJoinKey(String.valueOf(UUID.randomUUID()));
-            household.setUsers(new ArrayList<>()); // Initialize the list
-            household.setCreatedDated(new Date());
-
-            householdRepository.save(household); // Save the new household FIRST
-            household.getUsers().add(ctmUser); // Now add the user
-            ctmUser.setHousehold(household);
-        } else {
-            List<CTMUser> users = household.getUsers();
-            users.add(ctmUser);
-            household.setUsers(users);
-            ctmUser.setHousehold(household);
+        String email = request.getEmail();
+        String password = request.getPassword();
+        String name = request.getName();
+        if (email == null || email.isBlank() || email.length() > 254 || !email.contains("@")
+                || name == null || name.isBlank() || name.length() > 255
+                || password == null || password.isBlank() || password.codePointCount(0, password.length()) < 15
+                || password.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new IllegalArgumentException("Invalid registration details.");
         }
 
-        return ctmUserRepository.save(ctmUser);
+        String encodedPassword = passwordEncoder.encode(password);
+        if (registrationEmailExists(email)) {
+            return;
+        }
+
+        if (household.getId() == null) {
+            householdRepository.save(household);
+        }
+
+        CTMUser user = new CTMUser();
+        user.setEmail(email);
+        user.setPassword(encodedPassword);
+        user.setName(name);
+        user.setRole(UserRole.USER);
+        user.setBirthDay(request.getBirthDay());
+        user.setHousehold(household);
+        ctmUserRepository.save(user);
+    }
+
+    public boolean registrationEmailExists(String email) {
+        return ctmUserRepository.existsByEmail(email);
+    }
+
+    private Household invitedHousehold(String invitation) {
+        if (invitation == null || invitation.isBlank() || invitation.length() > 255) {
+            throw new AccessDeniedException("Joining a household requires a valid invitation.");
+        }
+        return householdRepository.findByToken(invitation)
+                .orElseThrow(() -> new AccessDeniedException("Invalid invitation."));
+    }
+
+    private Household newHousehold(String name) {
+        if (name == null || name.isBlank() || name.length() > 255) {
+            throw new IllegalArgumentException("Invalid registration details.");
+        }
+
+        Household household = new Household();
+        household.setName(name.strip());
+        household.setHouseholdJoinKey(UUID.randomUUID().toString());
+        household.setCreatedDated(new Date());
+        return household;
     }
 
     @Transactional

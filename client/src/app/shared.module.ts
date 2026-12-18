@@ -46,6 +46,7 @@ import { ToggleSwitchModule } from 'primeng/toggleswitch';
 import { MenuModule } from 'primeng/menu';
 import { TabsModule } from 'primeng/tabs';
 import { PickListModule } from 'primeng/picklist';
+import { PrivateImagePipe } from './shared/pipes/private-image.pipe';
 import { ThumbUrlPipe } from './shared/pipes/thumb-url.pipe';
 
 @NgModule({
@@ -99,6 +100,7 @@ import { ThumbUrlPipe } from './shared/pipes/thumb-url.pipe';
     RouterModule,
     ButtonModule,
     ThumbUrlPipe,
+    PrivateImagePipe,
   ],
   exports: [
     CommonModule,
@@ -149,6 +151,7 @@ import { ThumbUrlPipe } from './shared/pipes/thumb-url.pipe';
     RouterModule,
     ButtonModule,
     ThumbUrlPipe,
+    PrivateImagePipe,
   ],
 })
 export class SharedModule {}

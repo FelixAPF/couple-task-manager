@@ -1,3 +1,5 @@
+import { AsyncPipe } from '@angular/common';
+import { isPrivateImageUrl, PrivateImagePipe } from '../../shared/pipes/private-image.pipe';
 import {
   Component,
   EventEmitter,
@@ -31,7 +33,7 @@ function describe(result: UnboxResult) {
 @Component({
   selector: 'app-ten-pack',
   standalone: true,
-  imports: [RevealFxComponent],
+  imports: [PrivateImagePipe, AsyncPipe, RevealFxComponent],
   templateUrl: './ten-pack.component.html',
   styleUrls: ['./ten-pack.component.css'],
 })
@@ -56,7 +58,7 @@ export class TenPackComponent implements OnInit, OnChanges, OnDestroy {
     // Warm the artwork while the backs are dealt, without revealing it in the strip.
     if (typeof Image !== 'undefined') {
       for (const url of new Set(this.cards.map(c => c.item.imageUrl))) {
-        if (url) new Image().src = url;
+        if (url && !isPrivateImageUrl(url)) new Image().src = url;
       }
     }
     this.newCount = this.cards.filter((c) => c.isNew).length;

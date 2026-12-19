@@ -11,21 +11,44 @@
 
   @if (!errorLoading) {
     <div>
-      @if (enableCardModification) {
-        <div class="flex flex-wrap justify-end items-center gap-2.5 mb-6">
-          <p-button
-            type="button"
-            icon="pi pi-shopping-cart"
-            label="Ajouter ingrédients (2 sem.)"
-            (click)="openTwoWeekShoppingDialog()"
-            [loading]="isLoadingTwoWeekIngredients"
-            [rounded]="true"
-            severity="success"
-            styleClass="font-bold shadow-md shadow-emerald-500/20">
-          </p-button>
-          <p-button type="button" icon="pi pi-sparkles" label="Remplir avec l'IA" (click)="openAiPlannerDialog()" [rounded]="true" severity="help" styleClass="font-bold shadow-md shadow-purple-500/20"></p-button>
+      <div class="flex flex-wrap justify-between items-center gap-2.5 mb-6">
+        <div
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border shadow-xs transition-colors"
+          [ngClass]="
+            mealOfflineService.pendingQueueCount() > 0
+              ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800/60'
+              : (mealOfflineService.isOffline() || mealOfflineService.isStale())
+                ? 'bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-300 border-surface-200 dark:border-surface-700'
+                : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800/60'
+          ">
+          @if (mealOfflineService.pendingQueueCount() > 0) {
+            <i class="pi pi-clock text-[11px]"></i>
+            <span>{{ mealOfflineService.pendingQueueCount() }} échange(s) en attente</span>
+          } @else if (mealOfflineService.isOffline() || mealOfflineService.isStale()) {
+            <i class="pi pi-cloud text-[11px]"></i>
+            <span>Hors ligne · Cache 2 sem.</span>
+          } @else {
+            <i class="pi pi-check-circle text-[11px]"></i>
+            <span>À jour</span>
+          }
         </div>
-      }
+
+        @if (enableCardModification) {
+          <div class="flex flex-wrap justify-end items-center gap-2.5 ml-auto">
+            <p-button
+              type="button"
+              icon="pi pi-shopping-cart"
+              label="Ajouter ingrédients (2 sem.)"
+              (click)="openTwoWeekShoppingDialog()"
+              [loading]="isLoadingTwoWeekIngredients"
+              [rounded]="true"
+              severity="success"
+              styleClass="font-bold shadow-md shadow-emerald-500/20">
+            </p-button>
+            <p-button type="button" icon="pi pi-sparkles" label="Remplir avec l'IA" (click)="openAiPlannerDialog()" [rounded]="true" severity="help" styleClass="font-bold shadow-md shadow-purple-500/20"></p-button>
+          </div>
+        }
+      </div>
       <app-week-navigation-control
         [initialDate]="initialSelectedDay"
         [birthdays]="householdMembersBirthdays"

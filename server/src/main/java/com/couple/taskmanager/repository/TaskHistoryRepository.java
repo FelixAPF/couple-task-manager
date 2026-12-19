@@ -13,6 +13,8 @@ import java.util.List;
 public interface TaskHistoryRepository extends JpaRepository<TaskHistory, Long> {
     List<TaskHistory> findByTaskId(Long taskId);
 
+    boolean existsByTaskIdAndCompletedDateAfter(Long taskId, Date completedDate);
+
     @Query("SELECT th FROM TaskHistory th WHERE th.completedBy.household.id = :householdId AND th.completedDate >= :startOfDay ORDER BY th.completedDate DESC")
     List<TaskHistory> findTodayByHousehold(@Param("householdId") Long householdId, @Param("startOfDay") Date startOfDay);
 

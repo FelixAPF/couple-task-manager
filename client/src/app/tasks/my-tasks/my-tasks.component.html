@@ -32,7 +32,7 @@
               <span class="text-xs font-medium text-surface-700 dark:text-surface-300 max-w-[140px] truncate">
                 <span class="line-through opacity-75">{{ log.taskTitle }}</span>
               </span>
-              @if (log.completedBy?.id !== selectedAssignee?.id && !log.isThanked) {
+              @if (!log.pendingOffline && log.completedBy?.id !== selectedAssignee?.id && !log.isThanked) {
                 <button
                   type="button"
                   (click)="sendThankYou(log)"
@@ -70,7 +70,7 @@
           <i class="pi pi-check-square text-lg"></i>
         </span>
         <div>
-          <div class="flex items-center gap-2">
+          <div class="flex flex-wrap items-center gap-2">
             <h2 class="text-2xl sm:text-3xl font-black tracking-tight text-surface-900 dark:text-white m-0">
               Mes Tâches
             </h2>
@@ -81,6 +81,36 @@
                 {{ tasks.length }}
               }
             </span>
+
+            @if (isOffline || isTasksDomainStale) {
+              <span
+                class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/70"
+                pTooltip="Affichage depuis le cache local"
+                tooltipPosition="top"
+              >
+                <i class="pi pi-cloud text-[10px]"></i>
+                Cache hors ligne
+              </span>
+            } @else if (pendingTaskQueueCount === 0 && !isTasksSyncing) {
+              <span
+                class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60"
+              >
+                <i class="pi pi-check-circle text-[10px]"></i>
+                À jour
+              </span>
+            }
+
+            @if (pendingTaskQueueCount > 0) {
+              <span
+                class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/70"
+              >
+                <i
+                  class="pi text-[10px]"
+                  [ngClass]="isTasksSyncing ? 'pi-spin pi-spinner' : 'pi-clock'"
+                ></i>
+                {{ pendingTaskQueueCount }} en attente de synchro
+              </span>
+            }
           </div>
           <div class="flex flex-wrap items-center gap-2 text-xs text-surface-500 dark:text-surface-400 mt-0.5">
             @if (overdueCount > 0) {

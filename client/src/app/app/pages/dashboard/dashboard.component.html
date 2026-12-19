@@ -8,9 +8,21 @@
     <div class="relative z-10 flex flex-col gap-5">
       <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div class="space-y-1.5">
-          <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-[11px] font-bold uppercase tracking-wider text-white/95 w-fit">
-            <span class="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span>
-            <span>{{ householdName || 'Mon Foyer' }}</span>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-[11px] font-bold uppercase tracking-wider text-white/95 w-fit">
+              <span class="w-2 h-2 rounded-full bg-emerald-300 animate-pulse"></span>
+              <span>{{ householdName || 'Mon Foyer' }}</span>
+            </div>
+
+            <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/20 text-[11px] font-bold text-white/90 w-fit">
+              @if (offlineState.isOffline() || offlineState.hasStaleData()) {
+                <i class="pi pi-cloud text-[10px] text-amber-200"></i>
+                <span>Cache hors ligne</span>
+              } @else {
+                <i class="pi pi-check-circle text-[10px] text-emerald-300"></i>
+                <span>À jour</span>
+              }
+            </div>
           </div>
 
           <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">

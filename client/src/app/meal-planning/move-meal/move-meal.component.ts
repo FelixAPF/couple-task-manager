@@ -3,6 +3,7 @@ import {
   Component,
   Inject,
   LOCALE_ID,
+  OnDestroy,
   OnInit,
   inject,
   signal,
@@ -11,10 +12,11 @@ import { CommonModule, DatePipe } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { DynamicDialogConfig, DynamicDialogRef } from 'primeng/dynamicdialog';
 import { MessageService } from 'primeng/api';
+import { Subscription } from 'rxjs';
 import { finalize } from 'rxjs/operators';
 import { SharedModule } from '../../shared.module';
 import { Meal } from '../../model/meals';
-import { MealService } from '../../service/meal.service';
+import { MealOfflineService, toLocalIsoDate } from '../../service/meal-offline.service';
 
 interface CompactDayRow {
   isoDate: string;
@@ -34,12 +36,13 @@ interface CompactDayRow {
   changeDetection: ChangeDetectionStrategy.Eager,
   providers: [MessageService, DatePipe],
 })
-export class MoveMealComponent implements OnInit {
+export class MoveMealComponent implements OnInit, OnDestroy {
   private config = inject(DynamicDialogConfig);
-  private mealService = inject(MealService);
+  private mealOfflineService = inject(MealOfflineService);
   private ref = inject(DynamicDialogRef);
   private messageService = inject(MessageService);
   private datePipe = inject(DatePipe);
+  private weekSub?: Subscription;
 
   constructor(@Inject(LOCALE_ID) private locale: string) {}
 
@@ -71,9 +74,15 @@ export class MoveMealComponent implements OnInit {
         ? new Date(data.date)
         : new Date();
     this.sourceIsoDate =
-      this.datePipe.transform(baseDate, 'yyyy-MM-dd') || '';
+      toLocalIsoDate(baseDate) ||
+      this.datePipe.transform(baseDate, 'yyyy-MM-dd') ||
+      '';
 
     this.goToWeek(baseDate);
+  }
+
+  ngOnDestroy(): void {
+    this.weekSub?.unsubscribe();
   }
 
   public goToWeek(anchor: Date): void {
@@ -118,16 +127,22 @@ export class MoveMealComponent implements OnInit {
 
     const todayIso = this.datePipe.transform(new Date(), 'yyyy-MM-dd') || '';
 
+    this.weekSub?.unsubscribe();
     this.isLoadingWeek.set(true);
-    this.mealService
-      .getMealsByDateRange(start.getTime(), end.getTime() + 1)
+    let hasEmitted = false;
+    this.weekSub = this.mealOfflineService
+      .getMealsForDateRange(start.getTime(), end.getTime() + 1)
       .pipe(finalize(() => this.isLoadingWeek.set(false)))
       .subscribe({
-        next: (meals) => {
+        next: ({ meals }) => {
+          hasEmitted = true;
+          this.isLoadingWeek.set(false);
           const byIso = new Map<string, Meal[]>();
           for (const m of meals || []) {
             const iso =
-              this.datePipe.transform(new Date(m.date), 'yyyy-MM-dd') || '';
+              toLocalIsoDate(m.date) ||
+              this.datePipe.transform(new Date(m.date), 'yyyy-MM-dd') ||
+              '';
             if (!iso) continue;
             const list = byIso.get(iso) || [];
             list.push(m);
@@ -153,11 +168,13 @@ export class MoveMealComponent implements OnInit {
           this.weekRows = rows;
         },
         error: () => {
-          this.messageService.add({
-            severity: 'error',
-            summary: 'Erreur',
-            detail: 'Impossible de charger les repas de cette semaine.',
-          });
+          if (!hasEmitted) {
+            this.messageService.add({
+              severity: 'error',
+              summary: 'Erreur',
+              detail: 'Impossible de charger les repas de cette semaine.',
+            });
+          }
         },
       });
   }
@@ -204,12 +221,14 @@ export class MoveMealComponent implements OnInit {
     if (!this.selectedDate || !this.providedMeal || this.isSubmitting()) return;
 
     this.isSubmitting.set(true);
-    this.mealService
-      .moveMeal(this.providedMeal, this.selectedDate)
+    const targetDate = this.selectedDate;
+    const meal = this.providedMeal;
+    this.mealOfflineService
+      .moveMeal(meal, targetDate)
       .pipe(finalize(() => this.isSubmitting.set(false)))
       .subscribe({
         next: (response) => {
-          this.ref.close(response);
+          this.ref.close(response.meal ?? { ...meal, date: targetDate });
         },
         error: () => {
           this.messageService.add({
@@ -225,13 +244,15 @@ export class MoveMealComponent implements OnInit {
     if (!this.providedMeal || !this.selectedDate || this.isSubmitting()) return;
 
     this.isSubmitting.set(true);
+    const targetDate = this.selectedDate;
+    const meal = this.providedMeal;
     const req$ = this.selectedMeal
-      ? this.mealService.swapMeals(this.providedMeal, this.selectedMeal)
-      : this.mealService.swapMeal(this.providedMeal, this.selectedDate);
+      ? this.mealOfflineService.swapMeals(meal, this.selectedMeal)
+      : this.mealOfflineService.swapMeal(meal, targetDate);
 
     req$.pipe(finalize(() => this.isSubmitting.set(false))).subscribe({
       next: (result) => {
-        this.ref.close(result);
+        this.ref.close(result.meal ?? { ...meal, date: targetDate });
       },
       error: () => {
         this.messageService.add({

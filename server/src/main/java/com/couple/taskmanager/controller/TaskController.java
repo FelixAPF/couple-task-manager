@@ -75,13 +75,21 @@ public class TaskController extends GenericController<Task, TaskDto, TaskService
     public TaskDto completeTask(
             @PathVariable Long taskId,
             @RequestParam(value = "targetUserId", required = false) Long targetUserId,
+            @RequestParam(value = "operationKey", required = false) String operationKey,
+            @RequestParam(value = "expectedDueDate", required = false) Long expectedDueDate,
+            @RequestParam(value = "queuedAt", required = false) Long queuedAt,
             @AuthenticationPrincipal UserDetails userDetails) {
-        return service.completeTask(taskId, (CTMUser) userDetails, targetUserId);
+        return service.completeTask(taskId, (CTMUser) userDetails, targetUserId, operationKey, expectedDueDate, queuedAt);
     }
 
     @PostMapping("/{taskId}/skip")
-    public TaskDto skipTask(@PathVariable Long taskId, @AuthenticationPrincipal UserDetails userDetails) {
-        return service.skipTask(taskId, (CTMUser) userDetails);
+    public TaskDto skipTask(
+            @PathVariable Long taskId,
+            @RequestParam(value = "operationKey", required = false) String operationKey,
+            @RequestParam(value = "expectedDueDate", required = false) Long expectedDueDate,
+            @RequestParam(value = "queuedAt", required = false) Long queuedAt,
+            @AuthenticationPrincipal UserDetails userDetails) {
+        return service.skipTask(taskId, (CTMUser) userDetails, operationKey, expectedDueDate, queuedAt);
     }
 
     @PutMapping("/{taskId}/reschedule")

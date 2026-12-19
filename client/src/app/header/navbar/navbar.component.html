@@ -75,10 +75,64 @@
       }
     </div>
 
-    <!-- Right Controls: Notifications & Profile/Space Trigger -->
-    <div class="flex items-center gap-2 sm:gap-2.5">
+    <!-- Right Controls: Sync Pill, Notifications & Profile/Space Trigger -->
+    <div class="flex items-center gap-1.5 sm:gap-2.5">
 
       @if (isLoggedIn$ | async) {
+        <!-- Sync / Offline Status Pill -->
+        @switch (offlineState.syncStatus()) {
+          @case ('SYNCED') {
+            <span
+              class="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold bg-emerald-50/90 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60 select-none shrink-0"
+              title="Synchronisé avec le serveur">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+              <i class="pi pi-check-circle text-[10px] hidden sm:inline"></i>
+              <span>À jour</span>
+            </span>
+          }
+          @case ('SYNCING') {
+            <span
+              class="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold bg-indigo-50/90 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/60 select-none shrink-0"
+              title="Synchronisation en cours">
+              <i class="pi pi-sync pi-spin text-[10px]"></i>
+              <span>Synchro...</span>
+              @if (offlineState.pendingSyncCount() > 0) {
+                <span class="px-1.5 py-0.2 rounded-full text-[9px] font-black bg-indigo-600 text-white">
+                  {{ offlineState.pendingSyncCount() }}
+                </span>
+              }
+            </span>
+          }
+          @case ('STALE') {
+            <button type="button"
+              (click)="offlineState.checkReachabilityNow()"
+              [disabled]="offlineState.isCheckingReachability()"
+              class="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold bg-amber-50/80 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/60 hover:bg-amber-100/80 dark:hover:bg-amber-900/50 transition-colors cursor-pointer shrink-0"
+              title="Données en cache local — cliquer pour actualiser"
+              aria-label="Données locales, actualiser">
+              <i class="pi pi-refresh text-[10px]" [class.pi-spin]="offlineState.isCheckingReachability()"></i>
+              <span>Données locales</span>
+            </button>
+          }
+          @case ('OFFLINE') {
+            <button type="button"
+              (click)="offlineState.checkReachabilityNow()"
+              [disabled]="offlineState.isCheckingReachability()"
+              class="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold bg-amber-100/90 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-700 hover:bg-amber-200/80 dark:hover:bg-amber-900/70 transition-colors cursor-pointer shrink-0"
+              title="Mode hors ligne — cliquer pour réessayer la connexion"
+              aria-label="Hors ligne, réessayer la connexion">
+              <i class="pi pi-exclamation-triangle text-[10px]"></i>
+              <span>Hors ligne</span>
+              @if (offlineState.pendingSyncCount() > 0) {
+                <span class="px-1.5 py-0.2 rounded-full text-[9px] font-black bg-amber-600 text-white">
+                  {{ offlineState.pendingSyncCount() }}
+                </span>
+              }
+              <i class="pi pi-refresh text-[10px] opacity-80" [class.pi-spin]="offlineState.isCheckingReachability()"></i>
+            </button>
+          }
+        }
+
         <div #notificationContainer class="relative">
           <button type="button" (click)="toggleNotifications($event)"
             class="w-10 h-10 flex items-center justify-center cursor-pointer text-surface-500 dark:text-surface-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-all duration-200 relative focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400 rounded-2xl hover:bg-surface-100 dark:hover:bg-surface-800/80 active:scale-95 border-0 bg-transparent"

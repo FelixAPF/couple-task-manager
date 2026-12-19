@@ -92,6 +92,7 @@ import localeFrCA from '@angular/common/locales/fr-CA';
 import { LoadingInterceptor } from './interceptor/loading.interceptor';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { AuthService } from './service/auth.service';
+import { HouseholdService } from './service/household.service';
 import { firstValueFrom } from 'rxjs';
 
 registerLocaleData(localeFrCA, 'fr-CA');
@@ -100,8 +101,16 @@ const httpLoaderFactory: (http: HttpClient) => TranslateHttpLoader = (
   http: HttpClient
 ) => new TranslateHttpLoader(http, './i18n/', '.json');
 
-export function initializeAuth(authService: AuthService) {
-  return () => firstValueFrom(authService.attemptSilentLogin());
+export function initializeAuth(
+  authService: AuthService,
+  householdService: HouseholdService
+) {
+  return () => {
+    if (authService.hasOfflineSession()) {
+      householdService.restoreCachedHousehold();
+    }
+    return firstValueFrom(authService.attemptSilentLogin());
+  };
 }
 
 const scrollConfig: InMemoryScrollingOptions = {
@@ -188,7 +197,7 @@ export const appConfig: ApplicationConfig = {
     {
       provide: APP_INITIALIZER,
       useFactory: initializeAuth,
-      deps: [AuthService],
+      deps: [AuthService, HouseholdService],
       multi: true,
     },
     providePrimeNG({

@@ -21,6 +21,7 @@ import { Household, HouseholdMember, UserRole } from '../../model/household';
 import { AppNotification } from '../../model/notification';
 import { NotificationService } from '../../service/notification.service';
 import { UiStateService } from '../../service/ui-state.service';
+import { OfflineStateService } from '../../service/offline-state.service';
 import { CommonModule } from '@angular/common';
 
 @Component({
@@ -43,6 +44,7 @@ export class NavbarComponent implements OnInit {
   private dialogService = inject(DialogService);
   private notificationService = inject(NotificationService);
   private uiState = inject(UiStateService);
+  readonly offlineState = inject(OfflineStateService);
 
   USER_ROLE = UserRole;
   showNotifications = false;

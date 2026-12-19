@@ -19,7 +19,8 @@ import { CompletedTasksComponent } from '../../../tasks/completed-tasks/complete
 import { TaskAssignment, TaskAssignmentDto } from '../../../model/task-period';
 import { FormsModule } from '@angular/forms';
 import { Meal } from '../../../model/meals';
-import { MealService } from '../../../service/meal.service';
+import { MealOfflineService } from '../../../service/meal-offline.service';
+import { OfflineStateService } from '../../../service/offline-state.service';
 import { Subscription } from 'rxjs';
 import { MealCardComponent } from '../../../meal-planning/meal-card/meal-card.component';
 import { RecipeDialogComponent } from '../../../meal-planning/recipe-dialog/recipe-dialog.component';
@@ -59,7 +60,11 @@ export function areTwoDatesEqual(date1: Date, date2: Date): boolean {
 })
 export class DashboardComponent {
   readonly preferences = new DashboardLayout();
-  ngOnDestroy() { this.subscription.unsubscribe(); }
+  ngOnDestroy() {
+    this.todayMealSub?.unsubscribe();
+    this.tripsSub?.unsubscribe();
+    this.subscription.unsubscribe();
+  }
 
   expiredTasks: TaskWithCompletedDate[] = [];
   tasks: Task[] = [];
@@ -73,7 +78,12 @@ export class DashboardComponent {
   collapseCompletedTasks: string = '0';
   todayMeals: Meal[] = [];
   private dialogService = inject(DialogService);
+  private mealOfflineService = inject(MealOfflineService);
+  readonly offlineState = inject(OfflineStateService);
   subscription: Subscription = new Subscription();
+  private todayMealSub?: Subscription;
+  private tripsSub?: Subscription;
+  private prefetchedHouseholdId: number | null = null;
 
   // --- Voyages & Compte à rebours ---
   private travelService = inject(TravelService);
@@ -123,7 +133,6 @@ export class DashboardComponent {
   constructor(
     private taskService: TaskService,
     private householdService: HouseholdService,
-    private mealService: MealService,
     private datePipe: DatePipe,
     @Inject(LOCALE_ID) private locale: string
   ) {}
@@ -139,6 +148,11 @@ export class DashboardComponent {
     this.subscription.add(this.householdService.household$.subscribe((household) => {
       this.householdName = household?.name || null;
       this.preferences.loadLayout(household?.id && household?.currentUser ? 'dashboard:v1:' + household.id + ':' + household.currentUser.id : '');
+      if (household?.id && household.id !== this.prefetchedHouseholdId) {
+        this.prefetchedHouseholdId = household.id;
+        void this.mealOfflineService.prefetchTwoWeeks();
+        this.retrieveTodayMeal();
+      }
     }));
     this.todayNormalizedDate.setHours(0, 0, 0, 0);
     this.formattedTodayDate =
@@ -151,25 +165,38 @@ export class DashboardComponent {
       this.formattedTodayDate.charAt(0).toUpperCase() +
       this.formattedTodayDate.slice(1);
 
-    const storedHideCompletedTasks = localStorage.getItem('hideCompletedTasks');
-    if (storedHideCompletedTasks !== null) {
-      this.hideCompletedTasks = JSON.parse(storedHideCompletedTasks);
-    }
-    const storedCollapseCompletedTasks = localStorage.getItem(
-      'collapseCompletedTasks'
-    );
-    if (storedCollapseCompletedTasks !== null) {
-      this.collapseCompletedTasks = JSON.parse(storedCollapseCompletedTasks)
-        ? '0'
-        : '1';
+    if (typeof localStorage !== 'undefined') {
+      const storedHideCompletedTasks = localStorage.getItem('hideCompletedTasks');
+      if (storedHideCompletedTasks !== null) {
+        this.hideCompletedTasks = JSON.parse(storedHideCompletedTasks);
+      }
+      const storedCollapseCompletedTasks = localStorage.getItem(
+        'collapseCompletedTasks'
+      );
+      if (storedCollapseCompletedTasks !== null) {
+        this.collapseCompletedTasks = JSON.parse(storedCollapseCompletedTasks)
+          ? '0'
+          : '1';
+      }
     }
 
-    if (!this.hideCompletedTasks) {
-      this.retrieveTaskAssignmentsByDate();
-    }
-    this.retrieveExpiredTasks();
     this.retrieveTodayMeal();
     this.retrieveNextUpcomingTrip();
+
+    this.subscription.add(
+      this.mealOfflineService.mealsUpdated$.subscribe(() => {
+        this.retrieveTodayMeal();
+      })
+    );
+
+    this.subscription.add(
+      this.offlineState.online$.subscribe(() => {
+        void this.mealOfflineService.prefetchTwoWeeks();
+        this.retrieveTodayMeal();
+        this.retrieveNextUpcomingTrip();
+        this.financeService.loadFinanceData();
+      })
+    );
 
     this.subscription.add(
       this.householdService
@@ -185,51 +212,55 @@ export class DashboardComponent {
   }
 
   retrieveNextUpcomingTrip(): void {
-    this.subscription.add(
-      this.travelService.getTrips().subscribe({
-        next: (trips: Trip[]) => {
-          if (!trips || trips.length === 0) {
-            this.nextUpcomingTrip = null;
-            return;
-          }
+    this.tripsSub?.unsubscribe();
+    this.tripsSub = this.travelService.getTrips().subscribe({
+      next: (trips: Trip[]) => {
+        if (!trips || trips.length === 0) {
+          this.nextUpcomingTrip = null;
+          return;
+        }
 
-          const today = new Date();
-          today.setHours(0, 0, 0, 0);
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
 
-          const futureTrips = trips
-            .filter((t: Trip) => {
-              if (!t.departureDate) return false;
-              const cleanStr =
-                typeof t.departureDate === 'string'
-                  ? t.departureDate.split('T')[0]
-                  : '';
-              const [y, m, d] = cleanStr.split('-').map(Number);
-              if (!y || !m || !d) return false;
-              const tripDate = new Date(y, m - 1, d);
-              tripDate.setHours(0, 0, 0, 0);
-              return tripDate.getTime() >= today.getTime();
-            })
-            .sort(
-              (a: Trip, b: Trip) =>
-                new Date(a.departureDate).getTime() -
-                new Date(b.departureDate).getTime()
-            );
+        const futureTrips = trips
+          .filter((t: Trip) => {
+            if (!t.departureDate) return false;
+            const cleanStr =
+              typeof t.departureDate === 'string'
+                ? t.departureDate.split('T')[0]
+                : '';
+            const [y, m, d] = cleanStr.split('-').map(Number);
+            if (!y || !m || !d) return false;
+            const tripDate = new Date(y, m - 1, d);
+            tripDate.setHours(0, 0, 0, 0);
+            return tripDate.getTime() >= today.getTime();
+          })
+          .sort(
+            (a: Trip, b: Trip) =>
+              new Date(a.departureDate).getTime() -
+              new Date(b.departureDate).getTime()
+          );
 
-          this.nextUpcomingTrip =
-            futureTrips.length > 0 ? futureTrips[0] : null;
-        },
-      })
-    );
+        this.nextUpcomingTrip =
+          futureTrips.length > 0 ? futureTrips[0] : null;
+      },
+      error: () => {
+        // Keep cached trip state if network fails without cache.
+      },
+    });
   }
 
   retrieveTodayMeal(): void {
-    this.subscription.add(
-      this.mealService
-        .getMealsByDate(this.todayNormalizedDate)
-        .subscribe((meals) => {
-          this.todayMeals = meals || [];
-        })
-    );
+    this.todayMealSub?.unsubscribe();
+    this.todayMealSub = this.mealOfflineService.getMealsForToday().subscribe({
+      next: ({ meals }) => {
+        this.todayMeals = meals || [];
+      },
+      error: () => {
+        // Preserve already-rendered cached meals on transient errors.
+      },
+    });
   }
 
   openRecipeDialog(meal: Meal): void {
@@ -259,56 +290,32 @@ export class DashboardComponent {
   }
 
   saveHideStorage(arg0: string, arg1: boolean) {
-    localStorage.setItem(arg0, arg1.toString());
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(arg0, arg1.toString());
+    }
   }
 
   onHideCompletedTasks(value: any) {
     this.hideCompletedTasks = value.checked;
-    localStorage.setItem(
-      'hideCompletedTasks',
-      this.hideCompletedTasks.toString()
-    );
-    if (!this.hideCompletedTasks) {
-      this.retrieveTaskAssignmentsByDate();
-    } else {
-      this.taskAssignments = [];
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(
+        'hideCompletedTasks',
+        this.hideCompletedTasks.toString()
+      );
     }
+    this.taskAssignments = [];
   }
 
-  refreshExpiredTasks(taskId: number) {
-    const isTaskExpired = this.tasks.find((t) => t.id === taskId) !== undefined;
-    if (isTaskExpired) {
-      this.retrieveExpiredTasks();
-    }
-    this.retrieveTaskAssignmentsByDate();
+  refreshExpiredTasks(_taskId: number) {
+    // Legacy expired/by-date task endpoints were retired; keep binding safe without firing 404s.
   }
 
   retrieveExpiredTasks() {
-    this.subscription.add(
-      this.taskService.retrieveTasksNotDoneInLongTime().subscribe((tasks) => {
-        this.tasks = tasks.map((task) => task.task);
-        this.expiredTasks = tasks.sort(
-          (a: TaskWithCompletedDate, b: TaskWithCompletedDate) => {
-            if (a.completedDate === null && b.completedDate === null) return 0;
-            if (a.completedDate === null) return -1;
-            if (b.completedDate === null) return 1;
-            return (
-              new Date(a.completedDate).getTime() -
-              new Date(b.completedDate).getTime()
-            );
-          }
-        );
-      })
-    );
+    this.expiredTasks = [];
+    this.tasks = [];
   }
 
   retrieveTaskAssignmentsByDate() {
-    this.subscription.add(
-      this.taskService
-        .getTaskAssignmentsByDate(this.todayDate)
-        .subscribe((taskAssignments) => {
-          this.taskAssignments = taskAssignments;
-        })
-    );
+    this.taskAssignments = [];
   }
 }

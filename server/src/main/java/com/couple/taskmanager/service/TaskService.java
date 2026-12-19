@@ -6,6 +6,7 @@ import com.couple.taskmanager.model.dto.*;
 import com.couple.taskmanager.repository.CTMUserRepository;
 import com.couple.taskmanager.repository.HouseholdRepository;
 import com.couple.taskmanager.repository.ProcedureRepository;
+import com.couple.taskmanager.repository.TaskCompletionReceiptRepository;
 import com.couple.taskmanager.repository.TaskHistoryRepository;
 import com.couple.taskmanager.repository.TaskRepository;
 import com.couple.taskmanager.repository.blindbox.BlindBoxKeyRepository;
@@ -51,6 +52,13 @@ public class TaskService implements IGenericService<Task, TaskDto> {
 
     @Autowired
     private BlindBoxKeyRepository keyRepository;
+
+    @Autowired(required = false)
+    private TaskCompletionReceiptRepository taskCompletionReceiptRepository;
+
+    private static final String SYNC_STATUS_APPLIED = "APPLIED";
+    private static final String SYNC_STATUS_SKIPPED = "SKIPPED_ALREADY_COMPLETED";
+    private static final long DUE_DATE_DRIFT_TOLERANCE_MS = 60_000L;
 
     // --- IGenericService Implementation ---
 
@@ -176,25 +184,57 @@ public class TaskService implements IGenericService<Task, TaskDto> {
 
     @Transactional
     public TaskDto completeTask(Long taskId, CTMUser actor, Long targetUserId) {
-        Task task = taskRepository.findByIdAndHouseholdId(taskId, actor.getHousehold().getId())
-                .orElseThrow(() -> new NoSuchElementException("Task not found"));
+        return completeTask(taskId, actor, targetUserId, null, null, null);
+    }
 
+    /**
+     * Completes a task with optional offline idempotency and conflict protection so queued replays
+     * do not double-grant rewards or overwrite a partner's newer completion.
+     */
+    @Transactional
+    public TaskDto completeTask(
+            Long taskId,
+            CTMUser actor,
+            Long targetUserId,
+            String operationKey,
+            Long expectedDueDate,
+            Long queuedAt) {
+        if (actor == null || actor.getHousehold() == null) {
+            throw new AccessDeniedException("User does not belong to a household");
+        }
+        Long householdId = actor.getHousehold().getId();
+        String receiptId = buildReceiptId(actor, "complete", operationKey);
+
+        Optional<TaskCompletionReceipt> existingReceipt = findExistingReceipt(receiptId);
+        if (existingReceipt.isPresent()) {
+            return toSyncDto(loadTaskForReceiptReplay(taskId, householdId), existingReceipt.get().getStatus());
+        }
+
+        Task task = lockTaskForHousehold(taskId, householdId);
         CTMUser effectiveUser = resolveHouseholdTargetMember(actor, targetUserId);
 
+        if (isConflictingSyncState(task, taskId, expectedDueDate, queuedAt)) {
+            saveReceiptIfNeeded(receiptId, taskId, SYNC_STATUS_SKIPPED);
+            return toSyncDto(task, SYNC_STATUS_SKIPPED);
+        }
+
+        Date now = new Date();
         task.setNotified(false);
         task.setClaimedBy(null);
 
-        taskHistoryRepository.save(new TaskHistory(task, effectiveUser, new Date()));
+        taskHistoryRepository.save(new TaskHistory(task, effectiveUser, now));
 
         Date dueDate = task.isFixedDay()
-                ? calculateNextDueDate(new Date(), task.getReferenceDate(), task.getFrequency())
-                : calculateNextDueDate(new Date(), task.getFrequency());
+                ? calculateNextDueDate(now, task.getReferenceDate(), task.getFrequency())
+                : calculateNextDueDate(now, task.getFrequency());
         task.setDueDate(dueDate);
 
         StreamUtils.ofNullable(keyRepository.findAllActivatedTrue())
                 .forEach(key -> blindBoxService.grantKeyToUser(effectiveUser.getId(), key.getId(), 1));
 
-        return new TaskDto(taskRepository.save(task));
+        Task savedTask = taskRepository.save(task);
+        saveReceiptIfNeeded(receiptId, taskId, SYNC_STATUS_APPLIED);
+        return toSyncDto(savedTask, receiptId != null ? SYNC_STATUS_APPLIED : null);
     }
 
     private Date calculateNextDueDate(Date completedDate, Date referenceDate, @NonNull Frequency frequency) {
@@ -246,13 +286,102 @@ public class TaskService implements IGenericService<Task, TaskDto> {
 
     @Transactional
     public TaskDto skipTask(Long taskId, CTMUser user) {
-        Task task = taskRepository.findByIdAndHouseholdId(taskId, user.getHousehold().getId())
-                .orElseThrow(() -> new NoSuchElementException("Task not found"));
+        return skipTask(taskId, user, null, null, null);
+    }
+
+    /**
+     * Skips a task with optional offline idempotency and conflict protection.
+     */
+    @Transactional
+    public TaskDto skipTask(
+            Long taskId,
+            CTMUser actor,
+            String operationKey,
+            Long expectedDueDate,
+            Long queuedAt) {
+        if (actor == null || actor.getHousehold() == null) {
+            throw new AccessDeniedException("User does not belong to a household");
+        }
+        Long householdId = actor.getHousehold().getId();
+        String receiptId = buildReceiptId(actor, "skip", operationKey);
+
+        Optional<TaskCompletionReceipt> existingReceipt = findExistingReceipt(receiptId);
+        if (existingReceipt.isPresent()) {
+            return toSyncDto(loadTaskForReceiptReplay(taskId, householdId), existingReceipt.get().getStatus());
+        }
+
+        Task task = lockTaskForHousehold(taskId, householdId);
+        if (isConflictingSyncState(task, taskId, expectedDueDate, queuedAt)) {
+            saveReceiptIfNeeded(receiptId, taskId, SYNC_STATUS_SKIPPED);
+            return toSyncDto(task, SYNC_STATUS_SKIPPED);
+        }
 
         // Changed task.getDueDate() to new Date() right here!
         task.setDueDate(calculateNextDueDate(new Date(), task.getFrequency()));
         task.setClaimedBy(null);
-        return new TaskDto(taskRepository.save(task));
+        Task savedTask = taskRepository.save(task);
+        saveReceiptIfNeeded(receiptId, taskId, SYNC_STATUS_APPLIED);
+        return toSyncDto(savedTask, receiptId != null ? SYNC_STATUS_APPLIED : null);
+    }
+
+    private String buildReceiptId(CTMUser actor, String action, String operationKey) {
+        if (operationKey == null || operationKey.isBlank()) {
+            return null;
+        }
+        return actor.getHousehold().getId() + ":" + actor.getId() + ":" + action + ":" + operationKey;
+    }
+
+    private Optional<TaskCompletionReceipt> findExistingReceipt(String receiptId) {
+        if (receiptId == null || taskCompletionReceiptRepository == null) {
+            return Optional.empty();
+        }
+        return taskCompletionReceiptRepository.findById(receiptId);
+    }
+
+    private Task lockTaskForHousehold(Long taskId, Long householdId) {
+        Optional<Task> locked = taskRepository.lockByIdAndHouseholdId(taskId, householdId);
+        if (locked != null && locked.isPresent()) {
+            return locked.get();
+        }
+        return taskRepository.findByIdAndHouseholdId(taskId, householdId)
+                .orElseThrow(() -> new NoSuchElementException("Task not found"));
+    }
+
+    private Task loadTaskForReceiptReplay(Long taskId, Long householdId) {
+        Optional<Task> found = taskRepository.findByIdAndHouseholdId(taskId, householdId);
+        if (found != null && found.isPresent()) {
+            return found.get();
+        }
+        Optional<Task> locked = taskRepository.lockByIdAndHouseholdId(taskId, householdId);
+        if (locked != null && locked.isPresent()) {
+            return locked.get();
+        }
+        throw new NoSuchElementException("Task not found");
+    }
+
+    private boolean isConflictingSyncState(Task task, Long taskId, Long expectedDueDate, Long queuedAt) {
+        if (expectedDueDate != null) {
+            if (task.getDueDate() == null
+                    || Math.abs(task.getDueDate().getTime() - expectedDueDate) > DUE_DATE_DRIFT_TOLERANCE_MS) {
+                return true;
+            }
+        }
+        if (queuedAt != null && taskHistoryRepository.existsByTaskIdAndCompletedDateAfter(taskId, new Date(queuedAt))) {
+            return true;
+        }
+        return false;
+    }
+
+    private void saveReceiptIfNeeded(String receiptId, Long taskId, String status) {
+        if (receiptId != null && taskCompletionReceiptRepository != null) {
+            taskCompletionReceiptRepository.save(new TaskCompletionReceipt(receiptId, taskId, status, Instant.now()));
+        }
+    }
+
+    private TaskDto toSyncDto(Task task, String offlineSyncStatus) {
+        TaskDto dto = new TaskDto(task);
+        dto.setOfflineSyncStatus(offlineSyncStatus);
+        return dto;
     }
 
     @Transactional

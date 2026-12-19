@@ -4,6 +4,7 @@ import com.couple.taskmanager.enums.Frequency;
 import com.couple.taskmanager.enums.Room;
 import com.couple.taskmanager.model.CTMUser;
 import com.couple.taskmanager.model.Task;
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -34,6 +35,9 @@ public class TaskDto {
     private Long procedureId;
     private Long rewardKeyId;
     private int rewardKeyQuantity;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String offlineSyncStatus;
 
     public TaskDto(Task task) {
         this.id = task.getId();

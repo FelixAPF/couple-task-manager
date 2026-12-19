@@ -1,7 +1,13 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Pipe, PipeTransform } from '@angular/core';
-import { Observable, of, shareReplay } from 'rxjs';
+import { Observable, of, shareReplay, Subscription, timeout } from 'rxjs';
 import { environment } from '../../environment';
+import { HouseholdService } from '../../service/household.service';
+import { OfflineAssetCacheService } from '../../service/offline-asset-cache.service';
+import {
+  API_FAST_TIMEOUT_MS,
+  OfflineStateService,
+} from '../../service/offline-state.service';
 
 const FAILURE_COOLDOWN_MS = 60_000;
 
@@ -10,15 +16,23 @@ interface CachedImageEntry {
   failedUntil?: number;
 }
 
-const httpClientCaches = new WeakMap<HttpClient, Map<string, CachedImageEntry>>();
+interface HttpCacheState {
+  entries: Map<string, CachedImageEntry>;
+  onlineWired: boolean;
+}
 
-function getCacheForHttp(http: HttpClient): Map<string, CachedImageEntry> {
-  let cache = httpClientCaches.get(http);
-  if (!cache) {
-    cache = new Map<string, CachedImageEntry>();
-    httpClientCaches.set(http, cache);
+const httpClientCaches = new WeakMap<HttpClient, HttpCacheState>();
+
+function getCacheForHttp(http: HttpClient): HttpCacheState {
+  let state = httpClientCaches.get(http);
+  if (!state) {
+    state = {
+      entries: new Map<string, CachedImageEntry>(),
+      onlineWired: false,
+    };
+    httpClientCaches.set(http, state);
   }
-  return cache;
+  return state;
 }
 
 export function invalidatePrivateImageCache(url?: string): void {
@@ -31,11 +45,16 @@ export function isPrivateImageUrl(value: string): boolean {
   return privateImageUrl(value) !== null;
 }
 
+function getBaseUri(): string {
+  return typeof document !== 'undefined' ? document.baseURI : 'https://app.local/';
+}
+
 function privateImageUrl(value: string): URL | null {
-  const api = new URL(environment.apiUrl, document.baseURI);
+  const baseUri = getBaseUri();
+  const api = new URL(environment.apiUrl, baseUri);
   let image: URL;
   try {
-    image = new URL(value, document.baseURI);
+    image = new URL(value, baseUri);
   } catch {
     return null;
   }
@@ -47,23 +66,46 @@ function privateImageUrl(value: string): URL | null {
 @Pipe({ name: 'privateImage', standalone: true })
 export class PrivateImagePipe implements PipeTransform {
   private readonly http = inject(HttpClient);
+  private readonly assetCache = inject(OfflineAssetCacheService, { optional: true });
+  private readonly offlineState = inject(OfflineStateService, { optional: true });
+  private readonly householdService = inject(HouseholdService, { optional: true });
+
   private lastInput: string | null | undefined = undefined;
   private lastObservable: Observable<string | null> | null = null;
 
-  transform(value: string | null | undefined): Observable<string | null> {
-    if (this.lastObservable && value === this.lastInput) {
-      return this.lastObservable;
-    }
+  private ensureOnlineCooldownReset(cacheState: HttpCacheState): void {
+    if (!this.offlineState || cacheState.onlineWired) return;
+    cacheState.onlineWired = true;
+    this.offlineState.online$.subscribe(() => {
+      for (const [key, entry] of cacheState.entries.entries()) {
+        if (entry.failedUntil && !entry.shared$) {
+          cacheState.entries.delete(key);
+        } else if (entry.failedUntil) {
+          delete entry.failedUntil;
+        }
+      }
+    });
+  }
 
-    this.lastInput = value;
+  transform(value: string | null | undefined): Observable<string | null> {
+    const cacheState = getCacheForHttp(this.http);
+    this.ensureOnlineCooldownReset(cacheState);
 
     if (!value) {
+      if (this.lastObservable && value === this.lastInput) {
+        return this.lastObservable;
+      }
+      this.lastInput = value;
       this.lastObservable = of(null);
       return this.lastObservable;
     }
 
     const image = privateImageUrl(value);
     if (!image) {
+      if (this.lastObservable && value === this.lastInput) {
+        return this.lastObservable;
+      }
+      this.lastInput = value;
       this.lastObservable = of(value);
       return this.lastObservable;
     }
@@ -71,45 +113,85 @@ export class PrivateImagePipe implements PipeTransform {
     // Keep authenticated requests separate from the old, publicly cached URL.
     image.searchParams.set('private', '1');
     const href = image.href;
-    const cache = getCacheForHttp(this.http);
+    const cache = cacheState.entries;
     const existing = cache.get(href);
 
     if (existing?.failedUntil && Date.now() < existing.failedUntil) {
-      this.lastObservable = of(null);
-      return this.lastObservable;
+      return of(null);
     }
 
     if (existing?.shared$) {
-      this.lastObservable = existing.shared$;
-      return this.lastObservable;
+      return existing.shared$;
     }
 
     const entry: CachedImageEntry = {};
-    const shared$ = new Observable<string | null>(subscriber => {
+    const shared$ = new Observable<string | null>((subscriber) => {
+      const householdId = this.householdService?.getCurrentHousehold()?.id ?? null;
+      const isOffline =
+        (typeof navigator !== 'undefined' && navigator.onLine === false) ||
+        (this.offlineState?.isOffline() ?? false);
+
       let objectUrl: string | null = null;
-      const sub = this.http.get(href, {
-        responseType: 'blob',
-        headers: { 'Cache-Control': 'no-cache' },
-      }).subscribe({
-        next: blob => {
-          if (!blob.type.startsWith('image/')) {
-            cache.set(href, { failedUntil: Date.now() + FAILURE_COOLDOWN_MS });
-            subscriber.next(null);
-            subscriber.complete();
-            return;
-          }
-          objectUrl = URL.createObjectURL(blob);
-          subscriber.next(objectUrl);
-        },
-        error: () => {
-          cache.set(href, { failedUntil: Date.now() + FAILURE_COOLDOWN_MS });
-          subscriber.next(null);
-          subscriber.complete();
-        },
-      });
+      let unsubscribed = false;
+      let sub: Subscription | null = null;
+
+      const recordFailure = () => {
+        if (unsubscribed) return;
+        cache.set(href, { failedUntil: Date.now() + FAILURE_COOLDOWN_MS });
+        subscriber.next(null);
+        subscriber.complete();
+      };
+
+      const fallbackFromAssetCache = () => {
+        if (!this.assetCache) {
+          recordFailure();
+          return;
+        }
+        void this.assetCache
+          .getBlob(href, householdId)
+          .then((cachedBlob) => {
+            if (unsubscribed) return;
+            if (cachedBlob && cachedBlob.type.startsWith('image/')) {
+              objectUrl = URL.createObjectURL(cachedBlob);
+              subscriber.next(objectUrl);
+            } else {
+              recordFailure();
+            }
+          })
+          .catch(() => {
+            recordFailure();
+          });
+      };
+
+      if (isOffline) {
+        fallbackFromAssetCache();
+      } else {
+        sub = this.http
+          .get(href, {
+            responseType: 'blob',
+            headers: { 'Cache-Control': 'no-cache' },
+          })
+          .pipe(timeout(API_FAST_TIMEOUT_MS))
+          .subscribe({
+            next: (blob) => {
+              if (unsubscribed) return;
+              if (!blob || !blob.type.startsWith('image/')) {
+                fallbackFromAssetCache();
+                return;
+              }
+              void this.assetCache?.putBlob(href, blob, householdId);
+              objectUrl = URL.createObjectURL(blob);
+              subscriber.next(objectUrl);
+            },
+            error: () => {
+              fallbackFromAssetCache();
+            },
+          });
+      }
 
       return () => {
-        sub.unsubscribe();
+        unsubscribed = true;
+        sub?.unsubscribe();
         const current = cache.get(href);
         if (current?.shared$ === shared$) {
           cache.delete(href);

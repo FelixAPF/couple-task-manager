@@ -1,8 +1,10 @@
 package com.couple.taskmanager.repository;
 
 import com.couple.taskmanager.model.Task;
+import jakarta.persistence.LockModeType;
 import jakarta.persistence.Tuple;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -20,6 +22,10 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
 
     @Query("SELECT t FROM Task t WHERE t.id = :taskId AND t.household.id = :householdId")
     Optional<Task> findByIdAndHouseholdId(@Param("taskId")Long taskId,@Param("householdId") Long householdId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM Task t WHERE t.id = :taskId AND t.household.id = :householdId")
+    Optional<Task> lockByIdAndHouseholdId(@Param("taskId") Long taskId, @Param("householdId") Long householdId);
 
     @Query("SELECT t FROM Task t WHERE t.dueDate <= :now AND t.isNotified = false AND t.doNotify = true")
     List<Task> findAllTaskDue(@Param("now") Date now);

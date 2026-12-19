@@ -17,6 +17,8 @@ export interface Task {
     procedureId?: number | null;  // NEW
     referenceDate?: Date | null;
     isFixedDay?: boolean;
+    offlineSyncStatus?: 'APPLIED' | 'SKIPPED_ALREADY_COMPLETED';
+    pendingOffline?: boolean;
 }
 
 export interface CreateTaskV1 {

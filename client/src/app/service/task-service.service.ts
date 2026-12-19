@@ -8,6 +8,12 @@ import { addTimeToCurrentDate } from '../utils/DateUtils';
 import { TaskHistoryDto } from '../model/task-history';
 import { ConfettiService } from './confetti.service';
 
+export interface TaskSyncMeta {
+  operationKey?: string;
+  expectedDueDate?: number | null;
+  queuedAt?: number;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -102,19 +108,48 @@ getDashboardTasks(horizon: string = 'MONTH'): Observable<Task[]> {
     return this.http.get<Task[]>(`${this.baseUrl}/dashboard?horizon=${horizon}`);
   }
 
-  completeTask(taskId: number, targetUserId?: number): Observable<Task> {
-    const options = targetUserId != null
-      ? { params: new HttpParams().set('targetUserId', String(targetUserId)) }
-      : {};
-    return this.http.post<Task>(`${this.baseUrl}/${taskId}/complete`, {}, options);
+  private buildTaskActionOptions(
+    targetUserId?: number,
+    syncMeta?: TaskSyncMeta
+  ): { params?: HttpParams } {
+    let params = new HttpParams();
+    if (targetUserId != null) {
+      params = params.set('targetUserId', String(targetUserId));
+    }
+    if (syncMeta?.operationKey) {
+      params = params.set('operationKey', syncMeta.operationKey);
+    }
+    if (syncMeta?.expectedDueDate != null) {
+      params = params.set('expectedDueDate', String(syncMeta.expectedDueDate));
+    }
+    if (syncMeta?.queuedAt != null) {
+      params = params.set('queuedAt', String(syncMeta.queuedAt));
+    }
+    return params.keys().length > 0 ? { params } : {};
+  }
+
+  completeTask(
+    taskId: number,
+    targetUserId?: number,
+    syncMeta?: TaskSyncMeta
+  ): Observable<Task> {
+    return this.http.post<Task>(
+      `${this.baseUrl}/${taskId}/complete`,
+      {},
+      this.buildTaskActionOptions(targetUserId, syncMeta)
+    );
   }
 
   getTodayHistory(): Observable<TaskHistoryDto[]> {
     return this.http.get<TaskHistoryDto[]>(`${this.baseUrl}/history/today`);
   }
 
-  skipTask(taskId: number): Observable<Task> {
-    return this.http.post<Task>(`${this.baseUrl}/${taskId}/skip`, {});
+  skipTask(taskId: number, syncMeta?: TaskSyncMeta): Observable<Task> {
+    return this.http.post<Task>(
+      `${this.baseUrl}/${taskId}/skip`,
+      {},
+      this.buildTaskActionOptions(undefined, syncMeta)
+    );
   }
 
   rescheduleTask(taskId: number, newDueDate: Date): Observable<Task> {

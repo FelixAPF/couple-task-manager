@@ -6,8 +6,8 @@ export const authGuard: CanActivateFn = (route, state) => {
   const authService = inject(AuthService);
   const router = inject(Router);
 
-  // Check the secure in-memory token instead of localStorage
-  if (authService.getToken()) {
+  // Allow access when an in-memory token OR a persisted offline session exists.
+  if (authService.getToken() || authService.hasOfflineSession()) {
     return true;
   }
 

@@ -1,9 +1,15 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
+import { timeout } from 'rxjs/operators';
 import { environment } from '../../environment';
 import { HouseholdService } from '../household.service';
 import { HouseholdMember } from '../../model/household';
+import {
+  API_FAST_TIMEOUT_MS,
+  OfflineStateService,
+  isTransientNetworkError,
+} from '../offline-state.service';
 
 export interface TravelTemplateItem {
   id?: number;
@@ -36,6 +42,7 @@ export interface Trip {
 export class TravelService {
   private http = inject(HttpClient);
   private householdService = inject(HouseholdService);
+  private offlineState = inject(OfflineStateService, { optional: true });
 
   private resolveHouseholdId(householdId?: number | null): number {
     if (householdId && !isNaN(Number(householdId))) {
@@ -69,7 +76,72 @@ export class TravelService {
 
   // --- Voyages & Bagages ---
   getTrips(householdId?: number | null): Observable<Trip[]> {
-    return this.http.get<Trip[]>(`${this.getApiUrl(householdId)}/trips`);
+    const id = this.resolveHouseholdId(householdId);
+    const cacheKey = `travel:trips:v1:${id}`;
+    const cached = this.readTripsCache(cacheKey);
+
+    return new Observable<Trip[]>((subscriber) => {
+      if (cached !== null) {
+        subscriber.next(cached);
+      }
+
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        this.offlineState?.markDomainStale('dashboard', true);
+        if (cached === null) {
+          subscriber.next([]);
+        }
+        subscriber.complete();
+        return;
+      }
+
+      const sub = this.http
+        .get<Trip[]>(`${this.getApiUrl(id)}/trips`)
+        .pipe(timeout(API_FAST_TIMEOUT_MS))
+        .subscribe({
+          next: (trips) => {
+            const list = trips || [];
+            this.writeTripsCache(cacheKey, list);
+            this.offlineState?.reportOnline();
+            this.offlineState?.markDomainStale('dashboard', false);
+            subscriber.next(list);
+            subscriber.complete();
+          },
+          error: (err) => {
+            if (isTransientNetworkError(err)) {
+              this.offlineState?.reportOutage();
+              this.offlineState?.markDomainStale('dashboard', true);
+            }
+            if (cached !== null) {
+              subscriber.complete();
+            } else {
+              subscriber.error(err);
+            }
+          },
+        });
+
+      return () => sub.unsubscribe();
+    });
+  }
+
+  private readTripsCache(key: string): Trip[] | null {
+    if (typeof localStorage === 'undefined') return null;
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as Trip[];
+      return Array.isArray(parsed) ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private writeTripsCache(key: string, trips: Trip[]): void {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      localStorage.setItem(key, JSON.stringify(trips));
+    } catch {
+      // Ignore storage quota or private mode errors.
+    }
   }
 
   createTrip(householdId: number | null | undefined, destination: string, departureDate: string, participantIds?: number[]): Observable<Trip> {

@@ -2,6 +2,7 @@ import { ShoppingSyncService } from './service/shopping-sync.service';
 import {
   Component,
   HostListener,
+  inject,
   NgZone,
   OnDestroy,
   OnInit,
@@ -26,11 +27,13 @@ import { VersionControlService } from './service/version-control.service';
 import { OtaUpdateService } from './service/ota-update.service';
 import {
   asyncScheduler,
-  delay,
+  catchError,
   filter,
   observeOn,
+  of,
   Subscription,
   switchMap,
+  timeout,
 } from 'rxjs';
 import * as ClientVersion from '../../version.json';
 import { HouseholdService } from './service/household.service';
@@ -40,6 +43,12 @@ import { MealService } from './service/meal.service';
 import { Meal } from './model/meals';
 import { isNewerVersion } from './utils/version.utils';
 import { SpotifyGameService } from './games/spot-the-year/spotify-game.service';
+import {
+  API_FAST_TIMEOUT_MS,
+  OfflineStateService,
+} from './service/offline-state.service';
+import { TaskOfflineService } from './service/task-offline.service';
+import { MealOfflineService } from './service/meal-offline.service';
 
 @Component({
   selector: 'app-root',
@@ -69,6 +78,9 @@ export class AppComponent implements OnInit, OnDestroy {
   markingThawMealId: number | null = null;
   isAuthRoute: boolean = false;
   private isAuthenticated = false;
+  private offlineState = inject(OfflineStateService);
+  private taskOfflineService = inject(TaskOfflineService);
+  private mealOfflineService = inject(MealOfflineService);
 
   private readonly AUTH_ROUTES = ['/login', '/register', '/privacy-policy', '/server-error', '/spotify-callback'];
 
@@ -135,8 +147,15 @@ export class AppComponent implements OnInit, OnDestroy {
     }
   }
 
+  private isOfflineNow(): boolean {
+    return (
+      (typeof navigator !== 'undefined' && navigator.onLine === false) ||
+      this.offlineState.isOffline()
+    );
+  }
+
   private checkForAppUpdates(): void {
-    if (!this.platform.ANDROID) return;
+    if (!this.platform.ANDROID || this.isOfflineNow()) return;
 
     void this.otaUpdateService
       .checkAndPrepareUpdate(ClientVersion.version)
@@ -154,14 +173,20 @@ export class AppComponent implements OnInit, OnDestroy {
         }
 
         // Fallback to Play Store prompt only when no OTA bundle could handle a newer server release
-        if (!this.otaReadyVersion) {
+        if (!this.otaReadyVersion && !this.isOfflineNow()) {
           this.subscription.add(
-            this.versionService.retrieveVersion().subscribe((version) => {
-              if (isNewerVersion(version, ClientVersion.version)) {
-                this.outdatedVersion = true;
-                this.showUpdateDialog = true;
-              }
-            })
+            this.versionService
+              .retrieveVersion()
+              .pipe(
+                timeout(API_FAST_TIMEOUT_MS),
+                catchError(() => of(null))
+              )
+              .subscribe((version) => {
+                if (version && isNewerVersion(version, ClientVersion.version)) {
+                  this.outdatedVersion = true;
+                  this.showUpdateDialog = true;
+                }
+              })
           );
         }
       });
@@ -197,11 +222,44 @@ export class AppComponent implements OnInit, OnDestroy {
           this.showThawDialog = false;
           return;
         }
-        this.householdService.retrieveHousehold().subscribe((household) => {
-          this.householdService.setHousehold(household);
+        this.householdService.retrieveHousehold().subscribe({
+          next: (household) => {
+            if (household) {
+              this.householdService.setHousehold(household);
+              if (!this.isOfflineNow()) {
+                void this.mealOfflineService.prefetchTwoWeeks();
+                void this.taskOfflineService.syncPendingActions();
+              }
+            }
+          },
+          error: () => {},
         });
         this.refreshPendingThawMeals();
       })
+    );
+
+    this.subscription.add(
+      this.offlineState.online$
+        .pipe(
+          filter(() => this.authService.hasOfflineSession()),
+          switchMap(() =>
+            this.authService.ensureAuthenticated().pipe(
+              switchMap((authenticated) =>
+                authenticated
+                  ? this.householdService.retrieveHousehold(true)
+                  : of(null)
+              ),
+              catchError(() => of(null))
+            )
+          )
+        )
+        .subscribe((household) => {
+          if (household && this.isAuthenticated) {
+            this.refreshPendingThawMeals();
+            void this.mealOfflineService.prefetchTwoWeeks();
+            void this.taskOfflineService.syncPendingActions();
+          }
+        })
     );
 
     if (this.platform.ANDROID) {
@@ -308,13 +366,20 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   refreshPendingThawMeals(): void {
-    this.mealService.getPendingThawMeals().subscribe({
-      next: (meals) => {
-        this.pendingThawMeals = meals || [];
-        this.showThawDialog = this.pendingThawMeals.length > 0;
-      },
-      error: () => {},
-    });
+    if (this.isOfflineNow()) return;
+    this.mealService
+      .getPendingThawMeals()
+      .pipe(
+        timeout(API_FAST_TIMEOUT_MS),
+        catchError(() => of([] as Meal[]))
+      )
+      .subscribe({
+        next: (meals) => {
+          this.pendingThawMeals = meals || [];
+          this.showThawDialog = this.pendingThawMeals.length > 0;
+        },
+        error: () => {},
+      });
   }
 
   closeThawDialog(): void {

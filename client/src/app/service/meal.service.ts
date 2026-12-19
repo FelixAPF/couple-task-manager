@@ -40,16 +40,19 @@ export class MealService {
     return this.http.get<Meal>(`${this.baseUrl}/by-date/${date}`);
   }
 
-  getMealsByDate(date: Date){
-    return this.http.get<Meal[]>(`${this.baseUrl}/by-date/${date}/all`);
+  getMealsByDate(date: Date | string){
+    const normalized = date instanceof Date ? date : new Date(date);
+    return this.http.get<Meal[]>(`${this.baseUrl}/by-date/${normalized}/all`);
   }
 
-  moveMeal(meal: Meal, date: Date) {
-    return this.http.put<Meal>(`${this.baseUrl}/${meal.id}/move`, date );
+  moveMeal(meal: Meal, date: Date | string) {
+    const normalized = date instanceof Date ? date : new Date(date);
+    return this.http.put<Meal>(`${this.baseUrl}/${meal.id}/move`, normalized );
   }
 
-  swapMeal(meal: Meal, date: Date) {
-    return this.http.put<Meal>(`${this.baseUrl}/${meal.id}/swap`, date );
+  swapMeal(meal: Meal, date: Date | string) {
+    const normalized = date instanceof Date ? date : new Date(date);
+    return this.http.put<Meal>(`${this.baseUrl}/${meal.id}/swap`, normalized );
   }
 
   swapMeals(sourceMeal: Meal, targetMeal: Meal) {

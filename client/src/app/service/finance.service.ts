@@ -9,14 +9,30 @@ import {
   PersonalExpensePreset, PersonalExpensePresetRequest, ApplyPersonalExpensePresetResponse,
   CommonExpensePreset, CommonExpensePresetRequest, ApplyCommonExpensePresetResponse
 } from '../model/finance.model';
-import { tap } from 'rxjs/operators';
+import { tap, timeout, catchError } from 'rxjs/operators';
 import { of, Observable } from 'rxjs';
+import { HouseholdService } from './household.service';
+import {
+  API_FAST_TIMEOUT_MS,
+  OfflineStateService,
+  isTransientNetworkError,
+} from './offline-state.service';
+
+interface FinanceDashboardCache {
+  householdMembers?: HouseholdMemberFinance[];
+  pendingTransfers?: PendingTransfer[];
+  groceryFund?: GroceryFund | null;
+  groceryTransactions?: GroceryTransaction[];
+  savedAt: number;
+}
 
 @Injectable({
   providedIn: 'root'
 })
 export class FinanceService {
   private http = inject(HttpClient);
+  private householdService = inject(HouseholdService, { optional: true });
+  private offlineState = inject(OfflineStateService, { optional: true });
   private apiUrl = `${environment.apiUrl}finance`;
 
   public householdMembers = signal<HouseholdMemberFinance[]>([]);
@@ -40,45 +56,208 @@ export class FinanceService {
   public hydroBills = signal<HydroBill[]>([]);
   public pendingTransfers = signal<PendingTransfer[]>([]);
 
-  public skippedSetupSteps = signal<string[]>(JSON.parse(localStorage.getItem('financeWizardSkipped') || '[]'));
+  public skippedSetupSteps = signal<string[]>(this.readSkippedSetupSteps());
 
   constructor() {}
+
+  private readSkippedSetupSteps(): string[] {
+    if (typeof localStorage === 'undefined') return [];
+    try {
+      const parsed = JSON.parse(localStorage.getItem('financeWizardSkipped') || '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
 
   markWizardStepCompleted(stepId: string) {
     if (!this.skippedSetupSteps().includes(stepId)) {
       const updated = [...this.skippedSetupSteps(), stepId];
       this.skippedSetupSteps.set(updated);
-      localStorage.setItem('financeWizardSkipped', JSON.stringify(updated));
+      if (typeof localStorage !== 'undefined') {
+        try {
+          localStorage.setItem('financeWizardSkipped', JSON.stringify(updated));
+        } catch {
+          // Ignore storage quota or private mode errors.
+        }
+      }
     }
   }
 
-  loadFinanceData() {
-    this.http.get<HouseholdMemberFinance[]>(`${this.apiUrl}/members`).subscribe(res => this.householdMembers.set(res));
-    this.http.get<CommonExpense[]>(`${this.apiUrl}/common-expenses`).subscribe(res => this.commonExpenses.set(res));
-    this.http.get<CommonExpensePreset[]>(`${this.apiUrl}/common-expense-presets`).subscribe(res => this.commonExpensePresets.set(res));
-    this.http.get<BankAccount[]>(`${this.apiUrl}/bank-accounts`).subscribe(res => this.bankAccounts.set(res));
-    this.http.get<PersonalExpense[]>(`${this.apiUrl}/personal-expenses`).subscribe(res => this.personalExpenses.set(res));
-    this.personalPresetStatus.set('loading');
-    this.loadPersonalExpensePresets().subscribe({
-      next: () => this.personalPresetStatus.set('ready'),
-      error: () => this.personalPresetStatus.set('error'),
-    });
-    this.http.get<PaycheckConfig>(`${this.apiUrl}/paycheck-config`).subscribe(res => this.paycheckConfig.set(res));
-    
-    this.http.get<GroceryFund>(`${this.apiUrl}/grocery-fund`).subscribe(res => this.groceryFund.set(res));
-    this.http.get<GroceryTransaction[]>(`${this.apiUrl}/grocery-transactions`).subscribe(res => this.groceryTransactions.set(res));
+  private dashboardCacheKey(): string {
+    const id = this.householdService?.getCurrentHousehold()?.id ?? 'default';
+    return `finance:dashboard:v1:${id}`;
+  }
 
-    this.http.get<HouseholdFund>(`${this.apiUrl}/household-fund`).subscribe(res => this.householdFund.set(res));
-    this.http.get<HouseholdTransaction[]>(`${this.apiUrl}/household-transactions`).subscribe(res => this.householdTransactions.set(res));
-    
-    this.http.get<ElectricityFund>(`${this.apiUrl}/electricity-fund`).subscribe(res => this.electricityFund.set(res));
-    this.http.get<ElectricityTransaction[]>(`${this.apiUrl}/electricity-transactions`).subscribe(res => this.electricityTransactions.set(res));
+  private readDashboardCache(key: string): FinanceDashboardCache | null {
+    if (typeof localStorage === 'undefined') return null;
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as FinanceDashboardCache;
+      return parsed && typeof parsed === 'object' ? parsed : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private persistDashboardCache(key: string): void {
+    if (typeof localStorage === 'undefined') return;
+    try {
+      const snapshot: FinanceDashboardCache = {
+        householdMembers: this.householdMembers(),
+        pendingTransfers: this.pendingTransfers(),
+        groceryFund: this.groceryFund(),
+        groceryTransactions: this.groceryTransactions(),
+        savedAt: Date.now(),
+      };
+      localStorage.setItem(key, JSON.stringify(snapshot));
+    } catch {
+      // Ignore storage quota or private mode errors.
+    }
+  }
+
+  private safeGet<T>(url: string, onSuccess: (res: T) => void, onFailure?: () => void): void {
+    this.http
+      .get<T>(url)
+      .pipe(
+        timeout(API_FAST_TIMEOUT_MS),
+        catchError((err) => {
+          if (isTransientNetworkError(err)) {
+            this.offlineState?.reportOutage();
+          }
+          onFailure?.();
+          return of(null);
+        })
+      )
+      .subscribe((res) => {
+        if (res !== null) {
+          onSuccess(res);
+        }
+      });
+  }
+
+  loadFinanceData() {
+    const cacheKey = this.dashboardCacheKey();
+    const cached = this.readDashboardCache(cacheKey);
+    if (cached) {
+      if (Array.isArray(cached.householdMembers)) {
+        this.householdMembers.set(cached.householdMembers);
+      }
+      if (Array.isArray(cached.pendingTransfers)) {
+        this.pendingTransfers.set(cached.pendingTransfers);
+      }
+      if (cached.groceryFund !== undefined) {
+        this.groceryFund.set(cached.groceryFund);
+      }
+      if (Array.isArray(cached.groceryTransactions)) {
+        this.groceryTransactions.set(cached.groceryTransactions);
+      }
+    }
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      this.offlineState?.markDomainStale('dashboard', true);
+      this.personalPresetStatus.set('error');
+      return;
+    }
+
+    const markDashboardFresh = () => {
+      this.persistDashboardCache(cacheKey);
+      this.offlineState?.reportOnline();
+      this.offlineState?.markDomainStale('dashboard', false);
+    };
+    const markDashboardStale = () => {
+      this.offlineState?.markDomainStale('dashboard', true);
+    };
+
+    this.safeGet<HouseholdMemberFinance[]>(
+      `${this.apiUrl}/members`,
+      (res) => {
+        this.householdMembers.set(res);
+        markDashboardFresh();
+      },
+      markDashboardStale
+    );
+    this.safeGet<CommonExpense[]>(`${this.apiUrl}/common-expenses`, (res) =>
+      this.commonExpenses.set(res)
+    );
+    this.safeGet<CommonExpensePreset[]>(`${this.apiUrl}/common-expense-presets`, (res) =>
+      this.commonExpensePresets.set(res)
+    );
+    this.safeGet<BankAccount[]>(`${this.apiUrl}/bank-accounts`, (res) =>
+      this.bankAccounts.set(res)
+    );
+    this.safeGet<PersonalExpense[]>(`${this.apiUrl}/personal-expenses`, (res) =>
+      this.personalExpenses.set(res)
+    );
+
+    this.personalPresetStatus.set('loading');
+    this.loadPersonalExpensePresets()
+      .pipe(
+        timeout(API_FAST_TIMEOUT_MS),
+        catchError((err) => {
+          if (isTransientNetworkError(err)) {
+            this.offlineState?.reportOutage();
+          }
+          this.personalPresetStatus.set('error');
+          return of(null);
+        })
+      )
+      .subscribe((res) => {
+        if (res !== null) {
+          this.personalPresetStatus.set('ready');
+        }
+      });
+
+    this.safeGet<PaycheckConfig>(`${this.apiUrl}/paycheck-config`, (res) =>
+      this.paycheckConfig.set(res)
+    );
+
+    this.safeGet<GroceryFund>(
+      `${this.apiUrl}/grocery-fund`,
+      (res) => {
+        this.groceryFund.set(res);
+        markDashboardFresh();
+      },
+      markDashboardStale
+    );
+    this.safeGet<GroceryTransaction[]>(
+      `${this.apiUrl}/grocery-transactions`,
+      (res) => {
+        this.groceryTransactions.set(res);
+        markDashboardFresh();
+      },
+      markDashboardStale
+    );
+
+    this.safeGet<HouseholdFund>(`${this.apiUrl}/household-fund`, (res) =>
+      this.householdFund.set(res)
+    );
+    this.safeGet<HouseholdTransaction[]>(`${this.apiUrl}/household-transactions`, (res) =>
+      this.householdTransactions.set(res)
+    );
+
+    this.safeGet<ElectricityFund>(`${this.apiUrl}/electricity-fund`, (res) =>
+      this.electricityFund.set(res)
+    );
+    this.safeGet<ElectricityTransaction[]>(`${this.apiUrl}/electricity-transactions`, (res) =>
+      this.electricityTransactions.set(res)
+    );
 
     // NEW: Load Hydro Bills
-    this.http.get<HydroBill[]>(`${this.apiUrl}/hydro-bills`).subscribe(res => this.hydroBills.set(res));
+    this.safeGet<HydroBill[]>(`${this.apiUrl}/hydro-bills`, (res) =>
+      this.hydroBills.set(res)
+    );
 
     // Load Pending Transfers
-    this.http.get<PendingTransfer[]>(`${this.apiUrl}/pending-transfers`).subscribe(res => this.pendingTransfers.set(res));
+    this.safeGet<PendingTransfer[]>(
+      `${this.apiUrl}/pending-transfers`,
+      (res) => {
+        this.pendingTransfers.set(res);
+        markDashboardFresh();
+      },
+      markDashboardStale
+    );
   }
 
   updateMemberRatio(userId: string, proratedPercentage: number) {

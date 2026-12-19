@@ -1,17 +1,22 @@
 import {
   Component,
   OnInit,
+  OnDestroy,
   LOCALE_ID,
   Inject,
   EventEmitter,
   Input,
   Output,
   ChangeDetectionStrategy,
+  inject,
 } from '@angular/core';
 import { CommonModule, DatePipe } from '@angular/common';
+import { Subscription } from 'rxjs';
 import { SharedModule } from '../../shared.module';
 import { Meal } from '../../model/meals';
 import { MealService } from '../../service/meal.service';
+import { MealOfflineService, toLocalIsoDate } from '../../service/meal-offline.service';
+import { OfflineStateService } from '../../service/offline-state.service';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { MealAssignDialogComponent } from '../meal-assign-dialog/meal-assign-dialog.component';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
@@ -69,7 +74,12 @@ import {
   changeDetection: ChangeDetectionStrategy.Eager,
   providers: [ConfirmationService, MessageService, DatePipe],
 })
-export class MealsListComponent implements OnInit {
+export class MealsListComponent implements OnInit, OnDestroy {
+  readonly mealOfflineService = inject(MealOfflineService);
+  private readonly offlineState = inject(OfflineStateService);
+  private readonly subscriptions = new Subscription();
+  private weekLoadSub?: Subscription;
+  private hasScrolledToToday = false;
   @Output() weekDaySelect: EventEmitter<WeekDayContext | null> =
     new EventEmitter();
   @Input() enableDateSelection: boolean = false;
@@ -119,52 +129,80 @@ export class MealsListComponent implements OnInit {
       };
     }
 
-    this.householdService.retrieveHousehold().subscribe((household) => {
-      if (household?.members) {
-        this.householdMembers = household.members;
-        this.householdMembersBirthdays = household.members
-          .map((member: HouseholdMember) => {
-            if (!member.birthDay) return null;
-            try {
-              const birthday = new Date(member.birthDay);
-              if (isNaN(birthday.getTime())) return null;
-              birthday.setFullYear(new Date().getFullYear());
-              birthday.setHours(0, 0, 0, 0);
-              return birthday;
-            } catch (error) {
-              return null;
-            }
-          })
-          .filter((date): date is Date => date !== null);
-      } else {
-        this.householdMembersBirthdays = [];
-      }
-    });
+    this.subscriptions.add(
+      this.householdService.retrieveHousehold().subscribe((household) => {
+        if (household?.id) {
+          void this.mealOfflineService.prefetchTwoWeeks();
+        }
+        if (household?.members) {
+          this.householdMembers = household.members;
+          this.householdMembersBirthdays = household.members
+            .map((member: HouseholdMember) => {
+              if (!member.birthDay) return null;
+              try {
+                const birthday = new Date(member.birthDay);
+                if (isNaN(birthday.getTime())) return null;
+                birthday.setFullYear(new Date().getFullYear());
+                birthday.setHours(0, 0, 0, 0);
+                return birthday;
+              } catch (error) {
+                return null;
+              }
+            })
+            .filter((date): date is Date => date !== null);
+        } else {
+          this.householdMembersBirthdays = [];
+        }
+      })
+    );
+
+    this.subscriptions.add(
+      this.mealOfflineService.mealsUpdated$.subscribe(() => {
+        this.loadMealsForWeek(false);
+      })
+    );
+
+    this.subscriptions.add(
+      this.offlineState.online$.subscribe(() => {
+        void this.mealOfflineService.prefetchTwoWeeks();
+        this.loadMealsForWeek(false);
+      })
+    );
+  }
+
+  ngOnDestroy(): void {
+    this.weekLoadSub?.unsubscribe();
+    this.subscriptions.unsubscribe();
   }
 
   onWeekChanged(event: WeekRangeEvent): void {
     this.currentStartDate = event.startDate;
     this.currentEndDate = event.endDate;
-    this.loadMealsForWeek();
+    this.loadMealsForWeek(true);
   }
 
-  loadMealsForWeek(): void {
+  loadMealsForWeek(scrollToToday: boolean = true): void {
     if (!this.currentStartDate || !this.currentEndDate) return;
 
+    this.weekLoadSub?.unsubscribe();
     this.selectedDay = null;
     this.errorLoading = false;
-    this.mealsMap.clear();
 
     const startDateMillis = this.currentStartDate.getTime();
     const endDateMillis = this.currentEndDate.getTime() + 24 * 60 * 60 * 1000;
+    let hasEmittedMeals = false;
 
-    this.mealService
-      .getMealsByDateRange(startDateMillis, endDateMillis)
+    this.weekLoadSub = this.mealOfflineService
+      .getMealsForDateRange(startDateMillis, endDateMillis)
       .subscribe({
-        next: (meals) => {
+        next: ({ meals }) => {
+          hasEmittedMeals = true;
+          this.errorLoading = false;
+          this.mealsMap.clear();
           meals.forEach((meal) => {
-            const mealDate = new Date(meal.date);
-            const mealIsoDate = this.datePipe.transform(mealDate, 'yyyy-MM-dd');
+            const mealIsoDate =
+              toLocalIsoDate(meal.date) ||
+              this.datePipe.transform(new Date(meal.date), 'yyyy-MM-dd');
             if (mealIsoDate) {
               const dayMeals = this.mealsMap.get(mealIsoDate) || [];
               dayMeals.push(meal);
@@ -172,20 +210,25 @@ export class MealsListComponent implements OnInit {
             }
           });
 
-          setTimeout(() => {
-            const el = document.getElementById('today');
-            if (el) {
-              el.scrollIntoView({ behavior: 'smooth' });
-            }
-          }, 400);
+          if (scrollToToday && !this.hasScrolledToToday) {
+            this.hasScrolledToToday = true;
+            setTimeout(() => {
+              const el = document.getElementById('today');
+              if (el) {
+                el.scrollIntoView({ behavior: 'smooth' });
+              }
+            }, 400);
+          }
         },
         error: (err) => {
-          this.errorLoading = true;
-          this.messageService.add({
-            severity: 'error',
-            summary: 'Erreur',
-            detail: 'Impossible de charger le plan de repas.',
-          });
+          if (!hasEmittedMeals) {
+            this.errorLoading = true;
+            this.messageService.add({
+              severity: 'error',
+              summary: 'Erreur',
+              detail: 'Impossible de charger le plan de repas.',
+            });
+          }
           console.error('Error loading meals:', err);
         },
       });
@@ -594,14 +637,21 @@ export class MealsListComponent implements OnInit {
     const requestDate = new Date(targetDay.date);
 
     if (swapTargetMeal) {
-      this.mealService.swapMeals(sourceMeal, swapTargetMeal).subscribe({
-        next: () => {
-          this.messageService.add({
-            severity: 'success',
-            summary: 'Succès',
-            detail: 'Repas échangés !',
-          });
-          this.loadMealsForWeek();
+      this.mealOfflineService.swapMeals(sourceMeal, swapTargetMeal).subscribe({
+        next: (res) => {
+          if (res.mode === 'queued') {
+            this.messageService.add({
+              severity: 'info',
+              summary: 'Hors ligne',
+              detail: 'Échange enregistré hors ligne. Synchronisation au retour du réseau.',
+            });
+          } else {
+            this.messageService.add({
+              severity: 'success',
+              summary: 'Succès',
+              detail: 'Repas échangés !',
+            });
+          }
         },
         error: (err) => {
           console.error(err);
@@ -610,18 +660,25 @@ export class MealsListComponent implements OnInit {
             summary: 'Erreur',
             detail: "Échec de l'échange.",
           });
-          this.loadMealsForWeek();
+          this.loadMealsForWeek(false);
         },
       });
     } else {
-      this.mealService.moveMeal(sourceMeal, requestDate).subscribe({
-        next: () => {
-          this.messageService.add({
-            severity: 'success',
-            summary: 'Succès',
-            detail: 'Repas déplacé !',
-          });
-          this.loadMealsForWeek();
+      this.mealOfflineService.moveMeal(sourceMeal, requestDate).subscribe({
+        next: (res) => {
+          if (res.mode === 'queued') {
+            this.messageService.add({
+              severity: 'info',
+              summary: 'Hors ligne',
+              detail: 'Déplacement enregistré hors ligne. Synchronisation au retour du réseau.',
+            });
+          } else {
+            this.messageService.add({
+              severity: 'success',
+              summary: 'Succès',
+              detail: 'Repas déplacé !',
+            });
+          }
         },
         error: (err) => {
           console.error(err);
@@ -630,7 +687,7 @@ export class MealsListComponent implements OnInit {
             summary: 'Erreur',
             detail: 'Échec du déplacement.',
           });
-          this.loadMealsForWeek();
+          this.loadMealsForWeek(false);
         },
       });
     }

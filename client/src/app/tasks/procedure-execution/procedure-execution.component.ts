@@ -2,7 +2,8 @@ import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ButtonModule } from 'primeng/button';
 import { DynamicDialogRef, DynamicDialogConfig } from 'primeng/dynamicdialog';
-import { TaskService } from '../../service/task-service.service';
+import { TaskOfflineService } from '../../service/task-offline.service';
+import { HouseholdMember } from '../../model/household';
 import { Task } from '../../model/task';
 import { ProcedureStep } from '../../model/procedure';
 
@@ -28,15 +29,15 @@ export class ProcedureExecutionComponent implements OnInit {
   constructor(
     private ref: DynamicDialogRef,
     private config: DynamicDialogConfig,
-    private taskService: TaskService
+    private taskOfflineService: TaskOfflineService
   ) {}
 
   ngOnInit() {
     this.task = this.config.data.task;
     this.assigneeId = this.config.data.assigneeId;
 
-    if (this.task.procedure && this.task.procedure.steps) {
-      this.steps = this.task.procedure.steps
+    if (this.task?.procedure?.steps) {
+      this.steps = [...this.task.procedure.steps]
         .sort((a, b) => a.stepOrder - b.stepOrder)
         .map((s) => ({ ...s, state: 'IDLE' }));
     }
@@ -61,8 +62,13 @@ export class ProcedureExecutionComponent implements OnInit {
   }
 
   finalizeTask() {
+    if (!this.task?.id) return;
     this.isFinished = true;
-    this.taskService.quickComplete(this.task.id!, this.assigneeId).subscribe({
+    const targetMember =
+      this.assigneeId != null
+        ? ({ id: this.assigneeId } as HouseholdMember)
+        : null;
+    this.taskOfflineService.completeTask(this.task, targetMember).subscribe({
       next: () => {},
       error: (err) => {
         console.error('Error completing task via procedure', err);

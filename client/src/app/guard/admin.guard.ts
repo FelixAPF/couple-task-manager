@@ -10,11 +10,16 @@ export class AdminGuard implements CanActivate {
 
   canActivate(): boolean {
     const currentUser = this.authService.getCurrentUser();
-    // Verify the exact role string mapping your backend provides
-    if (currentUser && currentUser.role === 'ADMIN') { 
+    // Verify the exact role string mapping your backend provides (supports offline cached metadata)
+    const hasAdminRole =
+      currentUser?.role === 'ADMIN' ||
+      (Array.isArray(currentUser?.roles) &&
+        (currentUser.roles.includes('ROLE_ADMIN') || currentUser.roles.includes('ADMIN')));
+
+    if (currentUser && hasAdminRole) {
       return true;
     }
-    
+
     this.router.navigate(['/']);
     return false;
   }

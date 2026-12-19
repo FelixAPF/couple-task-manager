@@ -1,7 +1,7 @@
 import '@angular/compiler';
 import { HttpClient, HttpRequest, HttpResponse } from '@angular/common/http';
 import { Injector, runInInjectionContext } from '@angular/core';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { environment } from '../../environment';
 import { AuthInterceptor } from '../../interceptors/auth.interceptor';
@@ -28,6 +28,32 @@ it('loads private images with a fresh URL and releases the blob after navigation
   expect(revoke).toHaveBeenCalledWith(displayed);
   pipe.transform('https://images.example/photo.png').subscribe();
   expect(get).toHaveBeenCalledTimes(1);
+});
+
+it('deduplicates concurrent loads and suppresses retry storms after 404 errors', () => {
+  const missingUrl = environment.apiUrl + 'files/missing-avatar.jpg';
+  const liveUrl = environment.apiUrl + 'files/live-avatar.jpg';
+  const get = vi.fn((url: string) =>
+    url.includes('missing-avatar')
+      ? throwError(() => ({ status: 404 }))
+      : of(new Blob(['image'], { type: 'image/jpeg' }))
+  );
+  const injector = Injector.create({ providers: [{ provide: HttpClient, useValue: { get } }] });
+  const pipeA = runInInjectionContext(injector, () => new PrivateImagePipe());
+  const pipeB = runInInjectionContext(injector, () => new PrivateImagePipe());
+
+  const sub1 = pipeA.transform(liveUrl).subscribe();
+  const sub2 = pipeB.transform(liveUrl).subscribe();
+  expect(get).toHaveBeenCalledTimes(1);
+  sub1.unsubscribe();
+  sub2.unsubscribe();
+
+  let fallback: string | null = 'unset';
+  pipeA.transform(missingUrl).subscribe(v => (fallback = v));
+  pipeB.transform(missingUrl).subscribe(v => (fallback = v));
+  pipeA.transform(missingUrl).subscribe(v => (fallback = v));
+  expect(fallback).toBeNull();
+  expect(get).toHaveBeenCalledTimes(2);
 });
 
 it('sends bearer credentials only to protected requests on the configured API origin', () => {

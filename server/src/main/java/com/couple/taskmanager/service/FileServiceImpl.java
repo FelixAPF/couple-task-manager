@@ -17,6 +17,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageReadParam;
 import javax.imageio.ImageWriteParam;
 import javax.imageio.ImageWriter;
 import javax.imageio.stream.ImageInputStream;
@@ -26,7 +27,9 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.net.URI;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
@@ -38,8 +41,12 @@ import java.util.UUID;
 
 @Service
 public class FileServiceImpl implements IFileService, ApplicationRunner {
-    private static final long MAX_BYTES = 10L * 1024 * 1024;
-    private static final long MAX_PIXELS = 24_000_000;
+    private static final long MAX_BYTES = 25L * 1024 * 1024;
+    private static final long MAX_STORED_BYTES = 10L * 1024 * 1024;
+    private static final long MAX_PIXELS = 100_000_000L;
+    private static final long MAX_DECODE_PIXELS = 24_000_000L;
+    private static final int MAX_STORED_DIMENSION = 2048;
+    private static final float JPEG_QUALITY = 0.88f;
     private static final String CATALOG = "catalog";
     private final Path rootLocation;
     private final PublicHttpFetchService publicHttpFetchService;
@@ -64,57 +71,96 @@ public class FileServiceImpl implements IFileService, ApplicationRunner {
             try (var input = Files.newInputStream(index, LinkOption.NOFOLLOW_LINKS)) {
                 legacyOwners.load(input);
             }
+        }
+        if (entityManager == null) {
             return;
         }
 
+        Properties dbOwners = new Properties();
+        scanLegacyOwners(dbOwners);
+        boolean changed = false;
+        for (String name : dbOwners.stringPropertyNames()) {
+            String owner = dbOwners.getProperty(name);
+            String existing = legacyOwners.getProperty(name);
+            if (existing == null || !existing.equals(owner)) {
+                legacyOwners.setProperty(name, owner);
+                changed = true;
+            }
+        }
+
+        if (changed || !isStoredFile(index)) {
+            Path temporary = Files.createTempFile(rootLocation, ".legacy-file-owners-", ".tmp");
+            try {
+                try (var output = Files.newOutputStream(temporary)) {
+                    legacyOwners.store(output, "Legacy file ownership");
+                }
+                try {
+                    Files.move(temporary, index, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+                } catch (AtomicMoveNotSupportedException ignored) {
+                    Files.move(temporary, index, StandardCopyOption.REPLACE_EXISTING);
+                }
+            } finally {
+                Files.deleteIfExists(temporary);
+            }
+        }
+    }
+
+    private void scanLegacyOwners(Properties target) {
         for (String entity : new String[]{"Recipe", "CTMUser", "FoodIntakeUnit"}) {
             for (Object[] row : entityManager.createQuery(
                     "select asset.imageUrl, asset.household.id from " + entity
                             + " asset where asset.imageUrl is not null and asset.household is not null", Object[].class)
                     .getResultList()) {
-                recordLegacyOwner((String) row[0], "household-" + row[1]);
+                recordLegacyOwner(target, (String) row[0], "household-" + row[1]);
             }
         }
         for (String entity : new String[]{"BlindBox", "BlindBoxItem"}) {
             for (String url : entityManager.createQuery(
                     "select asset.imageUrl from " + entity + " asset where asset.imageUrl is not null", String.class)
                     .getResultList()) {
-                recordLegacyOwner(url, CATALOG);
+                recordLegacyOwner(target, url, CATALOG);
             }
         }
-
         for (String url : entityManager.createQuery(
                 "select asset.bannerUrl from BlindBoxCollection asset where asset.bannerUrl is not null",
                 String.class).getResultList()) {
-            recordLegacyOwner(url, CATALOG);
-        }
-
-        Path temporary = Files.createTempFile(rootLocation, ".legacy-file-owners-", ".tmp");
-        try {
-            try (var output = Files.newOutputStream(temporary)) {
-                legacyOwners.store(output, "Legacy file ownership");
-            }
-            Files.move(temporary, index, StandardCopyOption.ATOMIC_MOVE);
-        } finally {
-            Files.deleteIfExists(temporary);
+            recordLegacyOwner(target, url, CATALOG);
         }
     }
 
-    private void recordLegacyOwner(String url, String owner) {
-        try {
-            String path = URI.create(url).getPath();
-            int files = path == null ? -1 : path.lastIndexOf("/files/");
-            if (files < 0) {
-                return;
-            }
-            String filename = path.substring(files + "/files/".length());
-            if (validFilename(filename) && isStoredFile(rootLocation.resolve(filename))) {
-                legacyOwners.merge(filename, owner, (existing, incoming) ->
-                        existing.equals(incoming) ? existing : "conflict");
-            }
-        } catch (IllegalArgumentException ignored) {
-            // Ignore external or malformed references.
+    private void recordLegacyOwner(Properties target, String url, String owner) {
+        String filename = extractLegacyFilename(url);
+        if (filename != null && isStoredFile(rootLocation.resolve(filename))) {
+            target.merge(filename, owner, (existing, incoming) ->
+                    existing.equals(incoming) ? existing : "conflict");
         }
+    }
+
+    static String extractLegacyFilename(String url) {
+        if (url == null || url.isBlank()) {
+            return null;
+        }
+        String trimmed = url.trim();
+        int hash = trimmed.indexOf('#');
+        if (hash >= 0) trimmed = trimmed.substring(0, hash);
+        int query = trimmed.indexOf('?');
+        if (query >= 0) trimmed = trimmed.substring(0, query);
+
+        int files = trimmed.lastIndexOf("/files/");
+        if (files < 0) {
+            return null;
+        }
+        String raw = trimmed.substring(files + "/files/".length());
+        if (raw.startsWith("catalog/")) {
+            raw = raw.substring("catalog/".length());
+        }
+        String decoded;
+        try {
+            decoded = URLDecoder.decode(raw.replace("+", "%2B"), StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException ignored) {
+            decoded = raw;
+        }
+        return validFilename(decoded) ? decoded : null;
     }
 
     @Override
@@ -129,7 +175,7 @@ public class FileServiceImpl implements IFileService, ApplicationRunner {
 
     private String storeUpload(MultipartFile file, String scope) {
         if (file.isEmpty() || file.getSize() > MAX_BYTES) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Image must be between 1 byte and 10 MiB.");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Image must be between 1 byte and 25 MiB.");
         }
         try {
             return storeImage(file.getBytes(), scope);
@@ -171,15 +217,83 @@ public class FileServiceImpl implements IFileService, ApplicationRunner {
         if (image == null) {
             throw new IllegalArgumentException("Unsupported image.");
         }
-        ByteArrayOutputStream encoded = new ByteArrayOutputStream();
-        ImageIO.write(image, "png", encoded);
-        if (encoded.size() > MAX_BYTES) {
+
+        boolean preserveAlpha = image.getColorModel().hasAlpha();
+        image = resizeIfNeeded(image, MAX_STORED_DIMENSION, preserveAlpha);
+
+        String extension = preserveAlpha ? ".png" : ".jpg";
+        byte[] encodedBytes = preserveAlpha ? encodePng(image) : encodeJpeg(image, JPEG_QUALITY);
+        if (preserveAlpha && encodedBytes.length > MAX_STORED_BYTES) {
+            BufferedImage flattened = flattenToRgb(image);
+            encodedBytes = encodeJpeg(flattened, JPEG_QUALITY);
+            extension = ".jpg";
+        }
+        if (encodedBytes.length > MAX_STORED_BYTES) {
             throw new IllegalArgumentException("Encoded image exceeds the storage limit.");
         }
-        String filename = UUID.randomUUID() + ".png";
-        Files.write(directory(rootLocation.resolve(scope)).resolve(filename), encoded.toByteArray(),
+        String filename = UUID.randomUUID() + extension;
+        Files.write(directory(rootLocation.resolve(scope)).resolve(filename), encodedBytes,
                 StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
         return filename;
+    }
+
+    private static BufferedImage resizeIfNeeded(BufferedImage src, int maxDim, boolean preserveAlpha) {
+        int w = src.getWidth();
+        int h = src.getHeight();
+        if (w <= maxDim && h <= maxDim && (preserveAlpha || src.getType() == BufferedImage.TYPE_INT_RGB)) {
+            return src;
+        }
+        double scale = Math.min(1.0, (double) maxDim / Math.max(w, h));
+        int targetW = Math.max(1, (int) Math.round(w * scale));
+        int targetH = Math.max(1, (int) Math.round(h * scale));
+        int targetType = preserveAlpha ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB;
+        BufferedImage out = new BufferedImage(targetW, targetH, targetType);
+        Graphics2D g2d = out.createGraphics();
+        g2d.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g2d.setRenderingHint(RenderingHints.KEY_RENDERING, RenderingHints.VALUE_RENDER_QUALITY);
+        if (preserveAlpha) {
+            g2d.drawImage(src, 0, 0, targetW, targetH, null);
+        } else {
+            g2d.drawImage(src, 0, 0, targetW, targetH, Color.WHITE, null);
+        }
+        g2d.dispose();
+        return out;
+    }
+
+    private static BufferedImage flattenToRgb(BufferedImage src) {
+        BufferedImage rgb = new BufferedImage(src.getWidth(), src.getHeight(), BufferedImage.TYPE_INT_RGB);
+        Graphics2D g2d = rgb.createGraphics();
+        g2d.drawImage(src, 0, 0, Color.WHITE, null);
+        g2d.dispose();
+        return rgb;
+    }
+
+    private static byte[] encodePng(BufferedImage image) throws IOException {
+        ByteArrayOutputStream encoded = new ByteArrayOutputStream();
+        ImageIO.write(image, "png", encoded);
+        return encoded.toByteArray();
+    }
+
+    private static byte[] encodeJpeg(BufferedImage image, float quality) throws IOException {
+        ByteArrayOutputStream encoded = new ByteArrayOutputStream();
+        Iterator<ImageWriter> writers = ImageIO.getImageWritersByFormatName("jpg");
+        if (writers.hasNext()) {
+            ImageWriter writer = writers.next();
+            try {
+                ImageWriteParam param = writer.getDefaultWriteParam();
+                param.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+                param.setCompressionQuality(quality);
+                try (ImageOutputStream ios = ImageIO.createImageOutputStream(encoded)) {
+                    writer.setOutput(ios);
+                    writer.write(null, new IIOImage(image, null, null), param);
+                }
+            } finally {
+                writer.dispose();
+            }
+        } else {
+            ImageIO.write(image, "jpg", encoded);
+        }
+        return encoded.toByteArray();
     }
 
     private static BufferedImage readImage(ImageInputStream stream) throws IOException {
@@ -194,10 +308,18 @@ public class FileServiceImpl implements IFileService, ApplicationRunner {
             var reader = readers.next();
             try {
                 reader.setInput(stream, true, true);
-                if ((long) reader.getWidth(0) * reader.getHeight(0) > MAX_PIXELS) {
+                int w = reader.getWidth(0);
+                int h = reader.getHeight(0);
+                long pixels = (long) w * h;
+                if (pixels > MAX_PIXELS) {
                     throw new IllegalArgumentException("Image dimensions exceed the limit.");
                 }
-                return reader.read(0);
+                ImageReadParam readParam = reader.getDefaultReadParam();
+                if (pixels > MAX_DECODE_PIXELS) {
+                    int subsample = (int) Math.ceil(Math.sqrt((double) pixels / MAX_DECODE_PIXELS));
+                    readParam.setSourceSubsampling(subsample, subsample, 0, 0);
+                }
+                return reader.read(0, readParam);
             } finally {
                 reader.dispose();
             }
@@ -215,7 +337,22 @@ public class FileServiceImpl implements IFileService, ApplicationRunner {
         Path file = folder.resolve(filename);
         if (!Files.isDirectory(folder, LinkOption.NOFOLLOW_LINKS) || !isStoredFile(file)) {
             file = rootLocation.resolve(filename);
-            if (!scope.equals(legacyOwner) || !isStoredFile(file)) {
+            if (!isStoredFile(file)) {
+                throw missing();
+            }
+            if (legacyOwner == null && entityManager != null) {
+                Properties resolved = new Properties();
+                scanLegacyOwners(resolved);
+                String discovered = resolved.getProperty(filename);
+                if (discovered != null) {
+                    legacyOwners.setProperty(filename, discovered);
+                    legacyOwner = discovered;
+                    if (catalog || CATALOG.equals(legacyOwner)) {
+                        scope = CATALOG;
+                    }
+                }
+            }
+            if (!scope.equals(legacyOwner)) {
                 throw missing();
             }
         }

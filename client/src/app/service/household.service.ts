@@ -87,7 +87,15 @@ export class HouseholdService {
                 updatedMember,
                 ...currentHousehold.members.slice(memberIndex + 1)
               ];
-              this.householdSubject.next({ ...currentHousehold, members: updatedMembers });
+              const updatedCurrentUser =
+                currentHousehold.currentUser?.id === memberId
+                  ? { ...currentHousehold.currentUser, imageUrl: response.url }
+                  : currentHousehold.currentUser;
+              this.householdSubject.next({
+                ...currentHousehold,
+                members: updatedMembers,
+                currentUser: updatedCurrentUser,
+              });
             }
           }
         })

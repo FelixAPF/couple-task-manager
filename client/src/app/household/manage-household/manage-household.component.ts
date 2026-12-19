@@ -7,6 +7,7 @@ import {
   computed,
   ChangeDetectionStrategy,
 } from '@angular/core';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { Observable, Subject } from 'rxjs';
 import { takeUntil, finalize } from 'rxjs/operators';
@@ -92,6 +93,9 @@ export class ManageHouseholdComponent implements OnInit, OnDestroy {
   currentYear: number = new Date().getFullYear();
 
   household$: Observable<Household | null>;
+  householdSignal = toSignal(this.householdService.household$, {
+    initialValue: this.householdService.getCurrentHousehold(),
+  });
   uploadingMemberId = signal<number | null>(null);
   selectedFiles: { [memberId: number]: File } = {};
   isUpdatingSettings = signal(false);
@@ -149,6 +153,13 @@ export class ManageHouseholdComponent implements OnInit, OnDestroy {
   memberTaskStats = signal<MemberTaskStatDto[]>([]);
   memberChefStats = signal<MemberChefStatDto[]>([]);
   topChef = signal<MemberChefStatDto | null>(null);
+
+  resolvedChefStats = computed<MemberChefStatDto[]>(() =>
+    this.getResolvedChefStats(this.householdSignal()?.members)
+  );
+  resolvedTaskStats = computed<MemberTaskStatDto[]>(() =>
+    this.getResolvedTaskStats(this.householdSignal()?.members)
+  );
 
   appVersion = versionData.version || 'Inconnue';
   serverVersion = signal<string>('Chargement...');
@@ -266,8 +277,9 @@ export class ManageHouseholdComponent implements OnInit, OnDestroy {
   }
 
   onFileSelect(event: FileSelectEvent, memberId: number): void {
-    if (event.files && event.files.length > 0) {
-      this.selectedFiles[memberId] = event.files[0];
+    const files = event.files?.length ? event.files : (event as any).currentFiles;
+    if (files && files.length > 0) {
+      this.selectedFiles[memberId] = files[0];
     } else {
       delete this.selectedFiles[memberId];
     }

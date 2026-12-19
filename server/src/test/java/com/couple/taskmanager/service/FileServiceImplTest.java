@@ -71,6 +71,31 @@ class FileServiceImplTest {
         assertTrue(files.loadImage("shared.png", null, false).exists());
     }
 
+    @Test
+    void extractsLegacyFilenamesWithSpacesUtf8AndEncoding() {
+        assertEquals("Félix-A (6 of 9).jpg",
+                FileServiceImpl.extractLegacyFilename("https://server.coupletaskmanager.com/files/Félix-A (6 of 9).jpg"));
+        assertEquals("Félix-A (6 of 9).jpg",
+                FileServiceImpl.extractLegacyFilename("https://server.coupletaskmanager.com/files/F%C3%A9lix-A%20(6%20of%209).jpg?w=200&private=1"));
+        assertEquals("19805f91-d06a-48d8-8f55-86092702233b-1_all_21852.jpg",
+                FileServiceImpl.extractLegacyFilename("https://server.coupletaskmanager.com/files/19805f91-d06a-48d8-8f55-86092702233b-1_all_21852.jpg"));
+        assertNull(FileServiceImpl.extractLegacyFilename("https://server.coupletaskmanager.com/files/../../secret.png"));
+    }
+
+    @Test
+    void storesLargeOpaqueImagesAsCompactJpegs() throws IOException {
+        authenticate(1);
+        BufferedImage large = new BufferedImage(3200, 2400, BufferedImage.TYPE_INT_RGB);
+        ByteArrayOutputStream jpegBytes = new ByteArrayOutputStream();
+        ImageIO.write(large, "jpg", jpegBytes);
+        String name = files.store(new MockMultipartFile("file", "Félix-A (6 of 9).jpg", "image/jpeg", jpegBytes.toByteArray()));
+        assertTrue(name.endsWith(".jpg"));
+        assertTrue(Files.isRegularFile(storage.resolve("household-1").resolve(name)));
+        BufferedImage saved = ImageIO.read(storage.resolve("household-1").resolve(name).toFile());
+        assertNotNull(saved);
+        assertEquals(2048, saved.getWidth());
+    }
+
     private static void authenticate(long householdId) {
         var household = new Household();
         household.setId(householdId);

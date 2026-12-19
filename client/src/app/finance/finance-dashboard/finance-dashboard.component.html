@@ -7,9 +7,40 @@
         <i class="pi pi-wallet text-2xl"></i>
       </div>
       <div>
-        <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-surface-900 dark:text-white m-0">
-          Tableau de bord financier
-        </h1>
+        <div class="flex flex-wrap items-center gap-2.5">
+          <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-surface-900 dark:text-white m-0">
+            Tableau de bord financier
+          </h1>
+          @if (financeOffline?.isOffline() || financeOffline?.isStale() || offlineState?.staleDomains()['dashboard']) {
+            <span
+              class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/70"
+              pTooltip="Affichage depuis le cache local"
+              tooltipPosition="top"
+            >
+              <i class="pi pi-cloud text-[10px]"></i>
+              Cache hors ligne
+            </span>
+          } @else if ((financeOffline?.pendingQueueCount() ?? 0) === 0 && !financeOffline?.isSyncing()) {
+            <span
+              class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60"
+            >
+              <i class="pi pi-check-circle text-[10px]"></i>
+              À jour
+            </span>
+          }
+
+          @if ((financeOffline?.pendingQueueCount() ?? 0) > 0) {
+            <span
+              class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/70"
+            >
+              <i
+                class="pi text-[10px]"
+                [ngClass]="financeOffline?.isSyncing() ? 'pi-spin pi-spinner' : 'pi-clock'"
+              ></i>
+              {{ financeOffline?.pendingQueueCount() }} en attente de synchro
+            </span>
+          }
+        </div>
         <p class="text-surface-500 dark:text-surface-400 font-medium mt-1 text-sm m-0">
           Cycle de paie, fonds partagés et répartition des dépenses
         </p>
@@ -380,6 +411,12 @@
 
 <!-- Paycheck Wizard Dialog -->
 <p-dialog [(visible)]="showPaycheckWizard" [modal]="true" header="Transferts de la paie" [style]="{width: '92vw', maxWidth: '580px'}" [draggable]="false" [resizable]="false">
+  @if (financeOffline?.isOffline()) {
+    <div class="mb-3 px-3 py-2 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 text-xs font-medium text-center">
+      <i class="pi pi-cloud mr-1.5"></i>
+      Mode hors ligne · Les confirmations et dépôts aux fonds seront synchronisés automatiquement dès le retour en ligne.
+    </div>
+  }
   @if (skipHousehold()) {
     <p class="text-sm text-center font-semibold">{{ activePersonalPreset()?.name }} · Aucun dépôt automatique dans les fonds du foyer</p>
   }

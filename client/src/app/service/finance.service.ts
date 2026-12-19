@@ -10,7 +10,7 @@ import {
   CommonExpensePreset, CommonExpensePresetRequest, ApplyCommonExpensePresetResponse
 } from '../model/finance.model';
 import { tap, timeout, catchError } from 'rxjs/operators';
-import { of, Observable } from 'rxjs';
+import { of, Observable, Subject } from 'rxjs';
 import { HouseholdService } from './household.service';
 import {
   API_FAST_TIMEOUT_MS,
@@ -18,11 +18,22 @@ import {
   isTransientNetworkError,
 } from './offline-state.service';
 
-interface FinanceDashboardCache {
+export interface FinanceDashboardCache {
   householdMembers?: HouseholdMemberFinance[];
-  pendingTransfers?: PendingTransfer[];
+  commonExpenses?: CommonExpense[];
+  commonExpensePresets?: CommonExpensePreset[];
+  bankAccounts?: BankAccount[];
+  personalExpenses?: PersonalExpense[];
+  personalExpensePresets?: PersonalExpensePreset[];
+  paycheckConfig?: PaycheckConfig | null;
   groceryFund?: GroceryFund | null;
   groceryTransactions?: GroceryTransaction[];
+  householdFund?: HouseholdFund | null;
+  householdTransactions?: HouseholdTransaction[];
+  electricityFund?: ElectricityFund | null;
+  electricityTransactions?: ElectricityTransaction[];
+  hydroBills?: HydroBill[];
+  pendingTransfers?: PendingTransfer[];
   savedAt: number;
 }
 
@@ -57,6 +68,9 @@ export class FinanceService {
   public pendingTransfers = signal<PendingTransfer[]>([]);
 
   public skippedSetupSteps = signal<string[]>(this.readSkippedSetupSteps());
+
+  private readonly dataRefreshedSubject = new Subject<void>();
+  readonly dataRefreshed$ = this.dataRefreshedSubject.asObservable();
 
   constructor() {}
 
@@ -106,9 +120,20 @@ export class FinanceService {
     try {
       const snapshot: FinanceDashboardCache = {
         householdMembers: this.householdMembers(),
-        pendingTransfers: this.pendingTransfers(),
+        commonExpenses: this.commonExpenses(),
+        commonExpensePresets: this.commonExpensePresets(),
+        bankAccounts: this.bankAccounts(),
+        personalExpenses: this.personalExpenses(),
+        personalExpensePresets: this.personalExpensePresets(),
+        paycheckConfig: this.paycheckConfig(),
         groceryFund: this.groceryFund(),
         groceryTransactions: this.groceryTransactions(),
+        householdFund: this.householdFund(),
+        householdTransactions: this.householdTransactions(),
+        electricityFund: this.electricityFund(),
+        electricityTransactions: this.electricityTransactions(),
+        hydroBills: this.hydroBills(),
+        pendingTransfers: this.pendingTransfers(),
         savedAt: Date.now(),
       };
       localStorage.setItem(key, JSON.stringify(snapshot));
@@ -117,7 +142,65 @@ export class FinanceService {
     }
   }
 
-  private safeGet<T>(url: string, onSuccess: (res: T) => void, onFailure?: () => void): void {
+  persistSnapshot(): void {
+    this.persistDashboardCache(this.dashboardCacheKey());
+  }
+
+  private hydrateFromCache(cached: FinanceDashboardCache): void {
+    if (Array.isArray(cached.householdMembers)) {
+      this.householdMembers.set(cached.householdMembers);
+    }
+    if (Array.isArray(cached.commonExpenses)) {
+      this.commonExpenses.set(cached.commonExpenses);
+    }
+    if (Array.isArray(cached.commonExpensePresets)) {
+      this.commonExpensePresets.set(cached.commonExpensePresets);
+    }
+    if (Array.isArray(cached.bankAccounts)) {
+      this.bankAccounts.set(cached.bankAccounts);
+    }
+    if (Array.isArray(cached.personalExpenses)) {
+      this.personalExpenses.set(cached.personalExpenses);
+    }
+    if (Array.isArray(cached.personalExpensePresets)) {
+      this.personalExpensePresets.set(cached.personalExpensePresets);
+      this.personalPresetStatus.set('ready');
+    }
+    if (cached.paycheckConfig !== undefined) {
+      this.paycheckConfig.set(cached.paycheckConfig);
+    }
+    if (cached.groceryFund !== undefined) {
+      this.groceryFund.set(cached.groceryFund);
+    }
+    if (Array.isArray(cached.groceryTransactions)) {
+      this.groceryTransactions.set(cached.groceryTransactions);
+    }
+    if (cached.householdFund !== undefined) {
+      this.householdFund.set(cached.householdFund);
+    }
+    if (Array.isArray(cached.householdTransactions)) {
+      this.householdTransactions.set(cached.householdTransactions);
+    }
+    if (cached.electricityFund !== undefined) {
+      this.electricityFund.set(cached.electricityFund);
+    }
+    if (Array.isArray(cached.electricityTransactions)) {
+      this.electricityTransactions.set(cached.electricityTransactions);
+    }
+    if (Array.isArray(cached.hydroBills)) {
+      this.hydroBills.set(cached.hydroBills);
+    }
+    if (Array.isArray(cached.pendingTransfers)) {
+      this.pendingTransfers.set(cached.pendingTransfers);
+    }
+  }
+
+  private safeGet<T>(
+    url: string,
+    onSuccess: (res: T) => void,
+    onFailure?: () => void,
+    onDone?: () => void
+  ): void {
     this.http
       .get<T>(url)
       .pipe(
@@ -127,12 +210,14 @@ export class FinanceService {
             this.offlineState?.reportOutage();
           }
           onFailure?.();
+          onDone?.();
           return of(null);
         })
       )
       .subscribe((res) => {
         if (res !== null) {
           onSuccess(res);
+          onDone?.();
         }
       });
   }
@@ -141,33 +226,46 @@ export class FinanceService {
     const cacheKey = this.dashboardCacheKey();
     const cached = this.readDashboardCache(cacheKey);
     if (cached) {
-      if (Array.isArray(cached.householdMembers)) {
-        this.householdMembers.set(cached.householdMembers);
-      }
-      if (Array.isArray(cached.pendingTransfers)) {
-        this.pendingTransfers.set(cached.pendingTransfers);
-      }
-      if (cached.groceryFund !== undefined) {
-        this.groceryFund.set(cached.groceryFund);
-      }
-      if (Array.isArray(cached.groceryTransactions)) {
-        this.groceryTransactions.set(cached.groceryTransactions);
-      }
+      this.hydrateFromCache(cached);
     }
 
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       this.offlineState?.markDomainStale('dashboard', true);
-      this.personalPresetStatus.set('error');
+      this.offlineState?.markDomainStale('finance', true);
+      if (!cached || cached.personalExpensePresets === undefined) {
+        this.personalPresetStatus.set('error');
+      } else {
+        this.personalPresetStatus.set('ready');
+      }
+      this.dataRefreshedSubject.next();
       return;
     }
+
+    let anyFailure = false;
+    let remainingGets = 15;
+    this.offlineState?.setDomainSyncing('finance', true);
+
+    const onEndpointDone = () => {
+      remainingGets -= 1;
+      if (remainingGets <= 0) {
+        this.offlineState?.setDomainSyncing('finance', false);
+        this.dataRefreshedSubject.next();
+      }
+    };
 
     const markDashboardFresh = () => {
       this.persistDashboardCache(cacheKey);
       this.offlineState?.reportOnline();
       this.offlineState?.markDomainStale('dashboard', false);
+      if (!anyFailure) {
+        this.offlineState?.markDomainStale('finance', false);
+      }
+      this.dataRefreshedSubject.next();
     };
     const markDashboardStale = () => {
+      anyFailure = true;
       this.offlineState?.markDomainStale('dashboard', true);
+      this.offlineState?.markDomainStale('finance', true);
     };
 
     this.safeGet<HouseholdMemberFinance[]>(
@@ -176,22 +274,49 @@ export class FinanceService {
         this.householdMembers.set(res);
         markDashboardFresh();
       },
-      markDashboardStale
+      markDashboardStale,
+      onEndpointDone
     );
-    this.safeGet<CommonExpense[]>(`${this.apiUrl}/common-expenses`, (res) =>
-      this.commonExpenses.set(res)
+    this.safeGet<CommonExpense[]>(
+      `${this.apiUrl}/common-expenses`,
+      (res) => {
+        this.commonExpenses.set(res);
+        markDashboardFresh();
+      },
+      markDashboardStale,
+      onEndpointDone
     );
-    this.safeGet<CommonExpensePreset[]>(`${this.apiUrl}/common-expense-presets`, (res) =>
-      this.commonExpensePresets.set(res)
+    this.safeGet<CommonExpensePreset[]>(
+      `${this.apiUrl}/common-expense-presets`,
+      (res) => {
+        this.commonExpensePresets.set(res);
+        markDashboardFresh();
+      },
+      markDashboardStale,
+      onEndpointDone
     );
-    this.safeGet<BankAccount[]>(`${this.apiUrl}/bank-accounts`, (res) =>
-      this.bankAccounts.set(res)
+    this.safeGet<BankAccount[]>(
+      `${this.apiUrl}/bank-accounts`,
+      (res) => {
+        this.bankAccounts.set(res);
+        markDashboardFresh();
+      },
+      markDashboardStale,
+      onEndpointDone
     );
-    this.safeGet<PersonalExpense[]>(`${this.apiUrl}/personal-expenses`, (res) =>
-      this.personalExpenses.set(res)
+    this.safeGet<PersonalExpense[]>(
+      `${this.apiUrl}/personal-expenses`,
+      (res) => {
+        this.personalExpenses.set(res);
+        markDashboardFresh();
+      },
+      markDashboardStale,
+      onEndpointDone
     );
 
-    this.personalPresetStatus.set('loading');
+    if (!cached || cached.personalExpensePresets === undefined) {
+      this.personalPresetStatus.set('loading');
+    }
     this.loadPersonalExpensePresets()
       .pipe(
         timeout(API_FAST_TIMEOUT_MS),
@@ -199,18 +324,32 @@ export class FinanceService {
           if (isTransientNetworkError(err)) {
             this.offlineState?.reportOutage();
           }
-          this.personalPresetStatus.set('error');
+          markDashboardStale();
+          if (!cached || cached.personalExpensePresets === undefined) {
+            this.personalPresetStatus.set('error');
+          } else {
+            this.personalPresetStatus.set('ready');
+          }
+          onEndpointDone();
           return of(null);
         })
       )
       .subscribe((res) => {
         if (res !== null) {
           this.personalPresetStatus.set('ready');
+          markDashboardFresh();
+          onEndpointDone();
         }
       });
 
-    this.safeGet<PaycheckConfig>(`${this.apiUrl}/paycheck-config`, (res) =>
-      this.paycheckConfig.set(res)
+    this.safeGet<PaycheckConfig>(
+      `${this.apiUrl}/paycheck-config`,
+      (res) => {
+        this.paycheckConfig.set(res);
+        markDashboardFresh();
+      },
+      markDashboardStale,
+      onEndpointDone
     );
 
     this.safeGet<GroceryFund>(
@@ -219,7 +358,8 @@ export class FinanceService {
         this.groceryFund.set(res);
         markDashboardFresh();
       },
-      markDashboardStale
+      markDashboardStale,
+      onEndpointDone
     );
     this.safeGet<GroceryTransaction[]>(
       `${this.apiUrl}/grocery-transactions`,
@@ -227,26 +367,57 @@ export class FinanceService {
         this.groceryTransactions.set(res);
         markDashboardFresh();
       },
-      markDashboardStale
+      markDashboardStale,
+      onEndpointDone
     );
 
-    this.safeGet<HouseholdFund>(`${this.apiUrl}/household-fund`, (res) =>
-      this.householdFund.set(res)
+    this.safeGet<HouseholdFund>(
+      `${this.apiUrl}/household-fund`,
+      (res) => {
+        this.householdFund.set(res);
+        markDashboardFresh();
+      },
+      markDashboardStale,
+      onEndpointDone
     );
-    this.safeGet<HouseholdTransaction[]>(`${this.apiUrl}/household-transactions`, (res) =>
-      this.householdTransactions.set(res)
+    this.safeGet<HouseholdTransaction[]>(
+      `${this.apiUrl}/household-transactions`,
+      (res) => {
+        this.householdTransactions.set(res);
+        markDashboardFresh();
+      },
+      markDashboardStale,
+      onEndpointDone
     );
 
-    this.safeGet<ElectricityFund>(`${this.apiUrl}/electricity-fund`, (res) =>
-      this.electricityFund.set(res)
+    this.safeGet<ElectricityFund>(
+      `${this.apiUrl}/electricity-fund`,
+      (res) => {
+        this.electricityFund.set(res);
+        markDashboardFresh();
+      },
+      markDashboardStale,
+      onEndpointDone
     );
-    this.safeGet<ElectricityTransaction[]>(`${this.apiUrl}/electricity-transactions`, (res) =>
-      this.electricityTransactions.set(res)
+    this.safeGet<ElectricityTransaction[]>(
+      `${this.apiUrl}/electricity-transactions`,
+      (res) => {
+        this.electricityTransactions.set(res);
+        markDashboardFresh();
+      },
+      markDashboardStale,
+      onEndpointDone
     );
 
     // NEW: Load Hydro Bills
-    this.safeGet<HydroBill[]>(`${this.apiUrl}/hydro-bills`, (res) =>
-      this.hydroBills.set(res)
+    this.safeGet<HydroBill[]>(
+      `${this.apiUrl}/hydro-bills`,
+      (res) => {
+        this.hydroBills.set(res);
+        markDashboardFresh();
+      },
+      markDashboardStale,
+      onEndpointDone
     );
 
     // Load Pending Transfers
@@ -256,7 +427,8 @@ export class FinanceService {
         this.pendingTransfers.set(res);
         markDashboardFresh();
       },
-      markDashboardStale
+      markDashboardStale,
+      onEndpointDone
     );
   }
 
@@ -433,7 +605,10 @@ export class FinanceService {
     }
 
     return this.http.post<PaycheckConfig>(`${this.apiUrl}/paycheck-config`, config).pipe(
-      tap(saved => this.paycheckConfig.set(saved))
+      tap(saved => {
+        this.paycheckConfig.set(saved);
+        this.persistSnapshot();
+      })
     );
   }
   
@@ -457,7 +632,10 @@ export class FinanceService {
 
   updateGroceryFund(updatedFund: GroceryFund) {
     return this.http.put<GroceryFund>(`${this.apiUrl}/grocery-fund`, updatedFund).pipe(
-      tap(saved => this.groceryFund.set(saved))
+      tap(saved => {
+        this.groceryFund.set(saved);
+        this.persistSnapshot();
+      })
     );
   }
   addGroceryTransaction(transaction: GroceryTransaction) {
@@ -465,6 +643,7 @@ export class FinanceService {
       tap(res => {
         this.groceryFund.set(res.fund);
         this.groceryTransactions.update(txs => [res.transaction, ...txs]);
+        this.persistSnapshot();
       })
     );
   }
@@ -486,6 +665,7 @@ export class FinanceService {
       tap(res => {
         this.groceryFund.set(res.fund);
         this.groceryTransactions.update(txs => txs.filter(tx => tx.id !== id));
+        this.persistSnapshot();
       })
     );
   }
@@ -495,6 +675,7 @@ export class FinanceService {
       tap(res => {
         this.electricityFund.set(res.fund);
         this.electricityTransactions.update(txs => [res.transaction, ...txs]);
+        this.persistSnapshot();
       })
     );
   }
@@ -504,6 +685,7 @@ export class FinanceService {
       tap(res => {
         this.electricityFund.set(res.fund);
         this.electricityTransactions.update(txs => txs.filter(tx => tx.id !== id));
+        this.persistSnapshot();
       })
     );
   }
@@ -513,6 +695,7 @@ export class FinanceService {
       tap(res => {
         this.householdFund.set(res.fund);
         this.householdTransactions.update(txs => [res.transaction, ...txs]);
+        this.persistSnapshot();
       })
     );
   }
@@ -522,6 +705,7 @@ export class FinanceService {
       tap(res => {
         this.householdFund.set(res.fund);
         this.householdTransactions.update(txs => txs.filter(tx => tx.id !== id));
+        this.persistSnapshot();
       })
     );
   }

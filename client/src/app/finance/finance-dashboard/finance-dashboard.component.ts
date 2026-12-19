@@ -12,12 +12,14 @@ import { ChartModule } from 'primeng/chart';
 import { ButtonModule } from 'primeng/button';
 import { DialogModule } from 'primeng/dialog';
 import { TooltipModule } from 'primeng/tooltip';
+import { FinanceOfflineService } from '../../service/finance-offline.service';
 import { FinanceService } from '../../service/finance.service';
+import { OfflineStateService } from '../../service/offline-state.service';
 import {
   BankTransferSummary,
   TransferCompilation,
 } from '../../model/finance.model';
-import { forkJoin } from 'rxjs';
+import { forkJoin, Observable } from 'rxjs';
 import { TranslateModule } from '@ngx-translate/core';
 import { CheckboxModule } from 'primeng/checkbox';
 import { FormsModule } from '@angular/forms';
@@ -41,6 +43,8 @@ import { FormsModule } from '@angular/forms';
 })
 export class FinanceDashboardComponent implements OnInit {
   public financeService = inject(FinanceService);
+  public financeOffline = inject(FinanceOfflineService, { optional: true });
+  public offlineState = inject(OfflineStateService, { optional: true });
   private router = inject(Router);
 
   chartData: any;
@@ -453,6 +457,13 @@ export class FinanceDashboardComponent implements OnInit {
 
   // --- Setup Wizard ---
   evaluateSetupWizard() {
+    if (
+      this.financeOffline?.isOffline() &&
+      this.financeService.bankAccounts().length === 0 &&
+      !this.financeService.paycheckConfig()
+    ) {
+      return;
+    }
     const skipped = this.financeService.skippedSetupSteps();
 
     if (
@@ -813,17 +824,18 @@ export class FinanceDashboardComponent implements OnInit {
 
   completePaycheckWizard() {
     if (this.pendingPaycheckDate) {
-      this.financeService
-        .markPaycheckActioned(this.pendingPaycheckDate)
-        .subscribe({
-          next: () => this.processFundTransfersAndClose(),
-          error: (err) => {
-            console.error('Échec de la confirmation de paie', err);
-            alert(
-              'Erreur lors de la confirmation de paie. Vérifiez la console (F12) pour les détails.'
-            );
-          },
-        });
+      const actionObs: Observable<unknown> = this.financeOffline
+        ? this.financeOffline.markPaycheckActioned(this.pendingPaycheckDate)
+        : this.financeService.markPaycheckActioned(this.pendingPaycheckDate);
+      actionObs.subscribe({
+        next: () => this.processFundTransfersAndClose(),
+        error: (err: unknown) => {
+          console.error('Échec de la confirmation de paie', err);
+          alert(
+            'Erreur lors de la confirmation de paie. Vérifiez la console (F12) pour les détails.'
+          );
+        },
+      });
     } else {
       this.processFundTransfersAndClose();
     }
@@ -843,11 +855,12 @@ export class FinanceDashboardComponent implements OnInit {
     }
 
     const txDate = new Date().toISOString();
-    const observables = [];
+    const observables: Observable<unknown>[] = [];
+    const targetService = this.financeOffline ?? this.financeService;
 
     if (this.groceryTransferAmount > 0) {
       observables.push(
-        this.financeService.addGroceryTransaction({
+        targetService.addGroceryTransaction({
           userId: currentUser.userId,
           storeName: 'Dépôt de Paie',
           description: 'Transfert de paie automatisé',
@@ -860,7 +873,7 @@ export class FinanceDashboardComponent implements OnInit {
 
     if (this.electricityTransferAmount > 0) {
       observables.push(
-        this.financeService.addElectricityTransaction({
+        targetService.addElectricityTransaction({
           userId: currentUser.userId,
           description: 'Transfert de paie automatisé',
           amount: this.electricityTransferAmount,
@@ -872,7 +885,7 @@ export class FinanceDashboardComponent implements OnInit {
 
     if (this.householdTransferAmount > 0) {
       observables.push(
-        this.financeService.addHouseholdTransaction({
+        targetService.addHouseholdTransaction({
           userId: currentUser.userId,
           storeName: 'Dépôt de Paie',
           description: 'Transfert de paie automatisé',
@@ -885,7 +898,10 @@ export class FinanceDashboardComponent implements OnInit {
 
     if (observables.length > 0) {
       forkJoin(observables).subscribe({
-        next: () => (this.showPaycheckWizard = false),
+        next: () => {
+          this.showPaycheckWizard = false;
+          this.calculateNextPaycheck();
+        },
         error: (err) => {
           console.error('Erreur lors du transfert automatique', err);
           this.showPaycheckWizard = false;

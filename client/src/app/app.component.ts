@@ -49,6 +49,8 @@ import {
 } from './service/offline-state.service';
 import { TaskOfflineService } from './service/task-offline.service';
 import { MealOfflineService } from './service/meal-offline.service';
+import { FinanceService } from './service/finance.service';
+import { FinanceOfflineService } from './service/finance-offline.service';
 
 @Component({
   selector: 'app-root',
@@ -81,6 +83,8 @@ export class AppComponent implements OnInit, OnDestroy {
   private offlineState = inject(OfflineStateService);
   private taskOfflineService = inject(TaskOfflineService);
   private mealOfflineService = inject(MealOfflineService);
+  private financeService = inject(FinanceService);
+  private financeOfflineService = inject(FinanceOfflineService);
 
   private readonly AUTH_ROUTES = ['/login', '/register', '/privacy-policy', '/server-error', '/spotify-callback'];
 
@@ -229,6 +233,8 @@ export class AppComponent implements OnInit, OnDestroy {
               if (!this.isOfflineNow()) {
                 void this.mealOfflineService.prefetchTwoWeeks();
                 void this.taskOfflineService.syncPendingActions();
+                void this.financeOfflineService.replayQueue();
+                this.financeService.loadFinanceData();
               }
             }
           },

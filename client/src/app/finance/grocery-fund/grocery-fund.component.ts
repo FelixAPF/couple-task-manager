@@ -29,9 +29,13 @@ import { AvatarModule } from 'primeng/avatar';
 import { ChartModule } from 'primeng/chart';
 import { ToastModule } from 'primeng/toast';
 import { TooltipModule } from 'primeng/tooltip';
+import { Subscription } from 'rxjs';
 import { finalize } from 'rxjs/operators';
+import { FinanceOfflineService } from '../../service/finance-offline.service';
 import { FinanceService } from '../../service/finance.service';
+import { OfflineStateService } from '../../service/offline-state.service';
 import { GroceryTransaction } from '../../model/finance.model';
+import { PrivateImagePipe } from '../../shared/pipes/private-image.pipe';
 
 @Component({
   selector: 'app-grocery-fund',
@@ -53,6 +57,7 @@ import { GroceryTransaction } from '../../model/finance.model';
     ChartModule,
     ToastModule,
     TooltipModule,
+    PrivateImagePipe,
   ],
   providers: [ConfirmationService, MessageService],
   changeDetection: ChangeDetectionStrategy.Eager,
@@ -61,9 +66,12 @@ import { GroceryTransaction } from '../../model/finance.model';
 })
 export class GroceryFundComponent implements OnInit, OnDestroy {
   public financeService = inject(FinanceService);
+  public financeOffline = inject(FinanceOfflineService);
+  public offlineState = inject(OfflineStateService);
   private fb = inject(FormBuilder);
   private confirmationService = inject(ConfirmationService);
   private messageService = inject(MessageService);
+  private sub = new Subscription();
 
   showTransactionDialog = false;
   showConfigDialog = false;
@@ -124,16 +132,23 @@ export class GroceryFundComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
-    if (
-      !this.financeService.groceryFund() ||
-      this.financeService.householdMembers().length === 0
-    ) {
-      this.financeService.loadFinanceData();
-    }
+    this.financeService.loadFinanceData();
+    this.sub.add(
+      this.financeOffline.syncEvents$.subscribe(({ applied }) => {
+        if (applied > 0) {
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Synchronisation terminée',
+            detail: `${applied} opération(s) d'épicerie synchronisée(s).`,
+          });
+        }
+      })
+    );
   }
 
   ngOnDestroy(): void {
     this.cancelHoldToDelete();
+    this.sub.unsubscribe();
   }
 
   parseLocalDate(dateString: string | Date | null | undefined): Date {
@@ -174,15 +189,23 @@ export class GroceryFundComponent implements OnInit, OnDestroy {
       cycleLengthDays: this.configCycleLength,
     };
 
-    this.financeService.updateGroceryFund(updatedFund).subscribe({
-      next: () => {
+    this.financeOffline.updateGroceryFundConfig(updatedFund).subscribe({
+      next: (res) => {
         this.showConfigDialog = false;
-        this.financeService.loadFinanceData();
-        this.messageService.add({
-          severity: 'success',
-          summary: 'Succès',
-          detail: 'Configuration du cycle sauvegardée.',
-        });
+        if (res.mode === 'queued') {
+          this.messageService.add({
+            severity: 'info',
+            summary: 'Enregistré hors ligne',
+            detail: 'La configuration du cycle sera synchronisée au retour en ligne.',
+          });
+        } else {
+          this.financeService.loadFinanceData();
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Succès',
+            detail: 'Configuration du cycle sauvegardée.',
+          });
+        }
       },
       error: (err) => {
         console.error('Backend Error:', err);
@@ -296,20 +319,28 @@ export class GroceryFundComponent implements OnInit, OnDestroy {
       date: formValue.date!.toISOString(),
     };
 
-    this.financeService
+    this.financeOffline
       .addGroceryTransaction(newTx)
       .pipe(finalize(() => (this.isSaving = false)))
       .subscribe({
-        next: () => {
+        next: (res) => {
           this.showTransactionDialog = false;
-          this.messageService.add({
-            severity: 'success',
-            summary: 'Transaction enregistrée',
-            detail:
-              newTx.transactionType === 'ADD'
-                ? `+${newTx.amount.toFixed(2)} $ ajouté au fonds.`
-                : `Dépense de ${newTx.amount.toFixed(2)} $ enregistrée.`,
-          });
+          if (res.mode === 'queued') {
+            this.messageService.add({
+              severity: 'info',
+              summary: 'Enregistré hors ligne',
+              detail: 'Transaction ajoutée localement et mise en file d’attente.',
+            });
+          } else {
+            this.messageService.add({
+              severity: 'success',
+              summary: 'Transaction enregistrée',
+              detail:
+                newTx.transactionType === 'ADD'
+                  ? `+${newTx.amount.toFixed(2)} $ ajouté au fonds.`
+                  : `Dépense de ${newTx.amount.toFixed(2)} $ enregistrée.`,
+            });
+          }
         },
         error: (err) => {
           console.error('Error saving transaction', err);
@@ -375,16 +406,30 @@ export class GroceryFundComponent implements OnInit, OnDestroy {
     if (!tx.id || this.deletingTxId() === tx.id) return;
 
     this.deletingTxId.set(tx.id);
-    this.financeService
-      .deleteGroceryTransaction(tx.id)
+    this.financeOffline
+      .deleteGroceryTransaction(tx)
       .pipe(finalize(() => this.deletingTxId.set(null)))
       .subscribe({
-        next: () => {
-          this.messageService.add({
-            severity: 'success',
-            summary: 'Transaction supprimée',
-            detail: 'Le solde du fonds a été mis à jour.',
-          });
+        next: (res) => {
+          if (res.cancelled) {
+            this.messageService.add({
+              severity: 'info',
+              summary: 'Action annulée',
+              detail: 'Transaction en attente retirée de la file hors ligne.',
+            });
+          } else if (res.mode === 'queued') {
+            this.messageService.add({
+              severity: 'info',
+              summary: 'Suppression en attente',
+              detail: 'Solde ajusté localement · synchronisation au retour en ligne.',
+            });
+          } else {
+            this.messageService.add({
+              severity: 'success',
+              summary: 'Transaction supprimée',
+              detail: 'Le solde du fonds a été mis à jour.',
+            });
+          }
         },
         error: (err) => {
           console.error('Error deleting grocery transaction:', err);

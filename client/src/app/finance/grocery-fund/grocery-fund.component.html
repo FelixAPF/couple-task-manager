@@ -2,7 +2,7 @@
 <p-confirmdialog [style]="{ width: '92vw', maxWidth: '420px' }"></p-confirmdialog>
 
 <div class="container p-4 md:p-6 mx-auto pb-24">
-  <div class="flex items-center gap-3 mb-6">
+  <div class="flex flex-wrap items-center gap-3 mb-6">
     <p-button
       type="button"
       icon="pi pi-arrow-left"
@@ -25,6 +25,36 @@
         pTooltip="Configurer le cycle"
       ></p-button>
     </h2>
+
+    @if (financeOffline.isOffline() || financeOffline.isStale()) {
+      <span
+        class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border border-amber-200/80 dark:border-amber-800/70"
+        pTooltip="Affichage depuis le cache local"
+        tooltipPosition="top"
+      >
+        <i class="pi pi-cloud text-[10px]"></i>
+        Cache hors ligne
+      </span>
+    } @else if (financeOffline.pendingQueueCount() === 0 && !financeOffline.isSyncing()) {
+      <span
+        class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60"
+      >
+        <i class="pi pi-check-circle text-[10px]"></i>
+        À jour
+      </span>
+    }
+
+    @if (financeOffline.pendingQueueCount() > 0) {
+      <span
+        class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/80 dark:border-indigo-800/70"
+      >
+        <i
+          class="pi text-[10px]"
+          [ngClass]="financeOffline.isSyncing() ? 'pi-spin pi-spinner' : 'pi-clock'"
+        ></i>
+        {{ financeOffline.pendingQueueCount() }} en attente de synchro
+      </span>
+    }
   </div>
 
   <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
@@ -149,7 +179,7 @@
 
         <div class="relative z-10 flex items-center gap-3.5 min-w-0">
           @if (tx.userIconUrl) {
-            <p-avatar [image]="tx.userIconUrl" shape="circle" size="large"></p-avatar>
+            <p-avatar [image]="(tx.userIconUrl | privateImage | async) ?? undefined" shape="circle" size="large"></p-avatar>
           } @else {
             <p-avatar
               [label]="(tx.userName || '?').charAt(0).toUpperCase()"
@@ -158,9 +188,17 @@
             ></p-avatar>
           }
           <div class="flex flex-col min-w-0">
-            <span class="font-bold text-surface-800 dark:text-surface-100 truncate">
-              {{ tx.storeName }}
-            </span>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-bold text-surface-800 dark:text-surface-100 truncate">
+                {{ tx.storeName }}
+              </span>
+              @if (financeOffline.isTransactionPendingOffline(tx.id)) {
+                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60">
+                  <i class="pi pi-clock text-[9px]"></i>
+                  En attente
+                </span>
+              }
+            </div>
             <span class="text-sm text-surface-500 dark:text-surface-400 truncate">
               {{ tx.description || "Aucune description" }}
             </span>

@@ -244,7 +244,7 @@
     "enter-valid-email": "Please enter a valid email address.",
     "password": "Password",
     "password-required": "Password is required.",
-    "password-min-length": "Use at least 15 characters and at most 72 UTF-8 bytes.",
+    "password-min-length": "Use at least 8 characters and at most 72 UTF-8 bytes.",
     "confirm-password": "Confirm password",
     "please-confirm-password": "Please confirm your password.",
     "password-no-match": "Passwords do not match.",

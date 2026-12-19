@@ -110,7 +110,7 @@ export class RegisterComponent implements OnInit {
       newHouseholdName: ['', []], // Add householdName, not required by default
       password: ['', [Validators.required, (control: AbstractControl) => {
         const text = String(control.value ?? '');
-        return text.trim() && Array.from(text).length >= 15 && new TextEncoder().encode(text).length <= 72
+        return text.trim() && Array.from(text).length >= 8 && new TextEncoder().encode(text).length <= 72
           ? null : { minlength: true };
       }]],
       confirmPassword: ['', [Validators.required]],

@@ -112,7 +112,7 @@ public class CTMUserService implements UserDetailsService {
         String name = request.getName();
         if (email == null || email.isBlank() || email.length() > 254 || !email.contains("@")
                 || name == null || name.isBlank() || name.length() > 255
-                || password == null || password.isBlank() || password.codePointCount(0, password.length()) < 15
+                || password == null || password.isBlank() || password.codePointCount(0, password.length()) < 8
                 || password.getBytes(StandardCharsets.UTF_8).length > 72) {
             throw new IllegalArgumentException("Invalid registration details.");
         }

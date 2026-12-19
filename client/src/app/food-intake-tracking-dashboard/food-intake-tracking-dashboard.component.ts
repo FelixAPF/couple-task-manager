@@ -626,16 +626,38 @@ export class FoodIntakeTrackingDashboardComponent implements OnInit {
     this.editingMeal.imageUrl = null;
   }
 
-  saveMeal() {
+  saveMeal(addAnotherSnack = false) {
     if (this.isSavingMeal) return;
     this.isSavingMeal = true;
+    const targetDate =
+      this.editingMeal.date ||
+      this.selectedDay?.isoDate ||
+      this.datePipe.transform(new Date(), 'yyyy-MM-dd')!;
+    const assigneeId = this.editingMeal.assigneeId ?? this.selectedMember?.id;
+
     this.foodIntakeService
       .saveIntakeUnit(this.editingMeal as FoodIntakeUnit)
       .pipe(finalize(() => (this.isSavingMeal = false)))
       .subscribe({
         next: () => {
-          this.displayMealDialog = false;
           this.loadMeals();
+          if (addAnotherSnack && assigneeId) {
+            this.isEditMode = false;
+            this.editingMeal = {
+              date: targetDate,
+              assigneeId,
+              mealType: FoodIntakeMealType.SNACK,
+              description: '',
+              porteinPortion: 0.0,
+              vegetablePortion: 0.0,
+              carbohydratePortion: 0.0,
+              fatPortion: 0.0,
+              imageUrl: null,
+            };
+            this.displayMealDialog = true;
+          } else {
+            this.displayMealDialog = false;
+          }
         },
         error: (err: unknown) => console.error('Error saving meal:', err),
       });
@@ -669,8 +691,12 @@ export class FoodIntakeTrackingDashboardComponent implements OnInit {
     if (!this.selectedMember?.id) return;
 
     const existing = this.selectedDayGoal;
+    const localTodayIso =
+      this.selectedDay?.isoDate ||
+      this.datePipe.transform(new Date(), 'yyyy-MM-dd')!;
     this.editingGoal = {
       assigneeId: this.selectedMember.id,
+      date: localTodayIso,
       proteinTarget: existing?.proteinTarget ?? 0,
       vegetableTarget: existing?.vegetableTarget ?? 0,
       carbohydrateTarget: existing?.carbohydrateTarget ?? 0,
@@ -694,8 +720,11 @@ export class FoodIntakeTrackingDashboardComponent implements OnInit {
       .upsertGoal(this.editingGoal as FoodIntakeUnitGoal)
       .pipe(finalize(() => (this.isSavingGoal = false)))
       .subscribe({
-        next: () => {
+        next: (saved) => {
           this.displayGoalDialog = false;
+          if (saved?.date) {
+            this.goalsData = { ...this.goalsData, [saved.date]: saved };
+          }
           if (this.currentStartDate && this.currentEndDate) {
             const startStr = this.datePipe.transform(
               this.currentStartDate,
@@ -717,11 +746,35 @@ export class FoodIntakeTrackingDashboardComponent implements OnInit {
   getMealsForDay(isoDate: string): FoodIntakeUnit[] {
     return this.filteredIntakeData
       .filter((meal) => meal.date === isoDate)
-      .sort(
-        (a, b) =>
+      .sort((a, b) => {
+        const orderDiff =
           this.getMealTypeConfig(a.mealType).order -
-          this.getMealTypeConfig(b.mealType).order
-      );
+          this.getMealTypeConfig(b.mealType).order;
+        if (orderDiff !== 0) return orderDiff;
+        return (a.id ?? Number.MAX_SAFE_INTEGER) - (b.id ?? Number.MAX_SAFE_INTEGER);
+      });
+  }
+
+  getMealCountForSelectedDay(type: FoodIntakeMealType): number {
+    return this.selectedDayMeals.filter((meal) => meal.mealType === type).length;
+  }
+
+  getMealDisplayLabel(
+    meal: FoodIntakeUnit,
+    dayMeals: FoodIntakeUnit[]
+  ): string {
+    const baseLabel = this.getMealTypeConfig(meal.mealType).label;
+    const sameType = dayMeals.filter((m) => m.mealType === meal.mealType);
+    if (sameType.length <= 1) return baseLabel;
+    const index = sameType.findIndex((m) => m === meal || (m.id != null && m.id === meal.id));
+    return index >= 0 ? `${baseLabel} ${index + 1}` : baseLabel;
+  }
+
+  get mealDialogHeader(): string {
+    if (this.editingMeal.mealType === FoodIntakeMealType.SNACK) {
+      return this.isEditMode ? 'Modifier la collation' : 'Ajouter une collation';
+    }
+    return this.isEditMode ? 'Modifier le repas' : 'Ajouter un repas';
   }
 
   getDailyTotals(meals: FoodIntakeUnit[]): Record<MacroKey, number> {

@@ -43,15 +43,15 @@ public class FoodIntakeUnitGoalService {
     public Map<LocalDate, FoodIntakeUnitGoalDto> getGoalsForRange(Long assigneeId, LocalDate startDate, LocalDate endDate) {
         List<FoodIntakeUnitGoal> versions =
                 goalRepository.findByAssigneeIdAndEffectiveDateLessThanEqualOrderByEffectiveDateDesc(assigneeId, endDate);
-        // versions is DESC by effectiveDate; walk the requested days and advance through versions as needed.
+        // versions is sorted DESC by effectiveDate; for each day, pick the most recent version with effectiveDate <= day.
         Map<LocalDate, FoodIntakeUnitGoalDto> result = new LinkedHashMap<>();
-        int versionIdx = 0;
         for (LocalDate day = startDate; !day.isAfter(endDate); day = day.plusDays(1)) {
-            while (versionIdx < versions.size() - 1 && versions.get(versionIdx).getEffectiveDate().isAfter(day)) {
-                versionIdx++;
-            }
-            FoodIntakeUnitGoal applicable = versionIdx < versions.size() ? versions.get(versionIdx) : null;
-            result.put(day, applicable != null && !applicable.getEffectiveDate().isAfter(day)
+            final LocalDate currentDay = day;
+            FoodIntakeUnitGoal applicable = versions.stream()
+                    .filter(v -> v.getEffectiveDate() != null && !v.getEffectiveDate().isAfter(currentDay))
+                    .findFirst()
+                    .orElse(null);
+            result.put(day, applicable != null
                     ? mapToDto(applicable, day)
                     : defaultGoal(assigneeId));
         }
@@ -60,6 +60,10 @@ public class FoodIntakeUnitGoalService {
 
     /** Edits ALWAYS apply from today forward — never touches the past. */
     public FoodIntakeUnitGoalDto upsertTodayGoal(FoodIntakeUnitGoalDto dto) {
+        if (dto == null || dto.getAssigneeId() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Assignee is required");
+        }
+
         Household household = userService.getCurrentUser().getHousehold();
         CTMUser assignee = userRepository.findById(dto.getAssigneeId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Assignee not found"));
@@ -68,22 +72,31 @@ public class FoodIntakeUnitGoalService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Not allowed to edit this user's goals");
         }
 
-        LocalDate today = LocalDate.now(); // consider household/user timezone if relevant
-        FoodIntakeUnitGoal goal = goalRepository.findByAssigneeIdAndEffectiveDate(assignee.getId(), today)
+        LocalDate serverToday = LocalDate.now();
+        // Honor the client's local "today" date when within ±1 day of server UTC date (e.g., evening in EST/EDT).
+        LocalDate effectiveDate = serverToday;
+        if (dto.getDate() != null
+                && !dto.getDate().isBefore(serverToday.minusDays(1))
+                && !dto.getDate().isAfter(serverToday.plusDays(1))) {
+            effectiveDate = dto.getDate();
+        }
+
+        final LocalDate targetDate = effectiveDate;
+        FoodIntakeUnitGoal goal = goalRepository.findByAssigneeIdAndEffectiveDate(assignee.getId(), targetDate)
                 .orElseGet(() -> {
                     FoodIntakeUnitGoal g = new FoodIntakeUnitGoal();
                     g.setAssignee(assignee);
                     g.setHousehold(household);
-                    g.setEffectiveDate(today);
+                    g.setEffectiveDate(targetDate);
                     return g;
                 });
 
-        goal.setProteinTarget(dto.getProteinTarget());
-        goal.setVegetableTarget(dto.getVegetableTarget());
-        goal.setCarbohydrateTarget(dto.getCarbohydrateTarget());
-        goal.setFatTarget(dto.getFatTarget());
+        goal.setProteinTarget(dto.getProteinTarget() != null ? dto.getProteinTarget() : 0.0);
+        goal.setVegetableTarget(dto.getVegetableTarget() != null ? dto.getVegetableTarget() : 0.0);
+        goal.setCarbohydrateTarget(dto.getCarbohydrateTarget() != null ? dto.getCarbohydrateTarget() : 0.0);
+        goal.setFatTarget(dto.getFatTarget() != null ? dto.getFatTarget() : 0.0);
 
-        return mapToDto(goalRepository.save(goal), today);
+        return mapToDto(goalRepository.save(goal), targetDate);
     }
 
     private FoodIntakeUnitGoalDto defaultGoal(Long assigneeId) {

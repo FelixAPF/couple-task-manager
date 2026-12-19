@@ -198,10 +198,11 @@
           </span>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             @for (mt of mealTypes; track mt.type) {
+              @let count = getMealCountForSelectedDay(mt.type);
               <button
                 type="button"
                 (click)="openAddMealDialog(mt.type, $event)"
-                class="group flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl border cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm active:scale-[0.98]"
+                class="relative group flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl border cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm active:scale-[0.98]"
                 [ngClass]="mt.tileClass"
               >
                 <div
@@ -211,6 +212,15 @@
                   <i [class]="mt.icon + ' text-sm'"></i>
                 </div>
                 <span class="font-bold text-xs sm:text-sm truncate">{{ mt.label }}</span>
+                @if (count > 0) {
+                  <span
+                    class="ml-auto px-1.5 py-0.5 rounded-full text-[10px] font-black bg-white/85 dark:bg-surface-900/75 shadow-sm tabular-nums leading-none"
+                    [pTooltip]="mt.type === FoodIntakeMealType.SNACK ? 'Cliquez pour ajouter une autre collation' : count + ' enregistré(s)'"
+                    tooltipPosition="top"
+                  >
+                    {{ count }}
+                  </span>
+                }
               </button>
             }
           </div>
@@ -310,7 +320,7 @@
                       class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider"
                       [ngClass]="mt.chipClass"
                     >
-                      {{ mt.label }}
+                      {{ getMealDisplayLabel(meal, selectedDayMeals) }}
                     </span>
                     <i class="pi pi-pencil text-[11px] text-emerald-500 opacity-0 group-hover:opacity-100 transition-opacity"></i>
                   </div>
@@ -339,6 +349,15 @@
                 </div>
               </div>
             }
+
+            <button
+              type="button"
+              (click)="openAddMealDialog(FoodIntakeMealType.SNACK, $event)"
+              class="flex items-center justify-center gap-2 p-2.5 rounded-2xl border border-dashed border-pink-300/80 dark:border-pink-800/60 bg-pink-50/40 dark:bg-pink-950/20 text-pink-600 dark:text-pink-300 hover:bg-pink-50 dark:hover:bg-pink-950/40 text-xs font-bold cursor-pointer transition-colors"
+            >
+              <i class="pi pi-plus text-[11px]"></i>
+              <span>Ajouter une collation</span>
+            </button>
           </div>
         }
       </div>
@@ -487,7 +506,7 @@
                   }
                   <div class="flex-1 min-w-0">
                     <span class="block text-[10px] font-extrabold uppercase tracking-wide text-surface-500 dark:text-surface-400">
-                      {{ mt.label }}
+                      {{ getMealDisplayLabel(meal, meals) }}
                     </span>
                     <span class="block text-xs font-medium text-surface-800 dark:text-surface-200 truncate">
                       {{ meal.description || 'Sans description' }}
@@ -660,7 +679,7 @@
   [(visible)]="displayMealDialog"
   [modal]="true"
   [dismissableMask]="true"
-  [header]="isEditMode ? 'Modifier le repas' : 'Ajouter un repas'"
+  [header]="mealDialogHeader"
   [draggable]="false"
   [resizable]="false"
   [style]="{ width: '95vw', maxWidth: '520px' }"
@@ -804,7 +823,7 @@
         <div></div>
       }
 
-      <div class="flex gap-2">
+      <div class="flex flex-wrap justify-end gap-2">
         <p-button
           label="Annuler"
           (click)="displayMealDialog = false"
@@ -813,6 +832,20 @@
           [rounded]="true"
           [disabled]="isSavingMeal"
         ></p-button>
+        @if (!isEditMode && editingMeal.mealType === FoodIntakeMealType.SNACK) {
+          <p-button
+            label="+ Autre"
+            icon="pi pi-plus"
+            (click)="saveMeal(true)"
+            severity="secondary"
+            [outlined]="true"
+            [rounded]="true"
+            [disabled]="isSavingMeal"
+            pTooltip="Sauvegarder et ajouter une autre collation"
+            tooltipPosition="top"
+            styleClass="font-bold"
+          ></p-button>
+        }
         <p-button
           label="Sauvegarder"
           icon="pi pi-check"

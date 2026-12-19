@@ -94,6 +94,7 @@ function setup(initialOnline = true) {
       of({ ...meal, date } as Meal)
     ),
     swapMeals: vi.fn((source: Meal, _target: Meal) => of(source)),
+    deleteMeal: vi.fn((_id: number) => of(void 0)),
   };
 
   const http = {
@@ -405,5 +406,42 @@ describe('MealOfflineService', () => {
     expect(emissions[0].meals.map((m) => m.id)).toEqual([31]);
     expect(offlineState.serverUnreachable()).toBe(true);
     expect(offlineState.staleDomains()['meals']).toBe(true);
+  });
+
+  it('queues offline deleteMeal optimistically and replays DELETE when back online', async () => {
+    const { service, mealService, storage, network, offlineState } = setup(false);
+
+    const today = makeDateAtLocalMidnight(0);
+    const bounds = getTwoWeekBounds(today);
+    const mealToday = makeMeal(41, today, 'Soupe');
+
+    storage.set(
+      'meals:2w:v1:7',
+      JSON.stringify({
+        startIso: bounds.startIso,
+        endIso: bounds.endIso,
+        fetchedAt: Date.now(),
+        meals: [mealToday],
+      } satisfies TwoWeekMealsCache)
+    );
+
+    const delRes = await firstValueFrom(service.deleteMeal(mealToday));
+    expect(delRes.mode).toBe('queued');
+    expect(mealService.deleteMeal).not.toHaveBeenCalled();
+    expect(offlineState.pendingQueueCounts()['meals']).toBe(1);
+
+    const afterDeleteToday = await firstValueFrom(service.getMealsForToday());
+    expect(afterDeleteToday.meals).toEqual([]);
+
+    mealService.getMealsByDateRange.mockReturnValueOnce(of([]));
+    network.onLine = true;
+    window.dispatchEvent(new Event('online'));
+
+    await vi.waitFor(() => {
+      expect(offlineState.pendingQueueCounts()['meals']).toBe(0);
+    });
+
+    expect(mealService.deleteMeal).toHaveBeenCalledWith(41);
+    expect(JSON.parse(storage.get('meals:queue:v1:7')!)).toEqual([]);
   });
 });

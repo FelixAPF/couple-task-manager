@@ -29,7 +29,7 @@ export interface TwoWeekMealsCache {
   meals: Meal[];
 }
 
-export type MealQueueOperationType = 'MOVE' | 'SWAP_DATE' | 'SWAP_MEALS';
+export type MealQueueOperationType = 'MOVE' | 'SWAP_DATE' | 'SWAP_MEALS' | 'DELETE';
 
 export interface MealQueueOperation {
   opId: string;
@@ -537,6 +537,45 @@ export class MealOfflineService implements OnDestroy {
     );
   }
 
+  deleteMeal(meal: Meal): Observable<MealMutationResult> {
+    if (meal?.id == null) {
+      return throwError(() => new Error('Meal id is required for deleteMeal'));
+    }
+
+    const op: MealQueueOperation = {
+      opId: this.generateOpId(),
+      type: 'DELETE',
+      mealId: meal.id,
+      targetDateIso: meal.date ? new Date(meal.date).toISOString() : new Date().toISOString(),
+      queuedAt: Date.now(),
+    };
+
+    if (this.shouldQueueImmediately()) {
+      this.enqueueAndApplyOptimistically(op, [meal]);
+      return of({ mode: 'queued' });
+    }
+
+    return this.mealService.deleteMeal(meal.id).pipe(
+      timeout(API_FAST_TIMEOUT_MS),
+      map(() => {
+        this.applyOptimisticOpToCache(op, [meal]);
+        this.offlineState.reportOnline();
+        this.offlineState.markDomainStale('meals', false);
+        this.mealsUpdatedSubject.next();
+        return { mode: 'synced' as const };
+      }),
+      catchError((err) => {
+        if (isTransientNetworkError(err)) {
+          this.offlineState.reportOutage();
+          this.offlineState.markDomainStale('meals', true);
+          this.enqueueAndApplyOptimistically(op, [meal]);
+          return of({ mode: 'queued' as const });
+        }
+        return throwError(() => err);
+      })
+    );
+  }
+
   /**
    * Replays pending MOVE / SWAP_DATE / SWAP_MEALS operations sequentially FIFO.
    */
@@ -625,7 +664,10 @@ export class MealOfflineService implements OnDestroy {
     );
   }
 
-  private executeQueuedOperation(op: MealQueueOperation): Observable<Meal> {
+  private executeQueuedOperation(op: MealQueueOperation): Observable<unknown> {
+    if (op.type === 'DELETE') {
+      return this.mealService.deleteMeal(op.mealId);
+    }
     const sourceMeal = { id: op.mealId } as Meal;
     if (op.type === 'SWAP_MEALS' && op.targetMealId != null) {
       return this.mealService.swapMeals(sourceMeal, {
@@ -694,6 +736,10 @@ export class MealOfflineService implements OnDestroy {
     op: MealQueueOperation
   ): Meal[] {
     const cloned = meals.map((m) => ({ ...m }));
+
+    if (op.type === 'DELETE') {
+      return cloned.filter((m) => m.id !== op.mealId);
+    }
 
     if (op.type === 'MOVE') {
       return cloned.map((m) =>

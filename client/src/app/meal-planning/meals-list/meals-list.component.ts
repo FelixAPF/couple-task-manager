@@ -550,19 +550,20 @@ export class MealsListComponent implements OnInit, OnDestroy {
 
   private removeMeal(meal: Meal): void {
     if (!meal.id) return;
-    this.mealService.deleteMeal(meal.id).subscribe({
-      next: () => {
+    this.mealOfflineService.deleteMeal(meal).subscribe({
+      next: (res) => {
         this.messageService.add({
-          severity: 'success',
-          summary: 'Succès',
-          detail: 'Repas supprimé.',
+          severity: res.mode === 'queued' ? 'info' : 'success',
+          summary: res.mode === 'queued' ? 'Hors ligne' : 'Succès',
+          detail:
+            res.mode === 'queued'
+              ? 'Repas supprimé hors ligne — sera synchronisé dès le retour en ligne.'
+              : 'Repas supprimé.',
         });
-        const mealDate = new Date(meal.date);
-        const mealIsoDate = this.datePipe.transform(
-          mealDate,
-          'yyyy-MM-dd',
-          'UTC'
-        );
+        const mealIsoDate =
+          toLocalIsoDate(meal.date) ||
+          this.datePipe.transform(new Date(meal.date), 'yyyy-MM-dd') ||
+          '';
         if (mealIsoDate) {
           const remaining = (this.mealsMap.get(mealIsoDate) || []).filter(
             (m) => m.id !== meal.id

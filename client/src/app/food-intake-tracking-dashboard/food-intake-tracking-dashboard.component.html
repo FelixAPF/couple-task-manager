@@ -1,332 +1,939 @@
-<div class="flex mt-8 justify-center px-4 ">
-  <div class="flex flex-col w-full max-w-6xl gap-4">
+<div class="max-w-7xl mx-auto px-3 sm:px-6 pt-4 pb-24 lg:pb-10 space-y-6">
 
-    <p-card class="w-full text-center">
-      <app-household-member-selector (householdMemberSelected)="onHouseholdMemberSelected($event)"></app-household-member-selector>
-    </p-card>
+  <!-- Hero Header & Inline Member Switcher -->
+  <div class="bg-white dark:bg-surface-900/95 rounded-3xl p-5 sm:p-7 border border-surface-200/80 dark:border-surface-800 shadow-[0_8px_30px_rgb(0,0,0,0.04)] flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+    <div class="flex items-center gap-4 min-w-0">
+      <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-500 via-teal-500 to-cyan-500 text-white flex items-center justify-center shadow-lg shadow-emerald-500/25 shrink-0">
+        <i class="fa-solid fa-utensils text-2xl"></i>
+      </div>
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-2xl sm:text-3xl font-black tracking-tight text-surface-900 dark:text-white m-0">
+            Suivi alimentaire
+          </h1>
+          @if (selectedMember && selectedDay?.isToday) {
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-800/60">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+              Aujourd'hui
+            </span>
+          }
+        </div>
+        <p class="text-sm text-surface-500 dark:text-surface-400 font-medium m-0 mt-1">
+          Portions quotidiennes, objectifs et journal visuel des repas
+        </p>
+      </div>
+    </div>
 
-    @if (selectedMember) {
-      <p-card [class]="'day-card h-full min-h-card flex flex-col bg-surface-0 dark:bg-surface-800 shadow-md hover:shadow-xl transition-all duration-300 ease-in-out hover:-translate-y-1 rounded-xl overflow-hidden cursor-default'">
-        <ng-template #header>
-          <div class="p-3 bg-gradient-to-b from-surface-50 to-surface-100 dark:from-surface-700 dark:to-surface-800 border-b border-surface-200 dark:border-surface-600 flex justify-between items-center">
-            <div class="w-6"></div> <h3 class="text-center text-sm uppercase tracking-wider font-bold text-primary-600 dark:text-primary-300">
-            {{ selectedDay ? selectedDay.formattedDate : "Aujourd'hui" }}
-          </h3>
-          <img [attr.src]="(selectedMember.imageUrl || 'assets/placeholder.jpg' | privateImage | async) ?? 'assets/placeholder.jpg'" class="w-6 h-6 rounded-full object-cover shadow-sm border border-surface-200" [title]="selectedMember.name">
+    <!-- Compact Household Member Pill Switcher -->
+    @if (householdMembers.length > 0) {
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="flex items-center gap-1.5 p-1.5 rounded-2xl bg-surface-100/90 dark:bg-surface-800/90 border border-surface-200/70 dark:border-surface-700/70">
+          @for (member of householdMembers; track member.id) {
+            <button
+              type="button"
+              (click)="onHouseholdMemberSelected(member)"
+              class="flex items-center gap-2 pl-1.5 pr-3 py-1.5 rounded-xl border-0 cursor-pointer transition-all duration-200"
+              [ngClass]="selectedMember?.id === member.id
+                ? 'bg-white dark:bg-surface-900 text-surface-900 dark:text-white shadow-sm ring-1 ring-emerald-500/40 font-bold'
+                : 'bg-transparent text-surface-500 dark:text-surface-400 hover:text-surface-800 dark:hover:text-surface-200 font-medium'"
+            >
+              <img
+                [attr.src]="(member.imageUrl || 'assets/placeholder.jpg' | privateImage | async) ?? 'assets/placeholder.jpg'"
+                class="w-7 h-7 rounded-full object-cover shadow-sm"
+                [ngClass]="selectedMember?.id === member.id ? 'ring-2 ring-emerald-500' : 'opacity-80'"
+                [alt]="member.name"
+              />
+              <span class="text-xs sm:text-sm whitespace-nowrap">{{ member.name }}</span>
+            </button>
+          }
         </div>
-      </ng-template>
-      <div class="p-4 flex flex-col gap-4">
-        <p class="text-sm text-center font-medium text-surface-500 dark:text-surface-400">Que souhaitez-vous ajouter pour {{ selectedMember.name }} ?</p>
-        <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-          <a href="#" (click)="openAddMealDialog(FoodIntakeMealType.BREAKFAST, $event)" class="group flex flex-col items-center justify-center p-4 bg-orange-50 dark:bg-orange-900/20 text-orange-600 dark:text-orange-400 rounded-2xl hover:bg-orange-100 dark:hover:bg-orange-900/40 transition-all duration-200 border border-orange-100 dark:border-orange-800/30 hover:shadow-sm hover:-translate-y-0.5">
-            <div class="bg-white dark:bg-orange-900/50 p-3 rounded-full mb-3 shadow-sm group-hover:scale-110 transition-transform duration-200">
-              <i class="pi pi-sun text-xl sm:text-2xl"></i>
+
+        @if (selectedMember && canEditGoal()) {
+          <button
+            type="button"
+            (click)="openGoalDialog($event)"
+            class="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-surface-900 dark:bg-white text-white dark:text-surface-900 font-bold text-xs sm:text-sm border-0 cursor-pointer shadow-sm hover:opacity-90 active:scale-[0.98] transition-all"
+          >
+            <i class="pi pi-flag text-xs"></i>
+            <span>Objectifs</span>
+          </button>
+        }
+      </div>
+    }
+  </div>
+
+  <!-- Selected Day Focus Bento Grid -->
+  @if (selectedMember) {
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+      <!-- Left: Selected Day Macro Targets + Quick Add -->
+      <div class="lg:col-span-7 bg-white dark:bg-surface-900/95 rounded-3xl p-5 sm:p-6 border border-surface-200/80 dark:border-surface-800 shadow-[0_8px_30px_rgb(0,0,0,0.04)] flex flex-col justify-between gap-5">
+        <div>
+          <!-- Card Top Row -->
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                <i class="pi pi-calendar text-base"></i>
+              </div>
+              <div class="min-w-0">
+                <h2 class="text-lg sm:text-xl font-extrabold text-surface-900 dark:text-white m-0 truncate capitalize">
+                  {{ selectedDay ? selectedDay.formattedDate : formatedTodayDate }}
+                </h2>
+                <div class="flex items-center gap-2 text-xs text-surface-500 dark:text-surface-400 mt-0.5">
+                  <span class="font-semibold text-surface-700 dark:text-surface-200 tabular-nums">
+                    {{ selectedDayTotalPortions | number:'1.1-1' }} portions
+                  </span>
+                  <span>·</span>
+                  <span>{{ selectedDayMeals.length }} repas enregistré{{ selectedDayMeals.length > 1 ? 's' : '' }}</span>
+                </div>
+              </div>
             </div>
-            <span class="font-bold text-sm sm:text-base">Déjeuner</span>
-            <span class="text-xs opacity-75 mt-0.5 font-medium">Breakfast</span>
-          </a>
-          <a href="#" (click)="openAddMealDialog(FoodIntakeMealType.LUNCH, $event)" class="group flex flex-col items-center justify-center p-4 bg-green-50 dark:bg-green-900/20 text-green-600 dark:text-green-400 rounded-2xl hover:bg-green-100 dark:hover:bg-green-900/40 transition-all duration-200 border border-green-100 dark:border-green-800/30 hover:shadow-sm hover:-translate-y-0.5">
-            <div class="bg-white dark:bg-green-900/50 p-3 rounded-full mb-3 shadow-sm group-hover:scale-110 transition-transform duration-200">
-              <i class="pi pi-clock text-xl sm:text-2xl"></i>
-            </div>
-            <span class="font-bold text-sm sm:text-base">Dîner</span>
-            <span class="text-xs opacity-75 mt-0.5 font-medium">Lunch</span>
-          </a>
-          <a href="#" (click)="openAddMealDialog(FoodIntakeMealType.DINNER, $event)" class="group flex flex-col items-center justify-center p-4 bg-indigo-50 dark:bg-indigo-900/20 text-indigo-600 dark:text-indigo-400 rounded-2xl hover:bg-indigo-100 dark:hover:bg-indigo-900/40 transition-all duration-200 border border-indigo-100 dark:border-indigo-800/30 hover:shadow-sm hover:-translate-y-0.5">
-            <div class="bg-white dark:bg-indigo-900/50 p-3 rounded-full mb-3 shadow-sm group-hover:scale-110 transition-transform duration-200">
-              <i class="pi pi-moon text-xl sm:text-2xl"></i>
-            </div>
-            <span class="font-bold text-sm sm:text-base">Souper</span>
-            <span class="text-xs opacity-75 mt-0.5 font-medium">Dinner</span>
-          </a>
-          <a href="#" (click)="openAddMealDialog(FoodIntakeMealType.SNACK, $event)" class="group flex flex-col items-center justify-center p-4 bg-pink-50 dark:bg-pink-900/20 text-pink-600 dark:text-pink-400 rounded-2xl hover:bg-pink-100 dark:hover:bg-pink-900/40 transition-all duration-200 border border-pink-100 dark:border-pink-800/30 hover:shadow-sm hover:-translate-y-0.5">
-            <div class="bg-white dark:bg-pink-900/50 p-3 rounded-full mb-3 shadow-sm group-hover:scale-110 transition-transform duration-200">
-              <i class="pi pi-apple text-xl sm:text-2xl"></i>
-            </div>
-            <span class="font-bold text-sm sm:text-base">Collation</span>
-            <span class="text-xs opacity-75 mt-0.5 font-medium">Snack</span>
-          </a>
+
+            @if (!canEditGoal()) {
+              <span
+                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-surface-100 dark:bg-surface-800 text-surface-500 dark:text-surface-400"
+                pTooltip="Les objectifs sont modifiables uniquement pour aujourd'hui"
+                tooltipPosition="top"
+              >
+                <i class="pi pi-lock text-[10px]"></i>
+                Objectifs figés
+              </span>
+            } @else if (!selectedDayGoal) {
+              <button
+                type="button"
+                (click)="openGoalDialog($event)"
+                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-800/60 cursor-pointer hover:bg-emerald-100 dark:hover:bg-emerald-900/50 transition-colors"
+              >
+                <i class="pi pi-plus text-[10px]"></i>
+                Définir mes objectifs
+              </button>
+            }
+          </div>
+
+          <!-- 2x2 Macro Progress Cards -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            @for (macro of macros; track macro.key) {
+              @let value = selectedDayTotals[macro.key];
+              @let target = selectedDayGoal?.[macro.goalField];
+              @let pct = getProgressPercent(value, target);
+              @let remaining = getRemaining(value, target);
+              @let met = isGoalMet(value, target);
+
+              <div
+                class="rounded-2xl p-4 border transition-all duration-200"
+                [ngClass]="[macro.softBgClass, macro.borderClass]"
+              >
+                <div class="flex items-start justify-between gap-2 mb-3">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <div
+                      class="w-9 h-9 rounded-xl bg-white dark:bg-surface-900/80 shadow-sm flex items-center justify-center shrink-0"
+                      [ngClass]="macro.textClass"
+                    >
+                      <i [class]="macro.icon + ' text-sm'"></i>
+                    </div>
+                    <div class="min-w-0">
+                      <span class="block text-xs font-bold uppercase tracking-wider text-surface-600 dark:text-surface-300">
+                        {{ macro.label }}
+                      </span>
+                      @if (target && target > 0) {
+                        <span class="block text-[11px] font-medium mt-0.5" [ngClass]="met ? macro.textClass : 'text-surface-500 dark:text-surface-400'">
+                          @if (met) {
+                            <i class="pi pi-check-circle text-[10px] mr-0.5"></i>
+                            Objectif atteint
+                          } @else {
+                            Reste {{ remaining | number:'1.1-1' }}
+                          }
+                        </span>
+                      } @else {
+                        <span class="block text-[11px] text-surface-400 dark:text-surface-500 mt-0.5">
+                          Aucun objectif
+                        </span>
+                      }
+                    </div>
+                  </div>
+
+                  <div class="text-right shrink-0">
+                    <span class="text-2xl font-black text-surface-900 dark:text-white tabular-nums leading-none">
+                      {{ value | number:'1.1-1' }}
+                    </span>
+                    @if (target && target > 0) {
+                      <span class="block text-[11px] font-bold text-surface-500 dark:text-surface-400 tabular-nums mt-0.5">
+                        / {{ target | number:'1.1-1' }}
+                      </span>
+                    }
+                  </div>
+                </div>
+
+                @if (target && target > 0) {
+                  <div class="flex items-center gap-2.5">
+                    <div class="flex-1 h-2.5 rounded-full bg-white/80 dark:bg-surface-800/90 overflow-hidden shadow-inner">
+                      <div
+                        class="h-full rounded-full transition-all duration-500 ease-out"
+                        [ngClass]="macro.barClass"
+                        [style.width.%]="pct"
+                      ></div>
+                    </div>
+                    <span class="text-[11px] font-extrabold tabular-nums w-9 text-right" [ngClass]="macro.textClass">
+                      {{ pct }}%
+                    </span>
+                  </div>
+                } @else {
+                  <div class="h-2.5 rounded-full bg-white/60 dark:bg-surface-800/60 overflow-hidden">
+                    <div
+                      class="h-full rounded-full transition-all duration-500 opacity-50"
+                      [ngClass]="macro.barClass"
+                      [style.width.%]="value > 0 ? 100 : 0"
+                    ></div>
+                  </div>
+                }
+              </div>
+            }
+          </div>
         </div>
-        @if (canEditGoal()) {
-          <div class="flex justify-center">
-            <a href="#" (click)="openGoalDialog($event)" class="group flex items-center gap-2 px-4 py-2 bg-primary-50 dark:bg-primary-900/20 text-primary-600 dark:text-primary-400 rounded-xl hover:bg-primary-100 dark:hover:bg-primary-900/40 transition-all duration-200 border border-primary-100 dark:border-primary-800/30">
-              <i class="pi pi-flag text-sm"></i>
-              <span class="font-bold text-sm">Objectifs de {{ selectedMember.name }}</span>
-            </a>
+
+        <!-- Quick-Add Meal Strip -->
+        <div class="pt-4 border-t border-surface-100 dark:border-surface-800">
+          <span class="block text-[11px] font-bold uppercase tracking-widest text-surface-400 dark:text-surface-500 mb-2.5">
+            Ajouter rapidement pour {{ selectedMember.name }}
+          </span>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            @for (mt of mealTypes; track mt.type) {
+              <button
+                type="button"
+                (click)="openAddMealDialog(mt.type, $event)"
+                class="group flex items-center gap-2.5 p-2.5 sm:p-3 rounded-2xl border cursor-pointer transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm active:scale-[0.98]"
+                [ngClass]="mt.tileClass"
+              >
+                <div
+                  class="w-8 h-8 rounded-xl shadow-sm flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-110"
+                  [ngClass]="mt.iconWrapClass"
+                >
+                  <i [class]="mt.icon + ' text-sm'"></i>
+                </div>
+                <span class="font-bold text-xs sm:text-sm truncate">{{ mt.label }}</span>
+              </button>
+            }
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Selected Day Meal Journal -->
+      <div class="lg:col-span-5 bg-white dark:bg-surface-900/95 rounded-3xl p-5 sm:p-6 border border-surface-200/80 dark:border-surface-800 shadow-[0_8px_30px_rgb(0,0,0,0.04)] flex flex-col">
+        <div class="flex items-center justify-between gap-2 mb-4">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-surface-100 dark:bg-surface-800 text-surface-600 dark:text-surface-300 flex items-center justify-center">
+              <i class="pi pi-book text-sm"></i>
+            </div>
+            <div>
+              <h3 class="text-base font-extrabold text-surface-900 dark:text-white m-0">
+                Journal du jour
+              </h3>
+              <span class="text-xs text-surface-400">
+                Touchez un repas pour le modifier
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            (click)="openQuickSuggestedMeal($event)"
+            class="w-9 h-9 rounded-xl bg-emerald-500 text-white border-0 cursor-pointer flex items-center justify-center shadow-sm shadow-emerald-500/25 hover:bg-emerald-600 active:scale-95 transition-all"
+            pTooltip="Ajouter un repas"
+            tooltipPosition="left"
+            aria-label="Ajouter un repas"
+          >
+            <i class="pi pi-plus text-sm"></i>
+          </button>
+        </div>
+
+        @if (isLoadingMeals && selectedDayMeals.length === 0) {
+          <div class="flex-1 flex flex-col items-center justify-center py-10 text-surface-400">
+            <i class="pi pi-spin pi-spinner text-2xl mb-2 text-emerald-500"></i>
+            <span class="text-xs font-medium">Chargement des repas...</span>
+          </div>
+        } @else if (selectedDayMeals.length === 0) {
+          <div class="flex-1 flex flex-col items-center justify-center text-center py-10 px-4 rounded-2xl border-2 border-dashed border-surface-200/80 dark:border-surface-700/80 bg-surface-50/50 dark:bg-surface-800/30">
+            <div class="w-14 h-14 rounded-2xl bg-white dark:bg-surface-800 shadow-sm flex items-center justify-center mb-3 text-surface-400">
+              <i class="fa-solid fa-bowl-food text-2xl opacity-70"></i>
+            </div>
+            <p class="text-sm font-bold text-surface-700 dark:text-surface-200 m-0">
+              Aucun repas enregistré ce jour
+            </p>
+            <p class="text-xs text-surface-400 mt-1 mb-4 max-w-[240px]">
+              Ajoutez un déjeuner, dîner, souper ou collation pour suivre vos portions.
+            </p>
+            <button
+              type="button"
+              (click)="openQuickSuggestedMeal($event)"
+              class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-500 text-white font-bold text-xs border-0 cursor-pointer hover:bg-emerald-600 transition-colors shadow-sm"
+            >
+              <i class="pi pi-plus text-xs"></i>
+              Ajouter un repas
+            </button>
+          </div>
+        } @else {
+          <div class="flex flex-col gap-3 overflow-y-auto max-h-[420px] pr-1 meal-journal-scroll">
+            @for (meal of selectedDayMeals; track meal.id ?? $index) {
+              @let mt = getMealTypeConfig(meal.mealType);
+              <div
+                (click)="openEditMealDialog(meal, $event)"
+                class="group flex items-start gap-3.5 p-3 rounded-2xl border border-surface-200/70 dark:border-surface-700/70 bg-surface-50/70 dark:bg-surface-800/50 hover:bg-white dark:hover:bg-surface-800 hover:border-emerald-300 dark:hover:border-emerald-700/70 hover:shadow-sm transition-all cursor-pointer"
+              >
+                @if (meal.imageUrl) {
+                  <div
+                    class="relative w-14 h-14 rounded-2xl overflow-hidden shadow-sm shrink-0 group/img"
+                    (click)="openImageViewer(meal.imageUrl, $event)"
+                    pTooltip="Agrandir"
+                    tooltipPosition="top"
+                  >
+                    <img
+                      [attr.src]="(meal.imageUrl | privateImage | async)"
+                      class="w-full h-full object-cover"
+                      alt="Repas"
+                    />
+                    <div class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover/img:opacity-100 transition-opacity">
+                      <i class="pi pi-search-plus text-white text-xs"></i>
+                    </div>
+                  </div>
+                } @else {
+                  <div
+                    class="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0"
+                    [ngClass]="mt.chipClass"
+                  >
+                    <i [class]="mt.icon + ' text-lg'"></i>
+                  </div>
+                }
+
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-2">
+                    <span
+                      class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider"
+                      [ngClass]="mt.chipClass"
+                    >
+                      {{ mt.label }}
+                    </span>
+                    <i class="pi pi-pencil text-[11px] text-emerald-500 opacity-0 group-hover:opacity-100 transition-opacity"></i>
+                  </div>
+
+                  <p class="text-sm font-medium text-surface-800 dark:text-surface-100 leading-snug m-0 mt-1.5 break-words">
+                    {{ meal.description || 'Sans description' }}
+                  </p>
+
+                  @if (getMealPortionBadges(meal); as badges) {
+                    @if (badges.length > 0) {
+                      <div class="flex flex-wrap gap-1.5 mt-2">
+                        @for (b of badges; track b.macro.key) {
+                          <span
+                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold border tabular-nums"
+                            [ngClass]="b.macro.badgeClass"
+                            [pTooltip]="b.macro.label"
+                            tooltipPosition="top"
+                          >
+                            <i [class]="b.macro.icon + ' text-[9px]'"></i>
+                            {{ b.value | number:'1.1-1' }}
+                          </span>
+                        }
+                      </div>
+                    }
+                  }
+                </div>
+              </div>
+            }
           </div>
         }
       </div>
-    </p-card>
+    </div>
   }
 
-  <p-card class="w-full min-h-card">
+  <!-- Weekly Calendar Overview -->
+  <div class="bg-white dark:bg-surface-900/95 rounded-3xl p-4 sm:p-6 border border-surface-200/80 dark:border-surface-800 shadow-[0_8px_30px_rgb(0,0,0,0.04)]">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 px-1">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-teal-50 dark:bg-teal-950/50 text-teal-600 dark:text-teal-400 flex items-center justify-center">
+          <i class="pi pi-calendar-clock text-sm"></i>
+        </div>
+        <div>
+          <h2 class="text-lg font-extrabold text-surface-900 dark:text-white m-0">
+            Calendrier de la semaine
+          </h2>
+          <span class="text-xs text-surface-400">
+            {{ weeklyLoggedDaysCount }} / 7 jours enregistrés
+          </span>
+        </div>
+      </div>
+
+      @if (weeklyTotalPortions > 0) {
+        <div class="flex flex-wrap gap-1.5">
+          @for (macro of macros; track macro.key) {
+            <span
+              class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border tabular-nums"
+              [ngClass]="macro.badgeClass"
+              [pTooltip]="macro.label + ' (semaine)'"
+              tooltipPosition="top"
+            >
+              <i [class]="macro.icon + ' text-[10px]'"></i>
+              {{ getWeeklyMacroTotal(macro.key) | number:'1.1-1' }}
+            </span>
+          }
+        </div>
+      }
+    </div>
+
     <app-week-navigation-control
       [initialDate]="initialSelectedDay"
       [birthdays]="householdMembersBirthdays"
       (weekChanged)="onWeekChanged($event)">
 
       <ng-template let-day>
-        <div (click)="onDaySelectFromCalendar(day)" class="h-full">
-          <p-card [class]="'day-card h-full flex flex-col bg-surface-0 dark:bg-surface-800 shadow-md hover:shadow-lg transition-all duration-300 ease-in-out hover:-translate-y-1 rounded-xl overflow-hidden cursor-pointer ' + (selectedDay?.isoDate === day.isoDate ? 'ring-2 ring-primary-500' : '')">
+        @let meals = getMealsForDay(day.isoDate);
+        @let totals = getDailyTotals(meals);
+        @let goal = getGoalForDay(day.isoDate);
+        @let isSelected = selectedDay?.isoDate === day.isoDate;
 
-            <ng-template #header>
-              <div class="p-3 bg-gradient-to-b from-surface-50 to-surface-100 dark:from-surface-700 dark:to-surface-800 border-b border-surface-200 dark:border-surface-600">
-                <h3 class="text-center text-sm uppercase tracking-wider font-bold text-primary-600 dark:text-primary-300">
-                  {{ day.formattedDate }}
-                </h3>
-              </div>
-            </ng-template>
+        <div
+          (click)="onDaySelectFromCalendar(day)"
+          class="week-day-tile h-full flex flex-col rounded-2xl border p-3.5 transition-all duration-200 cursor-pointer"
+          [ngClass]="isSelected
+            ? 'bg-emerald-50/40 dark:bg-emerald-950/20 border-emerald-400 dark:border-emerald-600 ring-2 ring-emerald-500/25 shadow-md'
+            : 'bg-surface-50/70 dark:bg-surface-800/40 border-surface-200/80 dark:border-surface-700/70 hover:bg-white dark:hover:bg-surface-800 hover:border-surface-300 dark:hover:border-surface-600 hover:shadow-sm'"
+        >
+          <!-- Day Header -->
+          <div class="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-surface-200/70 dark:border-surface-700/60">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span
+                class="text-xs sm:text-sm font-extrabold truncate capitalize"
+                [ngClass]="isSelected ? 'text-emerald-700 dark:text-emerald-300' : 'text-surface-800 dark:text-surface-100'"
+              >
+                {{ day.formattedDate }}
+              </span>
+              @if (day.isBirthday) {
+                <span class="text-xs" pTooltip="Anniversaire" tooltipPosition="top">🎂</span>
+              }
+            </div>
 
-            @if (getMealsForDay(day.isoDate); as meals) {
-              <div class="p-3 flex flex-col gap-3 flex-grow">
-                @if (meals.length === 0) {
-                  <div class="flex flex-col items-center justify-center flex-grow text-surface-400 py-4">
-                    <i class="pi pi-inbox text-2xl mb-2 opacity-50"></i>
-                    <span class="text-xs italic">Rien de prévu</span>
-                  </div>
-                }
-                @if (meals.length > 0) {
-                  <div class="flex flex-wrap gap-2 justify-center pb-3 border-b border-surface-200 dark:border-surface-700">
-                    @if (getDailyTotals(meals); as totals) {
-                      @if (getGoalForDay(day.isoDate); as goal) {
-                        <div class="flex items-center gap-1 px-2 py-1 rounded-md text-xs font-bold shadow-sm"
-                          [ngClass]="totals.protein >= (goal.proteinTarget || 0) ? 'bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300' : 'bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400'"
-                          [pTooltip]="'Protéines'" tooltipPosition="top">
-                          <i class="fa-solid fa-drumstick-bite text-[10px]"></i> {{ totals.protein | number:'1.1-1' }} / {{ (goal.proteinTarget ?? 0) | number:'1.1-1' }}
-                        </div>
-                        <div class="flex items-center gap-1 px-2 py-1 rounded-md text-xs font-bold shadow-sm"
-                          [ngClass]="totals.vegetable >= (goal.vegetableTarget || 0) ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300' : 'bg-green-50 dark:bg-green-900/20 text-green-600 dark:text-green-400'"
-                          [pTooltip]="'Légumes'" tooltipPosition="top">
-                          <i class="fa-solid fa-carrot text-[10px]"></i> {{ totals.vegetable | number:'1.1-1' }} / {{ (goal.vegetableTarget ?? 0) | number:'1.1-1' }}
-                        </div>
-                        <div class="flex items-center gap-1 px-2 py-1 rounded-md text-xs font-bold shadow-sm"
-                          [ngClass]="totals.carbohydrate >= (goal.carbohydrateTarget || 0) ? 'bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300' : 'bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400'"
-                          [pTooltip]="'Glucides'" tooltipPosition="top">
-                          <i class="fa-solid fa-wheat-awn text-[10px]"></i> {{ totals.carbohydrate | number:'1.1-1' }} / {{ (goal.carbohydrateTarget ?? 0) | number:'1.1-1' }}
-                        </div>
-                        <div class="flex items-center gap-1 px-2 py-1 rounded-md text-xs font-bold shadow-sm"
-                          [ngClass]="totals.fat >= (goal.fatTarget || 0) ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300' : 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400'"
-                          [pTooltip]="'Lipides'" tooltipPosition="top">
-                          <i class="fa-solid fa-droplet text-[10px]"></i> {{ totals.fat | number:'1.1-1' }} / {{ (goal.fatTarget ?? 0) | number:'1.1-1' }}
-                        </div>
-                      } @else {
-                        <div class="flex items-center gap-1 bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 px-2 py-1 rounded-md text-xs font-bold shadow-sm" [pTooltip]="'Protéines'" tooltipPosition="top">
-                          <i class="fa-solid fa-drumstick-bite text-[10px]"></i> {{ totals.protein | number:'1.1-1' }}
-                        </div>
-                        <div class="flex items-center gap-1 bg-green-50 dark:bg-green-900/20 text-green-600 dark:text-green-400 px-2 py-1 rounded-md text-xs font-bold shadow-sm" [pTooltip]="'Légumes'" tooltipPosition="top">
-                          <i class="fa-solid fa-carrot text-[10px]"></i> {{ totals.vegetable | number:'1.1-1' }}
-                        </div>
-                        <div class="flex items-center gap-1 bg-amber-50 dark:bg-amber-900/20 text-amber-600 dark:text-amber-400 px-2 py-1 rounded-md text-xs font-bold shadow-sm" [pTooltip]="'Glucides'" tooltipPosition="top">
-                          <i class="fa-solid fa-wheat-awn text-[10px]"></i> {{ totals.carbohydrate | number:'1.1-1' }}
-                        </div>
-                        <div class="flex items-center gap-1 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 px-2 py-1 rounded-md text-xs font-bold shadow-sm" [pTooltip]="'Lipides'" tooltipPosition="top">
-                          <i class="fa-solid fa-droplet text-[10px]"></i> {{ totals.fat | number:'1.1-1' }}
-                        </div>
-                      }
-                    }
-                  </div>
-                }
-                @if (meals.length > 0) {
-                  <div class="flex flex-col gap-3 mt-1">
-                    @for (meal of meals; track meal) {
-                      <div (click)="openEditMealDialog(meal)" class="flex items-start gap-3 p-2 -mx-2 rounded-lg hover:bg-surface-50 dark:hover:bg-surface-700 transition-colors cursor-pointer group/card">
-                        @if (meal.imageUrl) {
-                          <div class="relative w-10 h-10 rounded-md overflow-hidden shadow-sm flex-shrink-0 group/img" (click)="openImageViewer(meal.imageUrl, $event)" [pTooltip]="'Agrandir'" tooltipPosition="top">
-                            <img [attr.src]="(meal.imageUrl | privateImage | async)" class="w-full h-full object-cover" alt="Meal">
-                            <div class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover/img:opacity-100 transition-opacity">
-                              <i class="pi pi-search-plus text-white text-[12px]"></i>
-                            </div>
-                          </div>
-                        }
-                        @if (!meal.imageUrl) {
-                          <div class="mt-0.5 w-8 h-8 rounded-full bg-surface-100 dark:bg-surface-600 flex justify-center items-center flex-shrink-0">
-                            <i class="pi {{getMealIcon(meal.mealType)}} text-sm"></i>
-                          </div>
-                        }
-                        <div class="flex flex-col flex-grow">
-                          <span class="text-xs font-bold text-surface-700 dark:text-surface-200 uppercase tracking-wide flex justify-between">
-                            {{getMealName(meal.mealType)}}
-                            <i class="pi pi-pencil text-[10px] opacity-0 group-hover/card:opacity-100 transition-opacity text-primary-500 mt-0.5"></i>
-                          </span>
-                          <span class="text-[11px] md:text-xs text-surface-500 dark:text-surface-400 leading-relaxed mt-1 break-words whitespace-normal">
-                            {{meal.description}}
-                          </span>
-                        </div>
-                      </div>
-                    }
-                  </div>
-                }
-              </div>
-            }
+            <div class="flex items-center gap-1 shrink-0">
+              @if (day.isToday) {
+                <span class="px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider bg-emerald-500 text-white">
+                  Auj.
+                </span>
+              }
+              @if (meals.length > 0) {
+                <span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-surface-200/80 dark:bg-surface-700 text-surface-600 dark:text-surface-300 tabular-nums">
+                  {{ meals.length }}
+                </span>
+              }
+            </div>
+          </div>
 
-          </p-card>
+          <!-- Compact Macro Progress Micro-Bars -->
+          @if (meals.length > 0) {
+            <div class="grid grid-cols-4 gap-1.5 mb-3">
+              @for (macro of macros; track macro.key) {
+                @let val = totals[macro.key];
+                @let target = goal?.[macro.goalField];
+                <div
+                  class="flex flex-col gap-1"
+                  [pTooltip]="macro.label + ' : ' + (val | number:'1.1-1') + (target ? ' / ' + (target | number:'1.1-1') : '')"
+                  tooltipPosition="top"
+                >
+                  <div class="flex items-center justify-between text-[9px] font-extrabold" [ngClass]="macro.textClass">
+                    <span>{{ macro.shortLabel }}</span>
+                    <span class="tabular-nums">{{ val | number:'1.0-1' }}</span>
+                  </div>
+                  <div class="h-1.5 rounded-full bg-surface-200/80 dark:bg-surface-700 overflow-hidden">
+                    <div
+                      class="h-full rounded-full transition-all duration-300"
+                      [ngClass]="macro.barClass"
+                      [style.width.%]="target && target > 0 ? getProgressPercent(val, target) : (val > 0 ? 100 : 0)"
+                      [class.opacity-50]="!target || target <= 0"
+                    ></div>
+                  </div>
+                </div>
+              }
+            </div>
+          }
+
+          <!-- Compact Meal List -->
+          @if (meals.length === 0) {
+            <div class="flex-1 flex items-center justify-center py-5 text-surface-400 dark:text-surface-500">
+              <span class="text-xs italic">Aucun repas</span>
+            </div>
+          } @else {
+            <div class="flex flex-col gap-1.5 flex-1">
+              @for (meal of meals; track meal.id ?? $index) {
+                @let mt = getMealTypeConfig(meal.mealType);
+                <div
+                  (click)="openEditMealDialog(meal, $event)"
+                  class="flex items-center gap-2.5 p-2 rounded-xl bg-white/90 dark:bg-surface-900/60 border border-surface-100 dark:border-surface-700/50 hover:border-emerald-300 dark:hover:border-emerald-700 transition-colors cursor-pointer group/item"
+                >
+                  @if (meal.imageUrl) {
+                    <div
+                      class="relative w-8 h-8 rounded-lg overflow-hidden shrink-0"
+                      (click)="openImageViewer(meal.imageUrl, $event)"
+                    >
+                      <img
+                        [attr.src]="(meal.imageUrl | privateImage | async)"
+                        class="w-full h-full object-cover"
+                        alt="Repas"
+                      />
+                    </div>
+                  } @else {
+                    <div
+                      class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                      [ngClass]="mt.chipClass"
+                    >
+                      <i [class]="mt.icon + ' text-xs'"></i>
+                    </div>
+                  }
+                  <div class="flex-1 min-w-0">
+                    <span class="block text-[10px] font-extrabold uppercase tracking-wide text-surface-500 dark:text-surface-400">
+                      {{ mt.label }}
+                    </span>
+                    <span class="block text-xs font-medium text-surface-800 dark:text-surface-200 truncate">
+                      {{ meal.description || 'Sans description' }}
+                    </span>
+                  </div>
+                </div>
+              }
+            </div>
+          }
         </div>
       </ng-template>
 
     </app-week-navigation-control>
-  </p-card>
+  </div>
 
-  <p-card class="w-full">
-    <div class="w-full flex justify-center items-center py-4">
-      <div class="w-full max-w-[280px] sm:max-w-[350px] md:max-w-[400px]">
-        <p-chart type="polarArea" [data]="chartData" [options]="options" class="w-full" />
+  <!-- Weekly Analytics Bento Card -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+    <!-- Left: Doughnut Distribution -->
+    <div class="lg:col-span-5 bg-white dark:bg-surface-900/95 rounded-3xl p-6 border border-surface-200/80 dark:border-surface-800 shadow-[0_8px_30px_rgb(0,0,0,0.04)] flex flex-col justify-between">
+      <div class="flex items-center gap-2.5 mb-4">
+        <div class="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
+          <i class="pi pi-chart-pie text-sm"></i>
+        </div>
+        <div>
+          <h3 class="text-base font-extrabold text-surface-900 dark:text-white m-0">
+            Répartition hebdomadaire
+          </h3>
+          <span class="text-xs text-surface-400">Équilibre des portions</span>
+        </div>
       </div>
+
+      @if (weeklyTotalPortions > 0) {
+        <div class="flex flex-col sm:flex-row lg:flex-col items-center justify-center gap-6 my-auto">
+          <div class="relative w-52 h-52 sm:w-56 sm:h-56 shrink-0 flex items-center justify-center food-donut">
+            <p-chart type="doughnut" [data]="chartData" [options]="options" width="210px" height="210px"></p-chart>
+            <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+              <span class="text-3xl font-black text-surface-900 dark:text-white tabular-nums leading-none">
+                {{ weeklyTotalPortions | number:'1.1-1' }}
+              </span>
+              <span class="text-[11px] font-bold uppercase tracking-wider text-surface-400 mt-1">
+                portions
+              </span>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5 w-full">
+            @for (macro of macros; track macro.key) {
+              @let val = getWeeklyMacroTotal(macro.key);
+              <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-surface-50 dark:bg-surface-800/60 border border-surface-100 dark:border-surface-700/60">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" [style.background-color]="macro.colorHex"></span>
+                  <span class="text-xs font-bold text-surface-700 dark:text-surface-200 truncate">
+                    {{ macro.label }}
+                  </span>
+                </div>
+                <span class="text-xs font-extrabold tabular-nums text-surface-900 dark:text-white">
+                  {{ getWeeklyMacroShare(val) }}%
+                </span>
+              </div>
+            }
+          </div>
+        </div>
+      } @else {
+        <div class="flex-1 flex flex-col items-center justify-center py-10 text-surface-400">
+          <i class="pi pi-chart-pie text-4xl opacity-40 mb-2"></i>
+          <span class="text-sm font-medium">Aucune portion enregistrée cette semaine</span>
+        </div>
+      }
     </div>
-  </p-card>
 
+    <!-- Right: Weekly Totals & Consistency Tracker -->
+    <div class="lg:col-span-7 bg-white dark:bg-surface-900/95 rounded-3xl p-6 border border-surface-200/80 dark:border-surface-800 shadow-[0_8px_30px_rgb(0,0,0,0.04)] flex flex-col justify-between gap-6">
+      <div>
+        <div class="flex items-center justify-between gap-2 mb-5">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <i class="pi pi-chart-bar text-sm"></i>
+            </div>
+            <div>
+              <h3 class="text-base font-extrabold text-surface-900 dark:text-white m-0">
+                Cumul de la semaine
+              </h3>
+              <span class="text-xs text-surface-400">
+                Comparé au total des objectifs de la semaine
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-4">
+          @for (macro of macros; track macro.key) {
+            @let total = getWeeklyMacroTotal(macro.key);
+            @let weekTarget = getWeeklyMacroTarget(macro);
+            @let pct = getProgressPercent(total, weekTarget);
+
+            <div class="space-y-1.5">
+              <div class="flex items-center justify-between text-sm">
+                <span class="font-bold text-surface-700 dark:text-surface-200 flex items-center gap-2">
+                  <i [class]="macro.icon + ' text-xs ' + macro.textClass"></i>
+                  {{ macro.label }}
+                </span>
+                <span class="tabular-nums font-extrabold text-surface-900 dark:text-white">
+                  {{ total | number:'1.1-1' }}
+                  @if (weekTarget !== null) {
+                    <span class="text-xs font-semibold text-surface-400">
+                      / {{ weekTarget | number:'1.1-1' }} ({{ pct }}%)
+                    </span>
+                  } @else {
+                    <span class="text-xs font-medium text-surface-400">
+                      portions
+                    </span>
+                  }
+                </span>
+              </div>
+              <div class="h-3 rounded-full bg-surface-100 dark:bg-surface-800 overflow-hidden">
+                <div
+                  class="h-full rounded-full transition-all duration-500 ease-out"
+                  [ngClass]="macro.barClass"
+                  [style.width.%]="weekTarget !== null ? pct : (weeklyTotalPortions > 0 ? getWeeklyMacroShare(total) : 0)"
+                ></div>
+              </div>
+            </div>
+          }
+        </div>
+      </div>
+
+      <!-- Daily Consistency Strip -->
+      @if (weekDays.length > 0) {
+        <div class="pt-5 border-t border-surface-100 dark:border-surface-800">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-[11px] font-bold uppercase tracking-widest text-surface-400">
+              Régularité de la semaine
+            </span>
+            <span class="text-xs font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
+              {{ weeklyLoggedDaysCount }} / 7 jours
+            </span>
+          </div>
+          <div class="grid grid-cols-7 gap-2">
+            @for (day of weekDays; track day.isoDate) {
+              @let logged = hasAnyMealOnDay(day.isoDate);
+              @let active = selectedDay?.isoDate === day.isoDate;
+              <button
+                type="button"
+                (click)="onDaySelectFromCalendar(day)"
+                class="flex flex-col items-center justify-center py-2.5 px-1 rounded-2xl border cursor-pointer transition-all"
+                [ngClass]="active
+                  ? 'bg-emerald-500 text-white border-emerald-500 shadow-sm'
+                  : logged
+                    ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200/80 dark:border-emerald-800/60'
+                    : 'bg-surface-50 dark:bg-surface-800/50 text-surface-400 border-surface-200/70 dark:border-surface-700/60 hover:border-surface-300'"
+                [pTooltip]="day.formattedDate"
+                tooltipPosition="top"
+              >
+                <span class="text-[10px] font-extrabold">{{ getDayShortLabel(day) }}</span>
+                <span
+                  class="mt-1.5 w-2 h-2 rounded-full"
+                  [ngClass]="active ? 'bg-white' : logged ? 'bg-emerald-500' : 'bg-surface-300 dark:bg-surface-600'"
+                ></span>
+              </button>
+            }
+          </div>
+        </div>
+      }
+    </div>
+  </div>
 </div>
-</div>
 
-<p-dialog [(visible)]="displayMealDialog" [modal]="true" [header]="isEditMode ? 'Modifier le repas' : 'Ajouter un repas'" [draggable]="false" [resizable]="false" [style]="{width: '95vw', maxWidth: '500px'}">
+<!-- Add / Edit Meal Dialog -->
+<p-dialog
+  [(visible)]="displayMealDialog"
+  [modal]="true"
+  [dismissableMask]="true"
+  [header]="isEditMode ? 'Modifier le repas' : 'Ajouter un repas'"
+  [draggable]="false"
+  [resizable]="false"
+  [style]="{ width: '95vw', maxWidth: '520px' }"
+  styleClass="food-dialog"
+>
+  <div class="flex flex-col gap-5 py-1">
 
-  <div class="flex flex-col gap-6 py-2">
+    <!-- Meal Type Pill Selector -->
+    <div class="grid grid-cols-4 gap-1.5 p-1 rounded-2xl bg-surface-100 dark:bg-surface-800 border border-surface-200/70 dark:border-surface-700/60">
+      @for (mt of mealTypes; track mt.type) {
+        <button
+          type="button"
+          (click)="setEditingMealType(mt.type)"
+          class="flex flex-col items-center justify-center gap-1 py-2 px-1 rounded-xl border-0 cursor-pointer transition-all text-[11px] font-bold"
+          [ngClass]="editingMeal.mealType === mt.type
+            ? 'bg-white dark:bg-surface-900 text-surface-900 dark:text-white shadow-sm'
+            : 'bg-transparent text-surface-500 dark:text-surface-400 hover:text-surface-700 dark:hover:text-surface-200'"
+        >
+          <i [class]="mt.icon + ' text-sm'"></i>
+          <span class="truncate max-w-full">{{ mt.label }}</span>
+        </button>
+      }
+    </div>
 
-    <div class="relative w-full h-40 bg-surface-50 dark:bg-surface-800 rounded-xl border-2 border-dashed border-surface-200 dark:border-surface-600 flex flex-col items-center justify-center cursor-pointer hover:bg-surface-100 dark:hover:bg-surface-700 transition-colors overflow-hidden group/upload" (click)="fileInput.click()">
-      <input type="file" #fileInput accept="image/*" class="hidden" (change)="onImagePicked($event)">
+    <!-- Photo Picker -->
+    <div
+      class="relative w-full h-44 bg-surface-50 dark:bg-surface-800/80 rounded-2xl border-2 border-dashed border-surface-200 dark:border-surface-600 flex flex-col items-center justify-center cursor-pointer hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors overflow-hidden group/upload"
+      (click)="fileInput.click()"
+    >
+      <input type="file" #fileInput accept="image/*" class="hidden" (change)="onImagePicked($event)" />
 
       @if (!editingMeal.imageUrl) {
-        <div class="bg-surface-0 dark:bg-surface-700 p-3 rounded-full shadow-sm mb-2 text-primary-500">
+        <div class="w-12 h-12 rounded-2xl bg-white dark:bg-surface-700 shadow-sm mb-2.5 flex items-center justify-center text-emerald-500">
           <i class="pi pi-camera text-xl"></i>
         </div>
-        <span class="text-sm font-medium text-surface-500 dark:text-surface-400">Ajouter une photo</span>
-      }
-
-      @if (editingMeal.imageUrl) {
-        <img [attr.src]="(editingMeal.imageUrl | privateImage | async)" class="w-full h-full object-cover" alt="Meal preview">
+        <span class="text-sm font-bold text-surface-700 dark:text-surface-200">Ajouter une photo</span>
+        <span class="text-xs text-surface-400 mt-0.5">Optionnel · JPG, PNG</span>
+      } @else {
+        <img [attr.src]="(editingMeal.imageUrl | privateImage | async)" class="w-full h-full object-cover" alt="Aperçu du repas" />
         <div class="absolute inset-0 bg-black/40 flex items-center justify-center opacity-0 group-hover/upload:opacity-100 transition-opacity">
-          <span class="text-white font-medium flex items-center gap-2"><i class="pi pi-sync"></i> Changer l'image</span>
+          <span class="text-white text-sm font-bold flex items-center gap-2">
+            <i class="pi pi-sync"></i> Changer la photo
+          </span>
         </div>
-        <p-button icon="pi pi-eye" (click)="openImageViewer(editingMeal.imageUrl, $event)" [pTooltip]="'Agrandir'" tooltipPosition="right" [rounded]="true" severity="info" [text]="true" styleClass="absolute top-2 left-2 bg-white/80 hover:bg-white shadow-sm"></p-button>
-        <p-button icon="pi pi-times" (click)="removeImage($event)" [pTooltip]="'Supprimer la photo'" tooltipPosition="left" [rounded]="true" severity="danger" [text]="true" styleClass="absolute top-2 right-2 bg-white/80 hover:bg-white shadow-sm"></p-button>
+        <p-button
+          icon="pi pi-eye"
+          (click)="openImageViewer(editingMeal.imageUrl, $event)"
+          pTooltip="Agrandir"
+          tooltipPosition="right"
+          [rounded]="true"
+          severity="info"
+          [text]="true"
+          styleClass="absolute top-2.5 left-2.5 !bg-white/90 hover:!bg-white shadow-md"
+        ></p-button>
+        <p-button
+          icon="pi pi-times"
+          (click)="removeImage($event)"
+          pTooltip="Supprimer la photo"
+          tooltipPosition="left"
+          [rounded]="true"
+          severity="danger"
+          [text]="true"
+          styleClass="absolute top-2.5 right-2.5 !bg-white/90 hover:!bg-white shadow-md"
+        ></p-button>
       }
     </div>
 
-    <div class="flex flex-col gap-2">
-      <label class="font-bold text-sm text-surface-700 dark:text-surface-200">Description</label>
-      <textarea pTextarea [(ngModel)]="editingMeal.description" rows="3" class="w-full !rounded-xl" placeholder="Qu'avez-vous mangé ?"></textarea>
+    <!-- Description -->
+    <div class="flex flex-col gap-1.5">
+      <label class="font-bold text-xs uppercase tracking-wider text-surface-500 dark:text-surface-400">
+        Description
+      </label>
+      <textarea
+        pTextarea
+        [(ngModel)]="editingMeal.description"
+        rows="3"
+        class="w-full !rounded-2xl !border-surface-200 dark:!border-surface-700"
+        placeholder="Qu'avez-vous mangé ?"
+      ></textarea>
     </div>
 
-    <div class="flex flex-col gap-3">
-      <label class="font-bold text-sm text-surface-700 dark:text-surface-200">Portions</label>
+    <!-- Macro Portion Steppers -->
+    <div class="flex flex-col gap-2.5">
+      <div class="flex items-center justify-between">
+        <label class="font-bold text-xs uppercase tracking-wider text-surface-500 dark:text-surface-400">
+          Portions
+        </label>
+        <span class="text-xs font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
+          Total : {{ editingMealTotalPortions | number:'1.1-1' }}
+        </span>
+      </div>
 
-      <div class="grid grid-cols-2 gap-4">
-
-        <div class="flex flex-col gap-2 p-3 bg-red-50 dark:bg-red-900/10 rounded-xl border border-red-100 dark:border-red-900/30">
-          <span class="text-xs font-bold text-red-600 flex items-center gap-1"><i class="fa-solid fa-drumstick-bite"></i> Protéines</span>
-          <div class="flex justify-between items-center bg-white dark:bg-surface-800 rounded-lg p-1 shadow-sm border border-surface-200 dark:border-surface-700">
-            <p-button icon="pi pi-minus" (click)="adjustPortion('porteinPortion', -0.5)" [rounded]="true" [text]="true" size="small" styleClass="!w-8 !h-8 text-surface-500"></p-button>
-            <span class="font-bold text-lg w-8 text-center">{{ editingMeal.porteinPortion | number:'1.1-1' }}</span>
-            <p-button icon="pi pi-plus" (click)="adjustPortion('porteinPortion', 0.5)" [rounded]="true" [text]="true" size="small" styleClass="!w-8 !h-8 text-surface-500"></p-button>
+      <div class="grid grid-cols-2 gap-3">
+        @for (macro of macros; track macro.key) {
+          <div class="flex flex-col gap-2.5 p-3 rounded-2xl border" [ngClass]="macro.dialogBgClass">
+            <span class="text-xs font-extrabold flex items-center gap-1.5" [ngClass]="macro.textClass">
+              <i [class]="macro.icon"></i>
+              {{ macro.label }}
+            </span>
+            <div class="flex justify-between items-center bg-white dark:bg-surface-900 rounded-xl p-1 shadow-sm border border-surface-200/70 dark:border-surface-700/70">
+              <button
+                type="button"
+                (click)="adjustPortion(macro.mealField, -0.5)"
+                class="w-9 h-9 rounded-lg border-0 bg-surface-100 dark:bg-surface-800 hover:bg-surface-200 dark:hover:bg-surface-700 text-surface-700 dark:text-surface-200 flex items-center justify-center cursor-pointer active:scale-95 transition-all"
+                [attr.aria-label]="'Diminuer ' + macro.label"
+              >
+                <i class="pi pi-minus text-xs font-bold"></i>
+              </button>
+              <span class="font-black text-lg text-surface-900 dark:text-white tabular-nums min-w-[2.5rem] text-center">
+                {{ editingMeal[macro.mealField] | number:'1.1-1' }}
+              </span>
+              <button
+                type="button"
+                (click)="adjustPortion(macro.mealField, 0.5)"
+                class="w-9 h-9 rounded-lg border-0 text-white flex items-center justify-center cursor-pointer active:scale-95 transition-all shadow-sm"
+                [ngClass]="macro.barClass"
+                [attr.aria-label]="'Augmenter ' + macro.label"
+              >
+                <i class="pi pi-plus text-xs font-bold"></i>
+              </button>
+            </div>
           </div>
-        </div>
-
-        <div class="flex flex-col gap-2 p-3 bg-green-50 dark:bg-green-900/10 rounded-xl border border-green-100 dark:border-green-900/30">
-          <span class="text-xs font-bold text-green-600 flex items-center gap-1"><i class="fa-solid fa-carrot"></i> Légumes</span>
-          <div class="flex justify-between items-center bg-white dark:bg-surface-800 rounded-lg p-1 shadow-sm border border-surface-200 dark:border-surface-700">
-            <p-button icon="pi pi-minus" (click)="adjustPortion('vegetablePortion', -0.5)" [rounded]="true" [text]="true" size="small" styleClass="!w-8 !h-8 text-surface-500"></p-button>
-            <span class="font-bold text-lg w-8 text-center">{{ editingMeal.vegetablePortion | number:'1.1-1' }}</span>
-            <p-button icon="pi pi-plus" (click)="adjustPortion('vegetablePortion', 0.5)" [rounded]="true" [text]="true" size="small" styleClass="!w-8 !h-8 text-surface-500"></p-button>
-          </div>
-        </div>
-
-        <div class="flex flex-col gap-2 p-3 bg-amber-50 dark:bg-amber-900/10 rounded-xl border border-amber-100 dark:border-amber-900/30">
-          <span class="text-xs font-bold text-amber-600 flex items-center gap-1"><i class="fa-solid fa-wheat-awn"></i> Glucides</span>
-          <div class="flex justify-between items-center bg-white dark:bg-surface-800 rounded-lg p-1 shadow-sm border border-surface-200 dark:border-surface-700">
-            <p-button icon="pi pi-minus" (click)="adjustPortion('carbohydratePortion', -0.5)" [rounded]="true" [text]="true" size="small" styleClass="!w-8 !h-8 text-surface-500"></p-button>
-            <span class="font-bold text-lg w-8 text-center">{{ editingMeal.carbohydratePortion | number:'1.1-1' }}</span>
-            <p-button icon="pi pi-plus" (click)="adjustPortion('carbohydratePortion', 0.5)" [rounded]="true" [text]="true" size="small" styleClass="!w-8 !h-8 text-surface-500"></p-button>
-          </div>
-        </div>
-
-        <div class="flex flex-col gap-2 p-3 bg-blue-50 dark:bg-blue-900/10 rounded-xl border border-blue-100 dark:border-blue-900/30">
-          <span class="text-xs font-bold text-blue-600 flex items-center gap-1"><i class="fa-solid fa-droplet"></i> Lipides</span>
-          <div class="flex justify-between items-center bg-white dark:bg-surface-800 rounded-lg p-1 shadow-sm border border-surface-200 dark:border-surface-700">
-            <p-button icon="pi pi-minus" (click)="adjustPortion('fatPortion', -0.5)" [rounded]="true" [text]="true" size="small" styleClass="!w-8 !h-8 text-surface-500"></p-button>
-            <span class="font-bold text-lg w-8 text-center">{{ editingMeal.fatPortion | number:'1.1-1' }}</span>
-            <p-button icon="pi pi-plus" (click)="adjustPortion('fatPortion', 0.5)" [rounded]="true" [text]="true" size="small" styleClass="!w-8 !h-8 text-surface-500"></p-button>
-          </div>
-        </div>
-
+        }
       </div>
     </div>
   </div>
 
   <ng-template #footer>
-    <div class="flex w-full items-center justify-between mt-4">
+    <div class="flex w-full items-center justify-between gap-2 pt-3 border-t border-surface-100 dark:border-surface-800">
       @if (isEditMode) {
-        <p-button label="Supprimer" icon="pi pi-trash" (click)="deleteMeal()" [text]="true" severity="danger"></p-button>
-      }
-      @if (!isEditMode) {
+        <p-button
+          label="Supprimer"
+          icon="pi pi-trash"
+          (click)="deleteMeal()"
+          [text]="true"
+          severity="danger"
+          [rounded]="true"
+          [disabled]="isSavingMeal"
+        ></p-button>
+      } @else {
         <div></div>
       }
 
       <div class="flex gap-2">
-        <p-button label="Annuler" (click)="displayMealDialog = false" [text]="true" severity="secondary"></p-button>
-        <p-button label="Sauvegarder" icon="pi pi-check" (click)="saveMeal()" styleClass="rounded-lg"></p-button>
+        <p-button
+          label="Annuler"
+          (click)="displayMealDialog = false"
+          [text]="true"
+          severity="secondary"
+          [rounded]="true"
+          [disabled]="isSavingMeal"
+        ></p-button>
+        <p-button
+          label="Sauvegarder"
+          icon="pi pi-check"
+          (click)="saveMeal()"
+          severity="success"
+          [rounded]="true"
+          [loading]="isSavingMeal"
+          styleClass="font-bold"
+        ></p-button>
       </div>
     </div>
   </ng-template>
 </p-dialog>
 
-<p-dialog [(visible)]="displayGoalDialog" [modal]="true" header="Objectifs quotidiens" [draggable]="false" [resizable]="false" [style]="{width: '95vw', maxWidth: '450px'}">
+<!-- Daily Goals Dialog -->
+<p-dialog
+  [(visible)]="displayGoalDialog"
+  [modal]="true"
+  [dismissableMask]="true"
+  header="Objectifs quotidiens"
+  [draggable]="false"
+  [resizable]="false"
+  [style]="{ width: '95vw', maxWidth: '470px' }"
+  styleClass="food-dialog"
+>
+  <div class="flex flex-col gap-5 py-1">
+    <div class="flex items-start gap-2.5 p-3 rounded-2xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/50 text-emerald-800 dark:text-emerald-300 text-xs font-medium">
+      <i class="pi pi-info-circle mt-0.5 shrink-0"></i>
+      <span>
+        Ces objectifs s'appliqueront à partir d'aujourd'hui pour <strong>{{ getSelectedMemberName() }}</strong>.
+      </span>
+    </div>
 
-  <div class="flex flex-col gap-6 py-2">
-    <p class="text-sm text-center text-surface-500 dark:text-surface-400">
-      Ces objectifs s'appliqueront à partir d'aujourd'hui pour {{ selectedMember?.name }}.
-    </p>
+    <div class="flex items-center justify-between -mb-2">
+      <span class="text-xs font-bold uppercase tracking-wider text-surface-500 dark:text-surface-400">
+        Cibles par jour
+      </span>
+      <span class="text-xs font-extrabold text-emerald-600 dark:text-emerald-400 tabular-nums">
+        Total : {{ editingGoalTotalPortions | number:'1.1-1' }}
+      </span>
+    </div>
 
-    <div class="grid grid-cols-2 gap-4">
-
-      <div class="flex flex-col gap-2 p-3 bg-red-50 dark:bg-red-900/10 rounded-xl border border-red-100 dark:border-red-900/30">
-        <span class="text-xs font-bold text-red-600 flex items-center gap-1"><i class="fa-solid fa-drumstick-bite"></i> Protéines</span>
-        <div class="flex justify-between items-center bg-white dark:bg-surface-800 rounded-lg p-1 shadow-sm border border-surface-200 dark:border-surface-700">
-          <p-button icon="pi pi-minus" (click)="adjustGoal('proteinTarget', -0.5)" [rounded]="true" [text]="true" size="small" styleClass="!w-8 !h-8 text-surface-500"></p-button>
-          <span class="font-bold text-lg w-8 text-center">{{ editingGoal.proteinTarget | number:'1.1-1' }}</span>
-          <p-button icon="pi pi-plus" (click)="adjustGoal('proteinTarget', 0.5)" [rounded]="true" [text]="true" size="small" styleClass="!w-8 !h-8 text-surface-500"></p-button>
+    <div class="grid grid-cols-2 gap-3">
+      @for (macro of macros; track macro.key) {
+        <div class="flex flex-col gap-2.5 p-3 rounded-2xl border" [ngClass]="macro.dialogBgClass">
+          <span class="text-xs font-extrabold flex items-center gap-1.5" [ngClass]="macro.textClass">
+            <i [class]="macro.icon"></i>
+            {{ macro.label }}
+          </span>
+          <div class="flex justify-between items-center bg-white dark:bg-surface-900 rounded-xl p-1 shadow-sm border border-surface-200/70 dark:border-surface-700/70">
+            <button
+              type="button"
+              (click)="adjustGoal(macro.goalField, -0.5)"
+              class="w-9 h-9 rounded-lg border-0 bg-surface-100 dark:bg-surface-800 hover:bg-surface-200 dark:hover:bg-surface-700 text-surface-700 dark:text-surface-200 flex items-center justify-center cursor-pointer active:scale-95 transition-all"
+              [attr.aria-label]="'Diminuer objectif ' + macro.label"
+            >
+              <i class="pi pi-minus text-xs font-bold"></i>
+            </button>
+            <span class="font-black text-lg text-surface-900 dark:text-white tabular-nums min-w-[2.5rem] text-center">
+              {{ editingGoal[macro.goalField] | number:'1.1-1' }}
+            </span>
+            <button
+              type="button"
+              (click)="adjustGoal(macro.goalField, 0.5)"
+              class="w-9 h-9 rounded-lg border-0 text-white flex items-center justify-center cursor-pointer active:scale-95 transition-all shadow-sm"
+              [ngClass]="macro.barClass"
+              [attr.aria-label]="'Augmenter objectif ' + macro.label"
+            >
+              <i class="pi pi-plus text-xs font-bold"></i>
+            </button>
+          </div>
         </div>
-      </div>
-
-      <div class="flex flex-col gap-2 p-3 bg-green-50 dark:bg-green-900/10 rounded-xl border border-green-100 dark:border-green-900/30">
-        <span class="text-xs font-bold text-green-600 flex items-center gap-1"><i class="fa-solid fa-carrot"></i> Légumes</span>
-        <div class="flex justify-between items-center bg-white dark:bg-surface-800 rounded-lg p-1 shadow-sm border border-surface-200 dark:border-surface-700">
-          <p-button icon="pi pi-minus" (click)="adjustGoal('vegetableTarget', -0.5)" [rounded]="true" [text]="true" size="small" styleClass="!w-8 !h-8 text-surface-500"></p-button>
-          <span class="font-bold text-lg w-8 text-center">{{ editingGoal.vegetableTarget | number:'1.1-1' }}</span>
-          <p-button icon="pi pi-plus" (click)="adjustGoal('vegetableTarget', 0.5)" [rounded]="true" [text]="true" size="small" styleClass="!w-8 !h-8 text-surface-500"></p-button>
-        </div>
-      </div>
-
-      <div class="flex flex-col gap-2 p-3 bg-amber-50 dark:bg-amber-900/10 rounded-xl border border-amber-100 dark:border-amber-900/30">
-        <span class="text-xs font-bold text-amber-600 flex items-center gap-1"><i class="fa-solid fa-wheat-awn"></i> Glucides</span>
-        <div class="flex justify-between items-center bg-white dark:bg-surface-800 rounded-lg p-1 shadow-sm border border-surface-200 dark:border-surface-700">
-          <p-button icon="pi pi-minus" (click)="adjustGoal('carbohydrateTarget', -0.5)" [rounded]="true" [text]="true" size="small" styleClass="!w-8 !h-8 text-surface-500"></p-button>
-          <span class="font-bold text-lg w-8 text-center">{{ editingGoal.carbohydrateTarget | number:'1.1-1' }}</span>
-          <p-button icon="pi pi-plus" (click)="adjustGoal('carbohydrateTarget', 0.5)" [rounded]="true" [text]="true" size="small" styleClass="!w-8 !h-8 text-surface-500"></p-button>
-        </div>
-      </div>
-
-      <div class="flex flex-col gap-2 p-3 bg-blue-50 dark:bg-blue-900/10 rounded-xl border border-blue-100 dark:border-blue-900/30">
-        <span class="text-xs font-bold text-blue-600 flex items-center gap-1"><i class="fa-solid fa-droplet"></i> Lipides</span>
-        <div class="flex justify-between items-center bg-white dark:bg-surface-800 rounded-lg p-1 shadow-sm border border-surface-200 dark:border-surface-700">
-          <p-button icon="pi pi-minus" (click)="adjustGoal('fatTarget', -0.5)" [rounded]="true" [text]="true" size="small" styleClass="!w-8 !h-8 text-surface-500"></p-button>
-          <span class="font-bold text-lg w-8 text-center">{{ editingGoal.fatTarget | number:'1.1-1' }}</span>
-          <p-button icon="pi pi-plus" (click)="adjustGoal('fatTarget', 0.5)" [rounded]="true" [text]="true" size="small" styleClass="!w-8 !h-8 text-surface-500"></p-button>
-        </div>
-      </div>
-
+      }
     </div>
   </div>
 
   <ng-template #footer>
-    <div class="flex w-full items-center justify-end gap-2 mt-4">
-      <p-button label="Annuler" (click)="displayGoalDialog = false" [text]="true" severity="secondary"></p-button>
-      <p-button label="Sauvegarder" icon="pi pi-check" (click)="saveGoal()" styleClass="rounded-lg"></p-button>
+    <div class="flex w-full items-center justify-end gap-2 pt-3 border-t border-surface-100 dark:border-surface-800">
+      <p-button
+        label="Annuler"
+        (click)="displayGoalDialog = false"
+        [text]="true"
+        severity="secondary"
+        [rounded]="true"
+        [disabled]="isSavingGoal"
+      ></p-button>
+      <p-button
+        label="Sauvegarder"
+        icon="pi pi-check"
+        (click)="saveGoal()"
+        severity="success"
+        [rounded]="true"
+        [loading]="isSavingGoal"
+        styleClass="font-bold"
+      ></p-button>
     </div>
   </ng-template>
 </p-dialog>
 
-<p-dialog [(visible)]="displayImageViewer" [modal]="true" [dismissableMask]="true" [showHeader]="false" [style]="{width: '95vw', maxWidth: '800px', margin: '0'}" contentStyleClass="!p-0 !bg-transparent !overflow-hidden">
-  <div class="relative flex justify-center items-center p-2 rounded-xl bg-surface-900/90 backdrop-blur-sm">
-    <p-button icon="pi pi-times" (click)="displayImageViewer = false" [rounded]="true" severity="secondary" [text]="true" styleClass="!text-white absolute top-2 right-2 z-10 hover:bg-white/20"></p-button>
-    <img [attr.src]="(viewerImageUrl | privateImage | async)" class="max-w-full max-h-[85vh] object-contain rounded-lg shadow-2xl" alt="Full size preview">
+<!-- Fullscreen Photo Viewer -->
+<p-dialog
+  [(visible)]="displayImageViewer"
+  [modal]="true"
+  [dismissableMask]="true"
+  [showHeader]="false"
+  [style]="{ width: '95vw', maxWidth: '820px', margin: '0' }"
+  contentStyleClass="!p-0 !bg-transparent !overflow-hidden"
+>
+  <div class="relative flex justify-center items-center p-2 sm:p-3 rounded-3xl bg-surface-950/90 backdrop-blur-md">
+    <p-button
+      icon="pi pi-times"
+      (click)="displayImageViewer = false"
+      [rounded]="true"
+      severity="secondary"
+      [text]="true"
+      styleClass="!text-white !bg-white/10 hover:!bg-white/25 absolute top-3 right-3 z-10"
+    ></p-button>
+    <img
+      [attr.src]="(viewerImageUrl | privateImage | async)"
+      class="max-w-full max-h-[85vh] object-contain rounded-2xl shadow-2xl"
+      alt="Aperçu plein écran"
+    />
   </div>
 </p-dialog>

@@ -1,7 +1,7 @@
-import { Component, OnInit, ChangeDetectionStrategy } from '@angular/core';
+import { Component, OnDestroy, OnInit, ChangeDetectionStrategy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { forkJoin, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { catchError, timeout } from 'rxjs/operators';
 import { ChartModule } from 'primeng/chart';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import {
@@ -10,11 +10,21 @@ import {
   AdminHouseholdDto,
   AdminHouseholdModules,
   AdminOverviewDto,
+  AdminServerLogEntryDto,
   AdminService,
   AdminUserDto,
   GeminiRequestLogItem,
 } from '../../service/admin.service';
+import {
+  AppLogService,
+  LogLevel,
+  UnifiedLogEntry,
+} from '../../service/app-log.service';
 import { AuthService } from '../../service/auth.service';
+import {
+  API_FAST_TIMEOUT_MS,
+  OfflineStateService,
+} from '../../service/offline-state.service';
 import { SharedModule } from '../../shared.module';
 import {
   AdminLoginMetrics,
@@ -26,7 +36,7 @@ import {
   sortAdminUsers,
 } from '../../utils/admin-login.utils';
 
-export type AdminSectionTab = 'overview' | 'households' | 'users' | 'gemini' | 'system';
+export type AdminSectionTab = 'overview' | 'households' | 'users' | 'gemini' | 'logs' | 'system';
 
 interface ModuleToggleOption {
   key: keyof AdminHouseholdModules;
@@ -43,7 +53,7 @@ interface ModuleToggleOption {
   changeDetection: ChangeDetectionStrategy.Eager,
   providers: [MessageService, ConfirmationService],
 })
-export class AdminDashboardComponent implements OnInit {
+export class AdminDashboardComponent implements OnInit, OnDestroy {
   activeTab: AdminSectionTab = 'overview';
   loading = true;
   currentUserEmail = '';
@@ -52,6 +62,17 @@ export class AdminDashboardComponent implements OnInit {
   households: AdminHouseholdDto[] = [];
   users: AdminUserDto[] = [];
   geminiMonitor: AdminGeminiMonitorDto | null = null;
+
+  // Logs state (local app console + cached/live server logs)
+  serverLogs: UnifiedLogEntry[] = [];
+  loadingServerLogs = false;
+  logsUsingCache = false;
+  logsSearch = '';
+  logsSourceFilter: 'ALL' | 'APP' | 'SERVER' = 'ALL';
+  logsLevelFilter: 'ALL' | LogLevel = 'ALL';
+  expandedLogIds = new Set<string>();
+  logsAutoRefresh = false;
+  private logsPollTimer: ReturnType<typeof setInterval> | null = null;
 
   householdSearch = '';
   userSearch = '';
@@ -110,6 +131,20 @@ export class AdminDashboardComponent implements OnInit {
     { label: 'Erreurs', value: 'ERROR' },
   ];
 
+  readonly logsSourceFilterOptions: { label: string; value: 'ALL' | 'APP' | 'SERVER' }[] = [
+    { label: 'Toutes les sources', value: 'ALL' },
+    { label: 'App (Local)', value: 'APP' },
+    { label: 'Serveur', value: 'SERVER' },
+  ];
+
+  readonly logsLevelFilterOptions: { label: string; value: 'ALL' | LogLevel }[] = [
+    { label: 'Tous les niveaux', value: 'ALL' },
+    { label: 'ERROR', value: 'ERROR' },
+    { label: 'WARN', value: 'WARN' },
+    { label: 'INFO', value: 'INFO' },
+    { label: 'DEBUG', value: 'DEBUG' },
+  ];
+
   readonly broadcastScopes = [
     { label: 'Tous les utilisateurs', value: 'ALL' },
     { label: 'Un foyer spécifique', value: 'HOUSEHOLD' },
@@ -127,6 +162,8 @@ export class AdminDashboardComponent implements OnInit {
   constructor(
     private adminService: AdminService,
     private authService: AuthService,
+    private appLogService: AppLogService,
+    public offlineState: OfflineStateService,
     private messageService: MessageService,
     private confirmationService: ConfirmationService
   ) {}
@@ -134,22 +171,51 @@ export class AdminDashboardComponent implements OnInit {
   ngOnInit(): void {
     const user = this.authService.getCurrentUser();
     this.currentUserEmail = user?.sub || user?.email || '';
+    this.serverLogs = this.appLogService.serverLogsCache();
+    this.logsUsingCache = this.serverLogs.length > 0;
     this.loadAll();
   }
 
+  ngOnDestroy(): void {
+    this.stopLogsAutoRefresh();
+  }
+
   loadAll(): void {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      this.loading = false;
+      this.logsUsingCache = true;
+      this.serverLogs = this.appLogService.serverLogsCache();
+      this.activeTab = 'logs';
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Mode hors ligne',
+        detail: 'Affichage des journaux locaux de l’application.',
+      });
+      return;
+    }
+
     this.loading = true;
     forkJoin({
-      overview: this.adminService.getOverview(),
-      households: this.adminService.getHouseholds(),
-      users: this.adminService.getUsers(),
-      geminiMonitor: this.adminService.getGeminiUsage().pipe(catchError(() => of(null))),
+      overview: this.adminService.getOverview().pipe(timeout(API_FAST_TIMEOUT_MS)),
+      households: this.adminService.getHouseholds().pipe(timeout(API_FAST_TIMEOUT_MS)),
+      users: this.adminService.getUsers().pipe(timeout(API_FAST_TIMEOUT_MS)),
+      geminiMonitor: this.adminService
+        .getGeminiUsage()
+        .pipe(timeout(API_FAST_TIMEOUT_MS), catchError(() => of(null))),
+      serverLogs: this.adminService
+        .getServerLogs(undefined, undefined, 300)
+        .pipe(timeout(API_FAST_TIMEOUT_MS), catchError(() => of(null))),
     }).subscribe({
-      next: ({ overview, households, users, geminiMonitor }) => {
+      next: ({ overview, households, users, geminiMonitor, serverLogs }) => {
         this.overview = overview;
         this.households = households;
         this.users = users;
         this.geminiMonitor = geminiMonitor;
+        if (serverLogs !== null) {
+          this.applyServerLogs(serverLogs);
+        } else {
+          this.logsUsingCache = true;
+        }
         for (const u of users) {
           if (this.pointsDeltaByUser[u.id] === undefined) {
             this.pointsDeltaByUser[u.id] = 10;
@@ -161,10 +227,257 @@ export class AdminDashboardComponent implements OnInit {
       error: (err) => {
         console.error('Failed to load admin dashboard data', err);
         this.loading = false;
+        this.logsUsingCache = true;
+        this.serverLogs = this.appLogService.serverLogsCache();
         this.messageService.add({
-          severity: 'error',
-          summary: 'Erreur',
-          detail: 'Impossible de charger les données administrateur.',
+          severity: 'warn',
+          summary: 'Serveur inaccessible',
+          detail: 'Les journaux locaux restent consultables dans l’onglet Logs.',
+        });
+      },
+    });
+  }
+
+  // --- App & Server Logs ---
+
+  openLogsTab(): void {
+    this.activeTab = 'logs';
+    if (!this.offlineState.isOffline() && (typeof navigator === 'undefined' || navigator.onLine !== false)) {
+      this.refreshServerLogs(true);
+    }
+  }
+
+  selectTab(tab: AdminSectionTab): void {
+    if (tab === 'logs') {
+      this.openLogsTab();
+      return;
+    }
+    this.activeTab = tab;
+  }
+
+  refreshServerLogs(silent = false): void {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      this.logsUsingCache = true;
+      this.serverLogs = this.appLogService.serverLogsCache();
+      if (!silent) {
+        this.messageService.add({
+          severity: 'info',
+          summary: 'Hors ligne',
+          detail: 'Affichage des journaux locaux et du dernier cache serveur.',
+        });
+      }
+      return;
+    }
+
+    this.loadingServerLogs = true;
+    this.adminService
+      .getServerLogs(undefined, undefined, 300)
+      .pipe(timeout(API_FAST_TIMEOUT_MS))
+      .subscribe({
+        next: (entries) => {
+          this.applyServerLogs(entries);
+          this.loadingServerLogs = false;
+        },
+        error: () => {
+          this.loadingServerLogs = false;
+          this.logsUsingCache = true;
+          this.serverLogs = this.appLogService.serverLogsCache();
+          if (!silent) {
+            this.messageService.add({
+              severity: 'warn',
+              summary: 'Cache utilisé',
+              detail: 'Impossible de joindre les logs serveur. Cache local affiché.',
+            });
+          }
+        },
+      });
+  }
+
+  private applyServerLogs(entries: AdminServerLogEntryDto[]): void {
+    const mapped: UnifiedLogEntry[] = (entries || []).map((e) => ({
+      id: `srv-${e.id}`,
+      timestamp: e.timestamp,
+      level: this.normalizeLogLevel(e.level),
+      source: 'SERVER',
+      logger: e.logger || 'server',
+      thread: e.thread || null,
+      message: e.message || '',
+      detail: e.detail || null,
+    }));
+    this.serverLogs = mapped;
+    this.logsUsingCache = false;
+    this.appLogService.saveServerLogsCache(mapped);
+  }
+
+  private normalizeLogLevel(level?: string): LogLevel {
+    const upper = (level || 'INFO').toUpperCase();
+    if (upper === 'ERROR' || upper === 'FATAL') return 'ERROR';
+    if (upper === 'WARN' || upper === 'WARNING') return 'WARN';
+    if (upper === 'DEBUG' || upper === 'TRACE') return 'DEBUG';
+    return 'INFO';
+  }
+
+  get appLogs(): UnifiedLogEntry[] {
+    return this.appLogService.appLogs();
+  }
+
+  get combinedLogs(): UnifiedLogEntry[] {
+    return [...this.appLogs, ...this.serverLogs].sort((a, b) =>
+      b.timestamp.localeCompare(a.timestamp)
+    );
+  }
+
+  get filteredLogs(): UnifiedLogEntry[] {
+    const q = this.logsSearch.trim().toLowerCase();
+    return this.combinedLogs.filter((entry) => {
+      if (this.logsSourceFilter !== 'ALL' && entry.source !== this.logsSourceFilter) {
+        return false;
+      }
+      if (this.logsLevelFilter !== 'ALL' && entry.level !== this.logsLevelFilter) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        entry.message.toLowerCase().includes(q) ||
+        entry.logger.toLowerCase().includes(q) ||
+        (entry.route && entry.route.toLowerCase().includes(q)) ||
+        (entry.detail && entry.detail.toLowerCase().includes(q)) ||
+        (entry.thread && entry.thread.toLowerCase().includes(q))
+      );
+    });
+  }
+
+  get logsErrorCount(): number {
+    return this.combinedLogs.filter((l) => l.level === 'ERROR').length;
+  }
+
+  get logsWarnCount(): number {
+    return this.combinedLogs.filter((l) => l.level === 'WARN').length;
+  }
+
+  getLogLevelClass(level: LogLevel): string {
+    switch (level) {
+      case 'ERROR':
+        return 'bg-rose-100 text-rose-700 dark:bg-rose-950/70 dark:text-rose-300 border-rose-200 dark:border-rose-800/60';
+      case 'WARN':
+        return 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border-amber-200 dark:border-amber-800/60';
+      case 'DEBUG':
+        return 'bg-surface-200/80 text-surface-600 dark:bg-surface-800 dark:text-surface-300 border-surface-300 dark:border-surface-700';
+      default:
+        return 'bg-sky-100 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 border-sky-200 dark:border-sky-800/60';
+    }
+  }
+
+  toggleLogExpand(id: string): void {
+    if (this.expandedLogIds.has(id)) {
+      this.expandedLogIds.delete(id);
+    } else {
+      this.expandedLogIds.add(id);
+    }
+  }
+
+  toggleLogsAutoRefresh(): void {
+    this.logsAutoRefresh = !this.logsAutoRefresh;
+    if (this.logsAutoRefresh) {
+      this.startLogsAutoRefresh();
+    } else {
+      this.stopLogsAutoRefresh();
+    }
+  }
+
+  private startLogsAutoRefresh(): void {
+    this.stopLogsAutoRefresh();
+    this.logsPollTimer = setInterval(() => {
+      if (this.activeTab === 'logs' && !this.offlineState.isOffline()) {
+        this.refreshServerLogs(true);
+      }
+    }, 5000);
+  }
+
+  private stopLogsAutoRefresh(): void {
+    if (this.logsPollTimer) {
+      clearInterval(this.logsPollTimer);
+      this.logsPollTimer = null;
+    }
+  }
+
+  copyFilteredLogs(): void {
+    const text = this.appLogService.formatLogsForExport(this.filteredLogs);
+    if (!text) {
+      this.messageService.add({
+        severity: 'info',
+        summary: 'Aucun log',
+        detail: 'Rien à copier avec les filtres actuels.',
+      });
+      return;
+    }
+    if (typeof navigator !== 'undefined' && navigator.clipboard) {
+      navigator.clipboard.writeText(text).then(
+        () =>
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Copié',
+            detail: `${this.filteredLogs.length} ligne(s) copiée(s) dans le presse-papiers.`,
+          }),
+        () =>
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Erreur',
+            detail: 'Impossible d’accéder au presse-papiers.',
+          })
+      );
+    }
+  }
+
+  exportFilteredLogs(): void {
+    const text = this.appLogService.formatLogsForExport(this.filteredLogs);
+    if (!text || typeof Blob === 'undefined' || typeof document === 'undefined') {
+      return;
+    }
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `coupletasks-logs-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.log`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  clearLocalAppLogs(): void {
+    this.appLogService.clearAppLogs();
+    this.expandedLogIds.clear();
+    this.messageService.add({
+      severity: 'success',
+      summary: 'Logs app effacés',
+      detail: 'L’historique local de console a été vidé.',
+    });
+  }
+
+  confirmClearServerLogs(): void {
+    this.confirmationService.confirm({
+      header: 'Vider les logs serveur ?',
+      message: 'Cette action effacera le tampon mémoire des logs serveur (et le cache local serveur).',
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Vider',
+      rejectLabel: 'Annuler',
+      acceptButtonStyleClass: 'p-button-danger',
+      accept: () => {
+        this.adminService.clearServerLogs().subscribe({
+          next: () => {
+            this.serverLogs = [];
+            this.appLogService.clearServerLogsCache();
+            this.messageService.add({
+              severity: 'success',
+              summary: 'Logs serveur vidés',
+              detail: 'Le tampon mémoire a été réinitialisé.',
+            });
+          },
+          error: () =>
+            this.messageService.add({
+              severity: 'error',
+              summary: 'Erreur',
+              detail: 'Impossible de vider les logs serveur (hors ligne ?).',
+            }),
         });
       },
     });

@@ -56,7 +56,7 @@
             <div class="flex -space-x-2.5">
               @for (member of householdMembers(); track member.userId) {
                 <img
-                  [src]="member.iconUrl || 'assets/placeholder.jpg'"
+                  [attr.src]="(member.iconUrl || 'assets/placeholder.jpg' | privateImage | async) ?? 'assets/placeholder.jpg'"
                   [alt]="member.name"
                   [pTooltip]="member.name"
                   tooltipPosition="bottom"

@@ -6,6 +6,7 @@ import com.couple.taskmanager.model.dto.admin.*;
 import com.couple.taskmanager.service.AdminService;
 import com.couple.taskmanager.service.BlindBoxService;
 import com.couple.taskmanager.service.GeminiUsageService;
+import com.couple.taskmanager.service.ServerLogBufferService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -21,14 +22,31 @@ public class AdminController {
     private final AdminService adminService;
     private final BlindBoxService blindBoxService;
     private final GeminiUsageService geminiUsageService;
+    private final ServerLogBufferService serverLogBufferService;
 
     public AdminController(
             AdminService adminService,
             BlindBoxService blindBoxService,
-            GeminiUsageService geminiUsageService) {
+            GeminiUsageService geminiUsageService,
+            ServerLogBufferService serverLogBufferService) {
         this.adminService = adminService;
         this.blindBoxService = blindBoxService;
         this.geminiUsageService = geminiUsageService;
+        this.serverLogBufferService = serverLogBufferService;
+    }
+
+    @GetMapping("/logs")
+    public ResponseEntity<List<AdminServerLogEntryDto>> getServerLogs(
+            @RequestParam(required = false) String level,
+            @RequestParam(required = false) String search,
+            @RequestParam(defaultValue = "300") int limit) {
+        return ResponseEntity.ok(serverLogBufferService.getLogs(level, search, limit));
+    }
+
+    @DeleteMapping("/logs")
+    public ResponseEntity<AdminActionResultDto> clearServerLogs() {
+        int cleared = serverLogBufferService.clear();
+        return ResponseEntity.ok(new AdminActionResultDto("Server logs cleared", cleared));
     }
 
     @GetMapping("/gemini-usage")

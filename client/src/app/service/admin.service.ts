@@ -117,6 +117,16 @@ export interface GeminiRequestLogItem {
   errorMessage: string | null;
 }
 
+export interface AdminServerLogEntryDto {
+  id: number;
+  timestamp: string;
+  level: 'DEBUG' | 'INFO' | 'WARN' | 'ERROR' | string;
+  logger: string;
+  thread?: string;
+  message: string;
+  detail?: string | null;
+}
+
 export interface AdminGeminiMonitorDto {
   totalRequests: number;
   successCount: number;
@@ -227,5 +237,26 @@ export class AdminService {
 
   getGeminiUsage(): Observable<AdminGeminiMonitorDto> {
     return this.http.get<AdminGeminiMonitorDto>(`${this.baseUrl}/gemini-usage`);
+  }
+
+  getServerLogs(
+    level?: string,
+    search?: string,
+    limit: number = 300
+  ): Observable<AdminServerLogEntryDto[]> {
+    const params: Record<string, string> = { limit: String(limit) };
+    if (level && level !== 'ALL') {
+      params['level'] = level;
+    }
+    if (search && search.trim()) {
+      params['search'] = search.trim();
+    }
+    return this.http.get<AdminServerLogEntryDto[]>(`${this.baseUrl}/logs`, {
+      params,
+    });
+  }
+
+  clearServerLogs(): Observable<AdminActionResultDto> {
+    return this.http.delete<AdminActionResultDto>(`${this.baseUrl}/logs`);
   }
 }

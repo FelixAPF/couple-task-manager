@@ -30,6 +30,7 @@ import { TagModule } from 'primeng/tag';
 import { TooltipModule } from 'primeng/tooltip';
 import { ButtonModule } from 'primeng/button';
 import { SelectModule } from 'primeng/select';
+import { ChartModule } from 'primeng/chart';
 
 // App Services & Models
 import { HouseholdService } from '../../service/household.service';
@@ -40,6 +41,7 @@ import {
   Household,
   HouseholdMember,
   HouseholdStatsDto,
+  MealTrendDto,
   TopMealDto,
   MemberTaskStatDto,
   MemberChefStatDto,
@@ -58,6 +60,15 @@ enum HouseholdSettingNames {
 }
 
 export type StatPeriod = 'WEEK' | 'MONTH' | 'YEAR';
+export type ChefChartMode = 'CUMULATIVE' | 'PERIOD' | 'SHARE';
+
+const CHEF_CHART_PALETTE = [
+  { border: '#f97316', fill: 'rgba(249, 115, 22, 0.16)', dot: 'bg-orange-500' },
+  { border: '#3b82f6', fill: 'rgba(59, 130, 246, 0.16)', dot: 'bg-blue-500' },
+  { border: '#10b981', fill: 'rgba(16, 185, 129, 0.16)', dot: 'bg-emerald-500' },
+  { border: '#8b5cf6', fill: 'rgba(139, 92, 246, 0.16)', dot: 'bg-violet-500' },
+  { border: '#ec4899', fill: 'rgba(236, 72, 153, 0.16)', dot: 'bg-pink-500' },
+];
 
 @Component({
   selector: 'app-manage-household',
@@ -76,6 +87,7 @@ export type StatPeriod = 'WEEK' | 'MONTH' | 'YEAR';
     TooltipModule,
     ButtonModule,
     SelectModule,
+    ChartModule,
   ],
   templateUrl: './manage-household.component.html',
   styleUrls: ['./manage-household.component.css'],
@@ -153,6 +165,183 @@ export class ManageHouseholdComponent implements OnInit, OnDestroy {
   memberTaskStats = signal<MemberTaskStatDto[]>([]);
   memberChefStats = signal<MemberChefStatDto[]>([]);
   topChef = signal<MemberChefStatDto | null>(null);
+  mealTrend = signal<MealTrendDto | null>(null);
+  chefChartMode = signal<ChefChartMode>('CUMULATIVE');
+
+  readonly chefChartModes: { label: string; value: ChefChartMode; icon: string }[] = [
+    { label: 'Progression', value: 'CUMULATIVE', icon: 'pi pi-chart-line' },
+    { label: 'Par période', value: 'PERIOD', icon: 'pi pi-chart-bar' },
+    { label: 'Tendance %', value: 'SHARE', icon: 'pi pi-percentage' },
+  ];
+
+  hasMealTrendData = computed(() => {
+    const trend = this.mealTrend();
+    if (!trend || !trend.series.length) return false;
+    return trend.series.some((s) => s.counts.some((c) => c > 0));
+  });
+
+  chefChartType = computed<'line' | 'bar'>(() =>
+    this.chefChartMode() === 'PERIOD' ? 'bar' : 'line'
+  );
+
+  chefChartLegend = computed(() => {
+    const trend = this.mealTrend();
+    if (!trend) return [];
+    return trend.series.map((s, idx) => ({
+      memberId: s.memberId,
+      name: s.name,
+      total: s.counts.reduce((sum, n) => sum + n, 0),
+      color: CHEF_CHART_PALETTE[idx % CHEF_CHART_PALETTE.length],
+    }));
+  });
+
+  chefChartData = computed(() => {
+    const trend = this.mealTrend();
+    if (!trend || !trend.labels.length || !trend.series.length) {
+      return null;
+    }
+
+    const mode = this.chefChartMode();
+    const totalsPerBucket = trend.labels.map((_, idx) =>
+      trend.series.reduce(
+        (sum, s) => sum + (s.cumulativeCounts[idx] ?? 0),
+        0
+      )
+    );
+
+    return {
+      labels: trend.labels,
+      datasets: trend.series.map((s, idx) => {
+        const color = CHEF_CHART_PALETTE[idx % CHEF_CHART_PALETTE.length];
+        if (mode === 'PERIOD') {
+          return {
+            label: s.name,
+            data: s.counts,
+            backgroundColor: color.border,
+            borderRadius: 6,
+            maxBarThickness: 28,
+          };
+        }
+        if (mode === 'SHARE') {
+          return {
+            label: s.name,
+            data: s.cumulativeCounts.map((cum, i) => {
+              const bucketTotal = totalsPerBucket[i];
+              return bucketTotal > 0
+                ? Math.round((cum / bucketTotal) * 100)
+                : null;
+            }),
+            borderColor: color.border,
+            backgroundColor: color.fill,
+            fill: false,
+            tension: 0.35,
+            pointRadius: this.selectedPeriod() === 'MONTH' ? 2 : 4,
+            pointHoverRadius: 6,
+            borderWidth: 2.5,
+            spanGaps: true,
+          };
+        }
+        // CUMULATIVE
+        return {
+          label: s.name,
+          data: s.cumulativeCounts,
+          borderColor: color.border,
+          backgroundColor: color.fill,
+          fill: true,
+          tension: 0.32,
+          pointRadius: this.selectedPeriod() === 'MONTH' ? 2 : 4,
+          pointHoverRadius: 6,
+          borderWidth: 2.5,
+        };
+      }),
+    };
+  });
+
+  chefChartOptions = computed(() => {
+    const mode = this.chefChartMode();
+    const isDark =
+      typeof document !== 'undefined' &&
+      (document.documentElement.classList.contains('dark') ||
+        document.documentElement.classList.contains('my-app-dark'));
+    const textColor = isDark ? '#cbd5e1' : '#475569';
+    const gridColor = isDark
+      ? 'rgba(148, 163, 184, 0.14)'
+      : 'rgba(148, 163, 184, 0.22)';
+
+    return {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: {
+        mode: 'index' as const,
+        intersect: false,
+      },
+      plugins: {
+        legend: {
+          display: false,
+        },
+        tooltip: {
+          backgroundColor: isDark ? '#0f172a' : '#1e293b',
+          titleColor: '#f8fafc',
+          bodyColor: '#e2e8f0',
+          padding: 12,
+          cornerRadius: 12,
+          callbacks: {
+            label: (ctx: any) => {
+              const raw = ctx.raw;
+              if (raw === null || raw === undefined) return;
+              if (mode === 'SHARE') {
+                return ` ${ctx.dataset.label} : ${raw}%`;
+              }
+              return ` ${ctx.dataset.label} : ${raw} repas`;
+            },
+          },
+        },
+      },
+      scales: {
+        x: {
+          ticks: {
+            color: textColor,
+            maxRotation: 0,
+            autoSkip: true,
+            maxTicksLimit: this.selectedPeriod() === 'MONTH' ? 12 : 12,
+            font: { size: 11, weight: 600 },
+          },
+          grid: {
+            display: false,
+          },
+        },
+        y: {
+          beginAtZero: true,
+          suggestedMax: mode === 'SHARE' ? 100 : undefined,
+          max: mode === 'SHARE' ? 100 : undefined,
+          ticks: {
+            color: textColor,
+            precision: 0,
+            font: { size: 11 },
+            callback: (val: any) => (mode === 'SHARE' ? `${val}%` : val),
+          },
+          grid: {
+            color: gridColor,
+          },
+        },
+      },
+    };
+  });
+
+  chefChartSubtitle = computed(() => {
+    const period = this.periodTitleLabel();
+    switch (this.chefChartMode()) {
+      case 'PERIOD':
+        return this.selectedPeriod() === 'YEAR'
+          ? `Nombre de repas cuisinés chaque mois (${period})`
+          : `Nombre de repas cuisinés chaque jour (${period})`;
+      case 'SHARE':
+        return `Évolution de la part cumulée de chaque membre (${period})`;
+      case 'CUMULATIVE':
+      default:
+        return `Progression cumulée des repas cuisinés (${period})`;
+    }
+  });
 
   resolvedChefStats = computed<MemberChefStatDto[]>(() =>
     this.getResolvedChefStats(this.householdSignal()?.members)
@@ -205,6 +394,10 @@ export class ManageHouseholdComponent implements OnInit, OnDestroy {
     this.loadHouseholdStats();
   }
 
+  onChefChartModeChange(mode: ChefChartMode): void {
+    this.chefChartMode.set(mode);
+  }
+
   loadHouseholdStats(): void {
     this.isLoadingStats.set(true);
     this.householdService
@@ -229,6 +422,7 @@ export class ManageHouseholdComponent implements OnInit, OnDestroy {
           this.memberTaskStats.set(stats.memberTaskStats || []);
           this.memberChefStats.set(stats.memberChefStats || []);
           this.topChef.set(stats.topChef || null);
+          this.mealTrend.set(stats.mealTrend || null);
         },
         error: (err) => {
           console.error('Error loading household stats:', err);

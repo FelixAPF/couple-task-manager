@@ -159,6 +159,15 @@ public class HouseholdService {
                 ? memberChefStats.get(0)
                 : null;
 
+        MealTrendDto mealTrend = buildMealTrend(
+                mealsThisPeriod,
+                memberChefStats,
+                period,
+                startDate.toInstant().atZone(zoneId).toLocalDate(),
+                endDate.toInstant().atZone(zoneId).toLocalDate(),
+                zoneId
+        );
+
         // 3. Tasks Done in this period (All household members included)
         List<TaskHistory> historiesThisPeriod = taskHistoryRepository.findByHouseholdIdAndCompletedDateBetween(
                 householdId, startDate, endDate
@@ -242,6 +251,99 @@ public class HouseholdService {
                 .memberTaskStats(memberTaskStats)
                 .memberChefStats(memberChefStats)
                 .topChef(topChef)
+                .mealTrend(mealTrend)
+                .build();
+    }
+
+    private MealTrendDto buildMealTrend(
+            List<Meal> meals,
+            List<MemberChefStatDto> orderedMembers,
+            String period,
+            LocalDate startLocalDate,
+            LocalDate endLocalDate,
+            ZoneId zoneId
+    ) {
+        List<String> labels = new ArrayList<>();
+        int bucketCount;
+
+        switch (period) {
+            case "WEEK": {
+                bucketCount = 7;
+                labels.addAll(List.of("Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"));
+                break;
+            }
+            case "MONTH": {
+                bucketCount = startLocalDate.lengthOfMonth();
+                for (int day = 1; day <= bucketCount; day++) {
+                    labels.add(String.valueOf(day));
+                }
+                break;
+            }
+            case "YEAR":
+            default: {
+                bucketCount = 12;
+                labels.addAll(List.of(
+                        "Janv.", "Févr.", "Mars", "Avr.", "Mai", "Juin",
+                        "Juil.", "Août", "Sept.", "Oct.", "Nov.", "Déc."
+                ));
+                break;
+            }
+        }
+
+        Map<Long, long[]> bucketsByMember = new LinkedHashMap<>();
+        for (MemberChefStatDto member : orderedMembers) {
+            if (member.getMemberId() != null) {
+                bucketsByMember.put(member.getMemberId(), new long[bucketCount]);
+            }
+        }
+
+        for (Meal meal : meals) {
+            if (meal.getDate() == null || meal.getAssignedUser() == null || meal.getAssignedUser().getId() == null) {
+                continue;
+            }
+            long[] memberBuckets = bucketsByMember.get(meal.getAssignedUser().getId());
+            if (memberBuckets == null) {
+                continue;
+            }
+
+            LocalDate mealDate = meal.getDate().toInstant().atZone(zoneId).toLocalDate();
+            if (mealDate.isBefore(startLocalDate) || mealDate.isAfter(endLocalDate)) {
+                continue;
+            }
+
+            int idx = switch (period) {
+                case "WEEK" -> mealDate.getDayOfWeek().getValue() - 1; // 0=Mon..6=Sun
+                case "MONTH" -> mealDate.getDayOfMonth() - 1;          // 0..daysInMonth-1
+                default -> mealDate.getMonthValue() - 1;               // 0..11
+            };
+
+            if (idx >= 0 && idx < bucketCount) {
+                memberBuckets[idx] += 1;
+            }
+        }
+
+        List<MemberMealTrendSeriesDto> series = new ArrayList<>();
+        for (MemberChefStatDto member : orderedMembers) {
+            long[] raw = bucketsByMember.getOrDefault(member.getMemberId(), new long[bucketCount]);
+            List<Long> counts = new ArrayList<>(bucketCount);
+            List<Long> cumulative = new ArrayList<>(bucketCount);
+            long running = 0;
+            for (long val : raw) {
+                counts.add(val);
+                running += val;
+                cumulative.add(running);
+            }
+            series.add(MemberMealTrendSeriesDto.builder()
+                    .memberId(member.getMemberId())
+                    .name(member.getName())
+                    .counts(counts)
+                    .cumulativeCounts(cumulative)
+                    .build());
+        }
+
+        return MealTrendDto.builder()
+                .labels(labels)
+                .series(series)
                 .build();
     }
 

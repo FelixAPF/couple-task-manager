@@ -239,10 +239,16 @@
                   </p-chart>
                 }
               </div>
+            } @else if (!mealTrend() && topChef() && topChef()!.count > 0) {
+              <div class="h-44 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-amber-200 dark:border-amber-800/60 bg-amber-50/50 dark:bg-amber-950/20 text-amber-700 dark:text-amber-300 text-center px-4">
+                <i class="pi pi-sync text-2xl opacity-70 mb-2"></i>
+                <span class="text-sm font-semibold">Données de tendance indisponibles</span>
+                <span class="text-xs mt-0.5">Le serveur doit être mis à jour vers la version V3.62 pour afficher les graphiques.</span>
+              </div>
             } @else {
               <div class="h-44 flex flex-col items-center justify-center rounded-2xl border-2 border-dashed border-surface-200 dark:border-surface-700 bg-surface-50/50 dark:bg-surface-900/30 text-surface-400 text-center px-4">
                 <i class="pi pi-chart-line text-3xl opacity-40 mb-2"></i>
-                <span class="text-sm font-semibold">Aucun repas assigné pour {{ periodTitleLabel() }}</span>
+                <span class="text-sm font-semibold">Aucun repas assigné {{ periodTitleLabel() }}</span>
                 <span class="text-xs mt-0.5">Assignez des repas dans le planning pour visualiser la progression.</span>
               </div>
             }

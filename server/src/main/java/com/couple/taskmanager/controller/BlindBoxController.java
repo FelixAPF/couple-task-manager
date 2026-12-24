@@ -53,14 +53,17 @@ public class BlindBoxController {
     }
 
     @PostMapping("/recycle")
-    public ResponseEntity<Void> recycleDuplicates(
+    public ResponseEntity<Map<String, Object>> recycleDuplicates(
             @RequestBody Map<String, Object> payload,
             @AuthenticationPrincipal CTMUser user) {
-        List<Integer> itemIdsRaw = (List<Integer>) payload.get("itemIds");
+        List<?> itemIdsRaw = (List<?>) payload.get("itemIds");
         Long targetKeyId = Long.valueOf(payload.get("targetKeyId").toString());
-        List<Long> itemIds = itemIdsRaw.stream().map(Integer::longValue).toList();
+        List<Long> itemIds = itemIdsRaw.stream().map(id -> Long.valueOf(id.toString())).toList();
 
-        blindBoxService.recycleDuplicates(itemIds, targetKeyId, user);
-        return ResponseEntity.ok().build();
+        int keysForged = blindBoxService.recycleDuplicates(itemIds, targetKeyId, user);
+        return ResponseEntity.ok(Map.of(
+                "burnedCount", itemIds.size(),
+                "keysForged", keysForged
+        ));
     }
 }

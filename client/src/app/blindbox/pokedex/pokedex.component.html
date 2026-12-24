@@ -719,55 +719,255 @@
             <p-dialog [(visible)]="showForgeDialog"
               [modal]="true"
               [dismissableMask]="!isForging"
-              header="Forge des Ombres (Recyclage)"
-              styleClass="dark-modal"
-              [style]="{width: '94vw', maxWidth: '520px'}">
-              <div class="forge-body">
-                <p class="forge-intro">
-                  Sacrifiez <strong>3 cartes en double</strong> pour forger immédiatement <strong>1 clé de coffre</strong>.
-                </p>
+              styleClass="dark-modal forge-modal"
+              [style]="{width: '95vw', maxWidth: '680px'}">
+              <ng-template #header>
+                <div class="forge-header">
+                  <div class="forge-header-icon">
+                    <i class="fa-solid fa-fire-flame-curved"></i>
+                  </div>
+                  <div class="forge-header-text">
+                    <span class="forge-title">Forge des Ombres</span>
+                    <span class="forge-subtitle">
+                      {{ totalDuplicatesCount }} doublon{{ totalDuplicatesCount > 1 ? 's' : '' }} disponible{{ totalDuplicatesCount > 1 ? 's' : '' }} ·
+                      <strong>{{ maxForgeableKeys }} clé{{ maxForgeableKeys > 1 ? 's' : '' }} forgeable{{ maxForgeableKeys > 1 ? 's' : '' }}</strong>
+                    </span>
+                  </div>
+                </div>
+              </ng-template>
 
+              <div class="forge-body">
+                <!-- Crucible / Sacrifice Altar -->
+                <div class="forge-altar">
+                  <div class="forge-slots">
+                    @for (slot of forgeAltarSlots; track $index) {
+                      <div
+                        class="forge-slot"
+                        [class.filled]="!!slot"
+                        [style.--slot-accent]="slot?.rarity?.borderColor || '#f59e0b'"
+                        (click)="slot && removeSlotAt($index)">
+                        @if (slot) {
+                          <img
+                            [attr.src]="(slot.imageUrl || 'assets/placeholder.jpg' | privateImage | async) ?? 'assets/placeholder.jpg'"
+                            [alt]="slot.name">
+                          <button
+                            type="button"
+                            class="slot-remove"
+                            aria-label="Retirer"
+                            (click)="removeSlotAt($index); $event.stopPropagation()">
+                            <i class="pi pi-times"></i>
+                          </button>
+                        } @else {
+                          <i class="pi pi-plus forge-slot-plus"></i>
+                        }
+                      </div>
+                    }
+                  </div>
+
+                  <div class="forge-arrow" [class.ready]="selectedDuplicateIds.length === 3">
+                    <i class="fa-solid fa-fire"></i>
+                    <i class="pi pi-arrow-right"></i>
+                  </div>
+
+                  <div class="forge-output" [class.ready]="selectedDuplicateIds.length === 3">
+                    <i class="pi pi-key"></i>
+                    <span>1 Clé</span>
+                  </div>
+                </div>
+
+                <!-- Target Key Select -->
                 <div class="forge-key-select">
-                  <label class="text-xs font-bold text-surface-400 uppercase">Clé à forger :</label>
+                  <label>Clé à forger</label>
                   <p-select [options]="forgeKeyOptions"
                     [(ngModel)]="forgeTargetKeyId"
                     optionLabel="label"
                     optionValue="value"
-                    placeholder="Sélectionnez une clé à forger..."
-                    styleClass="w-full !rounded-2xl"
+                    placeholder="Sélectionnez une clé..."
+                    styleClass="w-full !rounded-xl forge-select"
                     appendTo="body">
                   </p-select>
                 </div>
 
-                <div class="forge-duplicates-grid">
-                  @for (d of duplicateCards; track d) {
-                    <div
-                      class="forge-dup-item"
-                      [class.selected]="selectedDuplicateIds.includes(d.id)"
-                      (click)="toggleSelectDuplicate(d)">
-                      <img [attr.src]="(d.imageUrl || 'assets/placeholder.jpg' | privateImage | async) ?? 'assets/placeholder.jpg'" [alt]="d.name">
-                      <span class="dup-badge">x{{ d.count }}</span>
-                      <span class="dup-name">{{ d.name }}</span>
-                      @if (selectedDuplicateIds.includes(d.id)) {
-                        <div class="select-check">
-                          <i class="pi pi-check"></i>
-                        </div>
+                <!-- Filter & Quick Actions Bar -->
+                @if (duplicateCards.length > 0) {
+                  <div class="forge-toolbar">
+                    <div class="forge-search-wrap">
+                      <i class="pi pi-search"></i>
+                      <input
+                        type="text"
+                        [(ngModel)]="forgeSearch"
+                        placeholder="Filtrer un doublon..."
+                        class="forge-search-input">
+                    </div>
+
+                    <div class="forge-quick-actions">
+                      @if (totalDuplicatesCount >= 3 && selectedDuplicateIds.length < 3) {
+                        <button
+                          type="button"
+                          class="forge-chip-btn"
+                          (click)="autoSelectThree()">
+                          <i class="pi pi-sparkles"></i>
+                          Auto ×3
+                        </button>
+                      }
+                      @if (selectedDuplicateIds.length > 0) {
+                        <button
+                          type="button"
+                          class="forge-chip-btn ghost"
+                          (click)="clearForgeSelection()">
+                          <i class="pi pi-times"></i>
+                          Vider
+                        </button>
+                      }
+                    </div>
+                  </div>
+
+                  @if (forgeRarityOptions.length > 2) {
+                    <div class="forge-rarity-chips">
+                      @for (r of forgeRarityOptions; track r.value) {
+                        <button
+                          type="button"
+                          class="forge-rarity-chip"
+                          [class.active]="forgeRarityFilter === r.value"
+                          [style.--chip-color]="r.color || '#f59e0b'"
+                          (click)="forgeRarityFilter = r.value">
+                          @if (r.color) {
+                            <span class="chip-dot" [style.background]="r.color"></span>
+                          }
+                          <span>{{ r.label }}</span>
+                        </button>
                       }
                     </div>
                   }
-                </div>
 
+                  <div class="forge-safe-note">
+                    <i class="pi pi-shield"></i>
+                    <span>1 exemplaire original est toujours conservé. Les cartes communes sont consommées en priorité.</span>
+                  </div>
+
+                  <!-- Duplicates Grid -->
+                  <div class="forge-duplicates-grid">
+                    @for (d of filteredDuplicateCards; track d.id) {
+                      @let chosen = getSelectedCountForCard(d.id);
+                      @let spare = getSpareCount(d);
+                      <div
+                        class="forge-dup-item"
+                        [class.selected]="chosen > 0"
+                        [class.maxed]="selectedDuplicateIds.length >= 3 && chosen === 0"
+                        [style.--card-accent]="d.rarity?.borderColor || '#f59e0b'"
+                        (click)="toggleSelectDuplicate(d)">
+                        <img
+                          [attr.src]="(d.imageUrl || 'assets/placeholder.jpg' | privateImage | async) ?? 'assets/placeholder.jpg'"
+                          [alt]="d.name">
+                        <span class="dup-badge" [title]="spare + ' doublon(s) recyclable(s) sur ' + d.count + ' exemplaire(s)'">
+                          +{{ spare }}
+                        </span>
+                        <span class="dup-rarity-bar" [style.background]="d.rarity?.borderColor || '#f59e0b'"></span>
+                        <div class="dup-meta">
+                          <span class="dup-name">{{ d.name }}</span>
+                        </div>
+
+                        @if (chosen > 0) {
+                          <div class="select-overlay">
+                            <span class="select-count-pill">{{ chosen }} / {{ spare }}</span>
+                            <div class="dup-stepper">
+                              <button
+                                type="button"
+                                class="dup-step-btn"
+                                aria-label="Retirer un exemplaire"
+                                (click)="removeDuplicateCopy(d, $event)">
+                                <i class="pi pi-minus"></i>
+                              </button>
+                              <button
+                                type="button"
+                                class="dup-step-btn add"
+                                aria-label="Ajouter un exemplaire"
+                                [disabled]="selectedDuplicateIds.length >= 3 || chosen >= spare"
+                                (click)="addDuplicateCopy(d, $event)">
+                                <i class="pi pi-plus"></i>
+                              </button>
+                            </div>
+                          </div>
+                        }
+                      </div>
+                    }
+                  </div>
+                } @else {
+                  <div class="forge-empty">
+                    <i class="fa-solid fa-fire-extinguisher"></i>
+                    <span>Aucun doublon disponible</span>
+                    <small>Ouvrez des coffres pour obtenir des cartes en double à forger.</small>
+                  </div>
+                }
+
+                <!-- Footer / Forge All Confirm -->
                 <div class="forge-footer">
-                  <span class="text-xs font-bold text-surface-400">
-                    Sélectionnés : <strong>{{ selectedDuplicateIds.length }} / 3</strong>
-                  </span>
-                  <p-button
-                    label="Forger la Clé"
-                    icon="fa-solid fa-fire"
-                    [loading]="isForging"
-                    [disabled]="selectedDuplicateIds.length !== 3 || isForging"
-                    (click)="confirmRecycle()" severity="warn" [rounded]="true" styleClass="font-bold">
-                  </p-button>
+                  @if (confirmForgeAll) {
+                    <div class="forge-confirm-bar">
+                      <div class="forge-confirm-text">
+                        <i class="pi pi-exclamation-triangle"></i>
+                        <span>
+                          Brûler <strong>{{ forgeAllBurnCount }} doublons</strong> →
+                          <strong>{{ maxForgeableKeys }} clé{{ maxForgeableKeys > 1 ? 's' : '' }}</strong>
+                          @if (forgeAllLeftoverCount > 0) {
+                            <small>({{ forgeAllLeftoverCount }} doublon{{ forgeAllLeftoverCount > 1 ? 's' : '' }} épargné{{ forgeAllLeftoverCount > 1 ? 's' : '' }})</small>
+                          }
+                        </span>
+                      </div>
+                      <div class="forge-confirm-btns">
+                        <button
+                          type="button"
+                          class="forge-btn ghost"
+                          [disabled]="isForging"
+                          (click)="cancelForgeAll()">
+                          Annuler
+                        </button>
+                        <button
+                          type="button"
+                          class="forge-btn flame"
+                          [disabled]="isForging"
+                          (click)="confirmForgeAllDuplicates()">
+                          @if (isForging) {
+                            <i class="pi pi-spin pi-spinner"></i>
+                          } @else {
+                            <i class="fa-solid fa-fire"></i>
+                          }
+                          Confirmer
+                        </button>
+                      </div>
+                    </div>
+                  } @else {
+                    <div class="forge-footer-status">
+                      <span class="forge-status-label">Sélectionnés</span>
+                      <span class="forge-status-count" [class.ready]="selectedDuplicateIds.length === 3">
+                        {{ selectedDuplicateIds.length }} / 3
+                      </span>
+                    </div>
+
+                    <div class="forge-footer-actions">
+                      <button
+                        type="button"
+                        class="forge-btn all"
+                        [disabled]="maxForgeableKeys < 1 || isForging || !forgeTargetKeyId"
+                        (click)="requestForgeAll()">
+                        <i class="fa-solid fa-bolt"></i>
+                        <span>Forger Tout ({{ maxForgeableKeys }})</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        class="forge-btn flame"
+                        [disabled]="selectedDuplicateIds.length !== 3 || isForging || !forgeTargetKeyId"
+                        (click)="confirmRecycle()">
+                        @if (isForging) {
+                          <i class="pi pi-spin pi-spinner"></i>
+                        } @else {
+                          <i class="fa-solid fa-fire"></i>
+                        }
+                        <span>Forger 1 Clé</span>
+                      </button>
+                    </div>
+                  }
                 </div>
               </div>
             </p-dialog>

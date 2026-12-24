@@ -156,6 +156,9 @@ export class PokedexComponent implements OnInit, OnDestroy {
   showForgeDialog = false;
   selectedDuplicateIds: number[] = [];
   forgeTargetKeyId: number | null = null;
+  forgeSearch = '';
+  forgeRarityFilter: string = 'ALL';
+  confirmForgeAll = false;
   isForging = false;
   cardTiltX = 0;
   cardTiltY = 0;
@@ -601,6 +604,9 @@ export class PokedexComponent implements OnInit, OnDestroy {
     this.soundService.playKeyClick();
     this.hapticService.light();
     this.selectedDuplicateIds = [];
+    this.forgeSearch = '';
+    this.forgeRarityFilter = 'ALL';
+    this.confirmForgeAll = false;
     this.buildForgeKeyOptions();
     if (!this.forgeTargetKeyId && this.forgeKeyOptions.length > 0) {
       this.forgeTargetKeyId = this.forgeKeyOptions[0].value;
@@ -729,39 +735,204 @@ export class PokedexComponent implements OnInit, OnDestroy {
     this.unboxingTimers = [];
   }
 
-  toggleSelectDuplicate(card: PokedexCard): void {
+  get forgeRarityOptions(): { label: string; value: string; color?: string }[] {
+    const map = new Map<string, { label: string; value: string; color?: string; rate: number }>();
+    for (const card of this.duplicateCards) {
+      const name = card.rarity?.name;
+      if (!name || map.has(name)) continue;
+      map.set(name, {
+        label: name,
+        value: name,
+        color: card.rarity?.badgeColor || card.rarity?.borderColor,
+        rate: card.rarity?.defaultDropRate ?? 0,
+      });
+    }
+    const sorted = Array.from(map.values())
+      .sort((a, b) => b.rate - a.rate)
+      .map(({ label, value, color }) => ({ label, value, color }));
+    return [{ label: 'Toutes', value: 'ALL' }, ...sorted];
+  }
+
+  get filteredDuplicateCards(): PokedexCard[] {
+    const q = this.forgeSearch.trim().toLowerCase();
+    return [...this.duplicateCards]
+      .filter((card) => {
+        if (this.forgeRarityFilter !== 'ALL' && card.rarity?.name !== this.forgeRarityFilter) {
+          return false;
+        }
+        if (!q) return true;
+        return (
+          card.name?.toLowerCase().includes(q) ||
+          card.rarity?.name?.toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => {
+        const rateDiff = (b.rarity?.defaultDropRate ?? 0) - (a.rarity?.defaultDropRate ?? 0);
+        if (rateDiff !== 0) return rateDiff;
+        return (b.count - 1) - (a.count - 1);
+      });
+  }
+
+  get maxForgeableKeys(): number {
+    return Math.floor(this.totalDuplicatesCount / 3);
+  }
+
+  get forgeAllBurnCount(): number {
+    return this.maxForgeableKeys * 3;
+  }
+
+  get forgeAllLeftoverCount(): number {
+    return this.totalDuplicatesCount - this.forgeAllBurnCount;
+  }
+
+  get forgeTargetKeyLabel(): string {
+    return (
+      this.forgeKeyOptions.find((o) => o.value === this.forgeTargetKeyId)?.label ||
+      'Clé'
+    );
+  }
+
+  get forgeAltarSlots(): (PokedexCard | null)[] {
+    const slots: (PokedexCard | null)[] = [];
+    for (let i = 0; i < 3; i++) {
+      const id = this.selectedDuplicateIds[i];
+      slots.push(
+        id !== undefined ? this.cards.find((c) => c.id === id) ?? null : null
+      );
+    }
+    return slots;
+  }
+
+  getSpareCount(card: PokedexCard): number {
+    return Math.max(0, (card.count || 0) - 1);
+  }
+
+  getSelectedCountForCard(cardId: number): number {
+    return this.selectedDuplicateIds.filter((id) => id === cardId).length;
+  }
+
+  removeSlotAt(index: number): void {
+    if (index < 0 || index >= this.selectedDuplicateIds.length) return;
     this.hapticService.light();
-    const idx = this.selectedDuplicateIds.indexOf(card.id);
-    if (idx > -1) {
-      this.selectedDuplicateIds.splice(idx, 1);
-    } else {
-      if (this.selectedDuplicateIds.length < 3) {
-        this.selectedDuplicateIds.push(card.id);
+    this.selectedDuplicateIds.splice(index, 1);
+    this.confirmForgeAll = false;
+  }
+
+  clearForgeSelection(): void {
+    this.selectedDuplicateIds = [];
+    this.confirmForgeAll = false;
+  }
+
+  addDuplicateCopy(card: PokedexCard, event?: Event): void {
+    event?.stopPropagation();
+    const spare = this.getSpareCount(card);
+    const chosen = this.getSelectedCountForCard(card.id);
+    if (this.selectedDuplicateIds.length >= 3 || chosen >= spare) return;
+    this.hapticService.light();
+    this.confirmForgeAll = false;
+    this.selectedDuplicateIds.push(card.id);
+  }
+
+  removeDuplicateCopy(card: PokedexCard, event?: Event): void {
+    event?.stopPropagation();
+    const idx = this.selectedDuplicateIds.lastIndexOf(card.id);
+    if (idx === -1) return;
+    this.hapticService.light();
+    this.confirmForgeAll = false;
+    this.selectedDuplicateIds.splice(idx, 1);
+  }
+
+  autoSelectThree(): void {
+    this.confirmForgeAll = false;
+    this.selectedDuplicateIds = this.buildSpareBurnList(3);
+    if (this.selectedDuplicateIds.length === 3) {
+      this.soundService.playKeyClick();
+      this.hapticService.light();
+    }
+  }
+
+  private buildSpareBurnList(maxItems: number): number[] {
+    // Always consume most common cards first so rarer duplicates remain spared when count % 3 != 0.
+    const ordered = [...this.duplicateCards].sort(
+      (a, b) => (b.rarity?.defaultDropRate ?? 0) - (a.rarity?.defaultDropRate ?? 0)
+    );
+    const ids: number[] = [];
+    for (const card of ordered) {
+      const spare = this.getSpareCount(card);
+      for (let i = 0; i < spare && ids.length < maxItems; i++) {
+        ids.push(card.id);
       }
+      if (ids.length >= maxItems) break;
+    }
+    return ids;
+  }
+
+  toggleSelectDuplicate(card: PokedexCard): void {
+    const spare = this.getSpareCount(card);
+    const chosen = this.getSelectedCountForCard(card.id);
+    this.confirmForgeAll = false;
+    if (this.selectedDuplicateIds.length < 3 && chosen < spare) {
+      this.hapticService.light();
+      this.selectedDuplicateIds.push(card.id);
+    } else if (chosen > 0) {
+      this.removeDuplicateCopy(card);
     }
   }
 
   confirmRecycle(): void {
-    if (this.selectedDuplicateIds.length !== 3 || !this.forgeTargetKeyId)
+    if (this.selectedDuplicateIds.length !== 3 || !this.forgeTargetKeyId || this.isForging) {
       return;
+    }
+    this.executeForge(this.selectedDuplicateIds);
+  }
+
+  requestForgeAll(): void {
+    if (this.maxForgeableKeys < 1 || !this.forgeTargetKeyId || this.isForging) {
+      return;
+    }
+    this.hapticService.light();
+    this.confirmForgeAll = true;
+  }
+
+  cancelForgeAll(): void {
+    this.confirmForgeAll = false;
+  }
+
+  confirmForgeAllDuplicates(): void {
+    const burnCount = this.forgeAllBurnCount;
+    if (burnCount < 3 || !this.forgeTargetKeyId || this.isForging) return;
+    const itemIds = this.buildSpareBurnList(burnCount);
+    if (itemIds.length < 3) return;
+    this.executeForge(itemIds);
+  }
+
+  private executeForge(itemIds: number[]): void {
+    if (!this.forgeTargetKeyId || itemIds.length < 3) return;
     this.isForging = true;
+    this.confirmForgeAll = false;
     this.soundService.playForgeAudio();
     this.hapticService.heavy();
 
+    const expectedKeys = Math.floor(itemIds.length / 3);
     this.blindBoxService
-      .recycleDuplicates(this.selectedDuplicateIds, this.forgeTargetKeyId)
+      .recycleDuplicates(itemIds, this.forgeTargetKeyId)
       .subscribe({
-        next: () => {
+        next: (res) => {
+          const forged = res?.keysForged ?? expectedKeys;
+          const burned = res?.burnedCount ?? itemIds.length;
           this.isForging = false;
-          this.showForgeDialog = false;
+          this.selectedDuplicateIds = [];
+          if (this.totalDuplicatesCount - burned < 3) {
+            this.showForgeDialog = false;
+          }
           this.loadInitialData();
           this.loadCollections();
           this.loadPokedex();
           this.soundService.playKeyAdded();
           this.messageService.add({
             severity: 'success',
-            summary: 'Transmutation réussie !',
-            detail: '3 doublons ont été forgés en 1 nouvelle clé !',
+            summary: forged > 1 ? `Forge massive réussie ! (+${forged} clés)` : 'Transmutation réussie !',
+            detail: `${burned} doublons forgés en ${forged} clé${forged > 1 ? 's' : ''} (${this.forgeTargetKeyLabel}).`,
           });
         },
         error: (err) => {

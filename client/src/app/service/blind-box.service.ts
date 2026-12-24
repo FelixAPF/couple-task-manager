@@ -56,8 +56,14 @@ getCollections(targetUserId?: number): Observable<CollectionProgress[]> {
     return this.http.patch<void>(`${this.adminApi}/items/${itemId}/rarity?rarityId=${rarityId}`, {});
   }
 
-  recycleDuplicates(itemIds: number[], targetKeyId: number): Observable<void> {
-    return this.http.post<void>(`${this.userApi}/recycle`, { itemIds, targetKeyId });
+  recycleDuplicates(
+    itemIds: number[],
+    targetKeyId: number
+  ): Observable<{ burnedCount: number; keysForged: number }> {
+    return this.http.post<{ burnedCount: number; keysForged: number }>(
+      `${this.userApi}/recycle`,
+      { itemIds, targetKeyId }
+    );
   }
 
   getRarities(): Observable<BlindBoxRarity[]> {

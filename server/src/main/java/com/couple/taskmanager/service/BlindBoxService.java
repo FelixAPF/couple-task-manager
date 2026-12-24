@@ -33,26 +33,35 @@ public class BlindBoxService {
 
     // === RECYCLAGE / FORGE DE DOUBLONS ===
     @Transactional
-    public void recycleDuplicates(List<Long> itemIdsToBurn, Long targetKeyId, CTMUser user) {
+    public int recycleDuplicates(List<Long> itemIdsToBurn, Long targetKeyId, CTMUser user) {
         if (itemIdsToBurn == null || itemIdsToBurn.size() < 3) {
-            throw new IllegalArgumentException("Il faut au minimum 3 doublons pour forger une clé.");
+            throw new IllegalArgumentException("Il faut au minimum 3 doublons pour forger une cl\u00e9.");
+        }
+        if (itemIdsToBurn.size() % 3 != 0) {
+            throw new IllegalArgumentException("Le nombre de doublons doit \u00eatre un multiple de 3.");
         }
 
-        // Vérifier que l'utilisateur possède bien chaque doublon (count > 1)
-        for (Long itemId : itemIdsToBurn) {
+        // Aggregate required burns per card so multiple copies of the same card are validated atomically.
+        Map<Long, Long> burnCountsByItem = itemIdsToBurn.stream()
+                .collect(Collectors.groupingBy(id -> id, LinkedHashMap::new, Collectors.counting()));
+
+        for (Map.Entry<Long, Long> burn : burnCountsByItem.entrySet()) {
+            Long itemId = burn.getKey();
+            long burnCount = burn.getValue();
             UserCollectionItem entry = userCollectionRepository.findByUserIdAndItemId(user.getId(), itemId)
                     .orElseThrow(() -> new IllegalArgumentException("Carte introuvable dans votre collection."));
-            if (entry.getCount() <= 1) {
+            long spareCopies = entry.getCount() - 1;
+            if (spareCopies < burnCount) {
                 throw new IllegalStateException("Impossible de recycler un exemplaire unique !");
             }
-            entry.setCount(entry.getCount() - 1);
+            entry.setCount(entry.getCount() - (int) burnCount);
             userCollectionRepository.save(entry);
         }
 
-        // Octroyer la clé demandée
-        grantKeyToUser(user.getId(), targetKeyId, 1);
+        int keysToGrant = itemIdsToBurn.size() / 3;
+        grantKeyToUser(user.getId(), targetKeyId, keysToGrant);
+        return keysToGrant;
     }
-
 
     @Scheduled(cron = "0 0 6 * * *", zone = "America/Toronto")
     @Transactional

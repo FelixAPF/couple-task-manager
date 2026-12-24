@@ -11,6 +11,7 @@ import { TenPackComponent } from './ten-pack.component';
 import {
   renderCue,
   soundBank,
+  rankClips,
   soundChoices,
   soundForRank,
   type SoundId,
@@ -25,6 +26,7 @@ function setup(chancePercent: number, reduced = false) {
     playCardFlip: vi.fn(),
     playSealBreak: vi.fn(),
     playKeyClick: vi.fn(),
+    prepareRaritySound: vi.fn(),
     playRaritySound: vi.fn(),
     stopRaritySound: vi.fn(),
   };
@@ -314,7 +316,7 @@ it('quiet mode jumps to results and skipping or destroying cancels pending deals
 });
 
 it('renders 30 distinct non-silent stereo sounds within volume limits', () => {
-  expect(soundChoices).toHaveLength(30);
+  expect(Object.keys(soundBank)).toHaveLength(30);
   const signatures = new Set<number>();
   for (const id of Object.keys(soundBank) as SoundId[]) {
     const { left, right } = renderCue(id);
@@ -333,4 +335,133 @@ it('renders 30 distinct non-silent stereo sounds within volume limits', () => {
   expect(soundForRank(null, 1)).toBeNull();
   expect(soundForRank('BLOOM', 2)).toBe('BLOOM');
   expect(soundForRank(null, 5)).toBe('CROWN');
+});
+
+it('maps automatic audio to the nine ordered ranks even with identical visual tiers and weights', () => {
+  expect(soundChoices).toHaveLength(39);
+  const ranks = Array.from({ length: 9 }, (_, i) => soundForRank(null, 5, i + 1));
+  expect(ranks).toEqual(Object.keys(rankClips));
+  expect(new Set(Object.values(rankClips).map(c => c.file)).size).toBe(9);
+  expect(soundForRank(null, 1, 10)).toBe('RANK_9');
+  expect(soundForRank('GLASS', 1, 9)).toBe('GLASS');
+  expect(soundForRank('RANK_4', 5, 9)).toBe('RANK_4');
+  expect(soundForRank('SILENT', 5, 9)).toBeNull();
+});
+
+it('only plays the automatic common sound once the card is face up', () => {
+  const { component, openBox, sound } = setup(70);
+  const result = tenPulls()[0];
+  result.item.rarity!.revealSound = null;
+  openBox.mockReturnValueOnce(of(result));
+  component.quickRip();
+  vi.advanceTimersByTime(480);
+  component.flipRevealedCard();
+  expect(sound.prepareRaritySound).toHaveBeenCalledWith('RANK_1');
+  vi.advanceTimersByTime(239);
+  expect(sound.playRaritySound).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1);
+  expect(sound.playCardFlip).not.toHaveBeenCalled();
+  expect(sound.playRaritySound).toHaveBeenCalledWith('RANK_1', 1, false, undefined, expect.any(Number));
+});
+
+it('lets the longest clip finish before dealing the next card, even at low visual intensity', () => {
+  const { injector, sound } = setup(70);
+  const batch = runInInjectionContext(injector, () => new TenPackComponent());
+  batch.results = tenPulls();
+  batch.results[0].item.rarity = { ...inspected.rarity, displayOrder: 9, revealSound: null };
+  batch.ngOnInit();
+  vi.advanceTimersByTime(540);
+  expect(sound.playRaritySound).toHaveBeenCalledWith('RANK_9', 1, false, undefined, expect.any(Number));
+  vi.advanceTimersByTime(rankClips.RANK_9.total_duration);
+  expect(batch.index()).toBe(0);
+  vi.advanceTimersByTime(100);
+  expect(batch.index()).toBe(1);
+  batch.ngOnDestroy();
+});
+
+it('marks each rank impact and pre-drop silence in milliseconds', () => {
+  expect(Object.values(rankClips).map(c => [c.anticipation_start, c.silence_start, c.impact, c.total_duration]))
+    .toEqual([
+      [null, null, 0, 460],
+      [null, null, 0, 660],
+      [0, null, 180, 1050],
+      [0, null, 300, 1360],
+      [0, null, 380, 1650],
+      [0, 520, 580, 2150],
+      [0, 700, 780, 2500],
+      [0, 850, 950, 2880],
+      [0, 1050, 1150, 3310],
+    ]);
+});
+
+it('delays the single card effects and haptics until the cue impact', () => {
+  const { component, openBox, sound, haptics } = setup(1);
+  const result = tenPulls()[2];
+  result.item.rarity!.revealSound = 'RANK_9';
+  openBox.mockReturnValueOnce(of(result));
+  component.quickRip();
+  vi.advanceTimersByTime(480);
+  component.flipRevealedCard();
+  vi.advanceTimersByTime(240);
+  expect(component.packStage).toBe('REVEALED');
+  expect(sound.playCardFlip).not.toHaveBeenCalled();
+  expect(sound.playRaritySound).toHaveBeenCalledWith('RANK_9', 5, false, undefined, expect.any(Number));
+  vi.advanceTimersByTime(1149);
+  expect(component.showRevealEffects).toBe(false);
+  expect(haptics.heavy).not.toHaveBeenCalled();
+  vi.advanceTimersByTime(1);
+  expect(component.showRevealEffects).toBe(true);
+  expect(haptics.heavy).toHaveBeenCalledOnce();
+});
+
+it('cancels pending impacts when reducing motion, skipping, or replacing a focused card', () => {
+  const { component, openBox, haptics, injector } = setup(1);
+  const results = tenPulls();
+  for (const i of [0, 2]) {
+    results[i].item.rarity!.revealSound = 'RANK_9';
+    results[i].rarityOdds!.chancePercent = 1;
+  }
+  openBox.mockReturnValueOnce(of(results[0]));
+  component.quickRip();
+  vi.advanceTimersByTime(480);
+  component.flipRevealedCard();
+  vi.advanceTimersByTime(240);
+  component.toggleQuietMode();
+  component.toggleQuietMode();
+  vi.advanceTimersByTime(1150);
+  expect(component.showRevealEffects).toBe(false);
+  expect(haptics.heavy).not.toHaveBeenCalled();
+
+  const batch = runInInjectionContext(injector, () => new TenPackComponent());
+  batch.results = results;
+  batch.ngOnInit();
+  vi.advanceTimersByTime(540);
+  expect(batch.faceUp()).toBe(true);
+  expect(batch.showEffects()).toBe(false);
+  batch.finish();
+  vi.advanceTimersByTime(1150);
+  expect(batch.showEffects()).toBe(false);
+  expect(haptics.heavy).not.toHaveBeenCalled();
+  batch.focusCard(0);
+  vi.advanceTimersByTime(1149);
+  expect(batch.showEffects()).toBe(false);
+  batch.focusCard(2);
+  vi.advanceTimersByTime(1);
+  expect(batch.showEffects()).toBe(false);
+  vi.advanceTimersByTime(1149);
+  expect(batch.showEffects()).toBe(true);
+  expect(haptics.heavy).toHaveBeenCalledOnce();
+  batch.ngOnDestroy();
+});
+
+it('keeps the current card through its impact and resumes at the next deal after its hold elapsed', () => {
+  const { batch } = sequence();
+  vi.advanceTimersByTime(540);
+  batch.togglePause();
+  vi.advanceTimersByTime(5000);
+  expect(batch.index()).toBe(0);
+  batch.togglePause();
+  vi.advanceTimersByTime(1);
+  expect(batch.index()).toBe(1);
+  batch.ngOnDestroy();
 });

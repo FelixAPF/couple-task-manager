@@ -228,10 +228,66 @@ export const soundBank = {
   ),
 };
 export type SoundId = keyof typeof soundBank;
-export const soundChoices = Object.entries(soundBank).map(([value, s]) => ({ value, label: s.label }));
-export function soundForRank(id: string | null | undefined, tier: number): SoundId | null {
+// All timestamps refer to the start of the clip and are expressed in milliseconds.
+export const rankClips = {
+  RANK_1: {
+    label: 'Commun · Claquement feutré', file: 'common',
+    anticipation_start: null, silence_start: null, impact: 0, total_duration: 460,
+  },
+  RANK_2: {
+    label: 'Non commun · Tintement cristallin', file: 'uncommon',
+    anticipation_start: null, silence_start: null, impact: 0, total_duration: 660,
+  },
+  RANK_3: {
+    label: 'Rare · Éclat de cristal', file: 'rare',
+    anticipation_start: 0, silence_start: null, impact: 180, total_duration: 1050,
+  },
+  RANK_4: {
+    label: 'Très rare · Cascade prismatique', file: 'very-rare',
+    anticipation_start: 0, silence_start: null, impact: 300, total_duration: 1360,
+  },
+  RANK_5: {
+    label: 'Héroïque · Fanfare du champion', file: 'heroic',
+    anticipation_start: 0, silence_start: null, impact: 380, total_duration: 1650,
+  },
+  RANK_6: {
+    label: 'Légendaire · Triomphe doré', file: 'legendary',
+    anticipation_start: 0, silence_start: 520, impact: 580, total_duration: 2150,
+  },
+  RANK_7: {
+    label: 'Divin · Chœur de lumière', file: 'divine',
+    anticipation_start: 0, silence_start: 700, impact: 780, total_duration: 2500,
+  },
+  RANK_8: {
+    label: 'Ancestral · Réveil primordial', file: 'ancestral',
+    anticipation_start: 0, silence_start: 850, impact: 950, total_duration: 2880,
+  },
+  RANK_9: {
+    label: 'Omniscient · Singularité astrale', file: 'omniscient',
+    anticipation_start: 0, silence_start: 1050, impact: 1150, total_duration: 3310,
+  },
+} as const;
+export type RankSoundId = keyof typeof rankClips;
+export type RevealSoundId = SoundId | RankSoundId;
+const automaticSounds = Object.keys(rankClips) as RankSoundId[];
+export const soundChoices = Object.entries({ ...rankClips, ...soundBank })
+  .map(([value, s]) => ({ value, label: s.label }));
+
+export function isRankSound(id: string): id is RankSoundId {
+  return Object.hasOwn(rankClips, id);
+}
+
+// The five visual tiers can group multiple ranks, even when the drop weights are identical.
+export function soundForRank(
+  id: string | null | undefined, tier: number, displayOrder?: number
+): RevealSoundId | null {
   if (id === 'SILENT') return null;
+  if (id && isRankSound(id)) return id;
   if (id && Object.hasOwn(soundBank, id)) return id as SoundId;
+  if (displayOrder && Number.isInteger(displayOrder) && displayOrder > 0) {
+    return automaticSounds[Math.min(displayOrder, automaticSounds.length) - 1];
+  }
+  // Older packs without rank metadata retain their original behaviour.
   return tier >= 5 ? 'CROWN' : tier === 4 ? 'HERALD' : null;
 }
 

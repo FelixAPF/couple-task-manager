@@ -144,7 +144,7 @@
         <i class="orb pi pi-sparkles" [style.color]="r.borderColor"></i>
         <div><strong>{{ r.name }}</strong><p>Rang {{ r.displayOrder }} · Poids {{ r.defaultDropRate }} · {{ library[r.effectType]?.label || 'Standard' }}</p></div>
         <div class="actions">
-          <button [disabled]="r.revealSound === 'SILENT'" (click)="audition(r)" title="Écouter"><i class="pi pi-volume-up"></i>{{ soundLabel(r.revealSound) }}</button>
+          <button class="sound-preview" [disabled]="r.revealSound === 'SILENT'" (click)="audition(r)" [title]="r.revealSound ? soundLabel(r.revealSound) : automaticSound(r)"><i class="pi pi-volume-up"></i>{{ soundButtonLabel(r) }}</button>
           <button title="Modifier" [attr.aria-label]="'Modifier ' + r.name" (click)="openEditRarity(r)"><i class="pi pi-pencil"></i></button>
           <button title="Supprimer" class="danger" [attr.aria-label]="'Supprimer ' + r.name" (click)="confirmDeleteRarity($event,r)"><i class="pi pi-trash"></i></button>
         </div>
@@ -208,8 +208,9 @@
     </div>
 
     <div class="input-group sound-library">
-      <label for="rank-sound">Son à la révélation <small>30 sons</small></label>
+      <label for="rank-sound">Son à la révélation <small>{{ soundCount }} sons</small></label>
       <p-select [options]="soundOptions" [(ngModel)]="editingRarity.revealSound" inputId="rank-sound"
+        [filter]="true" filterBy="label" filterPlaceholder="Rechercher un son"
         optionLabel="label" optionValue="value" appendTo="body" placeholder="Automatique"
         (onChange)="stopPreview()" styleClass="w-full !rounded-2xl"></p-select>
       <div class="sound-controls">
@@ -224,7 +225,7 @@
         </button>
       </div>
       @if (!editingRarity.revealSound) {
-        <small>Automatique · Fanfare pour les deux niveaux les plus rares. Écouter joue le premier extrait.</small>
+        <small>Automatique · {{ automaticSound(editingRarity) }}. Le son suit le rang.</small>
       }
     </div>
 

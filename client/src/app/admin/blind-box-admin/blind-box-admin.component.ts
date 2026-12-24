@@ -39,7 +39,7 @@ import {
   BlindBoxCollection,
   CardEffectType,
 } from '../../model/blind-box.model';
-import { soundChoices } from '../../blindbox/reveal/sound-library';
+import { soundChoices, soundForRank } from '../../blindbox/reveal/sound-library';
 import { SoundService } from '../../service/sound.service';
 import { canCombineEffects, effectChoices, effectLibrary, previewRevealTier, resolveEffects } from '../../blindbox/reveal/effect-library';
 import { RevealFxComponent } from '../../blindbox/reveal/reveal-fx.component';
@@ -100,6 +100,7 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
   itemSearchTerm: string = '';
 
   readonly canCombineEffects = canCombineEffects;
+  readonly soundCount = soundChoices.length;
   readonly soundOptions = [
     {label:'Automatique',value:null},
     {label:'Silence',value:'SILENT'},
@@ -108,6 +109,16 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
 
   soundLabel(id?:string|null): string {
     return this.soundOptions.find(s=>s.value===id)?.label ?? 'Automatique';
+  }
+
+  automaticSound(rank: BlindBoxRarity): string {
+    return this.soundLabel(soundForRank(null, 4, rank.displayOrder));
+  }
+
+  soundButtonLabel(rank: BlindBoxRarity): string {
+    const label = rank.revealSound ? this.soundLabel(rank.revealSound) : this.automaticSound(rank);
+    const name = label.split(' · ').at(-1);
+    return rank.revealSound ? name! : 'Auto · ' + name;
   }
 
   previewSound(step=0): void {
@@ -121,10 +132,13 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
   }
 
   audition(rank: BlindBoxRarity) {
-    if (!this.soundService.playRaritySound(rank.revealSound, 4, true)) {
-      this.messageService.add({ severity:'warn', summary:'Audio indisponible',
-        detail:'Impossible de lire cet extrait sur cet appareil.' });
-    }
+    const key = soundForRank(rank.revealSound, 4, rank.displayOrder);
+    if (!key) return;
+    const unavailable = () => this.messageService.add({
+      severity: 'warn', summary: 'Audio indisponible',
+      detail: 'Impossible de lire cet extrait sur cet appareil.',
+    });
+    if (!this.soundService.playRaritySound(key, 4, true, unavailable)) unavailable();
   }
 
   stopPreview(): void {

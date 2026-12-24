@@ -9,7 +9,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { map, timeout } from 'rxjs';
 import { TenPackComponent } from './ten-pack.component';
-import { soundForRank } from '../reveal/sound-library';
+import { isRankSound, rankClips, soundForRank } from '../reveal/sound-library';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { SharedModule } from '../../shared.module';
@@ -176,6 +176,7 @@ export class PokedexComponent implements OnInit, OnDestroy {
   isTearing = false;
   tearStartX = 0;
   private lastTearTickBucket = 0;
+  private revealImpactTimer?: ReturnType<typeof setTimeout>;
   private unboxingTimers: ReturnType<typeof setTimeout>[] = [];
 
   // --- DETAIL MODAL ---
@@ -260,6 +261,7 @@ export class PokedexComponent implements OnInit, OnDestroy {
 
   toggleQuietMode(): void {
     this.quietMode = !this.quietMode;
+    clearTimeout(this.revealImpactTimer);
     this.soundService.stopRaritySound();
     this.showRevealEffects = false;
     try {
@@ -516,31 +518,40 @@ export class PokedexComponent implements OnInit, OnDestroy {
     if (this.packStage !== 'SUSPENSE' || !result) return;
     this.packStage = 'TURNING';
     this.onCardMouseLeave();
-    this.soundService.playCardFlip(0.1);
+    const rank = result.item.rarity;
+    const box = this.activeKeyToOpen?.blindBox;
+    const collectionId = box?.collection?.id ?? box?.collectionId;
+    const fallback = result.rarityOdds === undefined && collectionId && collectionId === this.selectedCollectionId
+      ? this.cards.map(card => card.rarity) : [];
+    const tier = resolveRevealTier(result.item, fallback, result.rarityOdds);
+    const sound = soundForRank(rank?.revealSound, tier, rank?.displayOrder);
+    const timing = sound && isRankSound(sound) ? rankClips[sound] : null;
+    if (!timing) this.soundService.playCardFlip(0.1);
 
-    // Wait until the front is visible. No rarity cues on the sealed pack or back.
+    // Start the cue when the card is face up, then land the effects on its impact.
     const reveal = () => {
-      const box = this.activeKeyToOpen?.blindBox;
-      const collectionId = box?.collection?.id ?? box?.collectionId;
-      const fallback = result.rarityOdds === undefined && collectionId && collectionId === this.selectedCollectionId
-        ? this.cards.map(card => card.rarity) : [];
-      this.revealTier = resolveRevealTier(result.item, fallback, result.rarityOdds);
+      this.revealTier = tier;
       this.packStage = 'REVEALED';
+      const revealStartedAt = Date.now();
       this.loadPokedex();
       if (this.subtleMotion) return;
-      if (this.revealTier >= 3) {
-        this.revealEffects = resolveEffects(result.item, this.revealTier);
-        this.showRevealEffects = true;
-        this.scheduleTimer(() => this.showRevealEffects = false, durationMs(this.revealTier));
-      }
-      const sound = result.item.rarity?.revealSound;
-      if (soundForRank(sound, this.revealTier)) this.soundService.playRaritySound(sound, this.revealTier);
-      if (this.revealTier >= 4) {
-        if (this.revealTier === 5) this.hapticService.heavy();
-        else this.hapticService.medium();
-      } else {
-        this.hapticService.light();
-      }
+      if (timing) this.soundService.playRaritySound(sound, tier, false, undefined, revealStartedAt);
+      else if (sound) this.soundService.playRaritySound(sound, tier);
+      const impact = () => {
+        if (this.subtleMotion) return;
+        if (tier >= 3) {
+          this.revealEffects = resolveEffects(result.item, tier);
+          this.showRevealEffects = true;
+          this.scheduleTimer(() => this.showRevealEffects = false, durationMs(tier));
+        }
+        if (tier === 5) this.hapticService.heavy();
+        else if (tier === 4) this.hapticService.medium();
+        else this.hapticService.light();
+      };
+      if (timing?.impact) {
+        const delay = Math.max(0, revealStartedAt + timing.impact - Date.now());
+        this.revealImpactTimer = setTimeout(impact, delay);
+      } else impact();
     };
     if (this.subtleMotion) reveal();
     else this.scheduleTimer(reveal, 240);
@@ -694,6 +705,10 @@ export class PokedexComponent implements OnInit, OnDestroy {
         }
         const inventory = this.userKeys.find(entry => entry.key.id === this.activeKeyToOpen?.id);
         if (inventory) inventory.quantity = results[0].remainingKeys;
+        if (!batch && !this.subtleMotion) {
+          const rank = results[0].item.rarity;
+          this.soundService.prepareRaritySound(soundForRank(rank?.revealSound, 1, rank?.displayOrder));
+        }
         const remainingSlideMs = this.subtleMotion ? 0 : Math.max(0, 480 - (Date.now() - startedAt));
         this.scheduleTimer(() => {
           if (batch) {
@@ -729,6 +744,7 @@ export class PokedexComponent implements OnInit, OnDestroy {
   }
 
   private clearUnboxingTimers(): void {
+    clearTimeout(this.revealImpactTimer);
     for (const id of this.unboxingTimers) {
       clearTimeout(id);
     }

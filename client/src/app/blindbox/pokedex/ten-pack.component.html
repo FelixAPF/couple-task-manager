@@ -21,7 +21,7 @@
             <strong>{{ card.item.name }}</strong>
             <small [class.fresh]="card.isNew">{{ card.isNew ? 'Nouvelle carte' : 'Doublon · ×' + card.result.count }}</small>
           </div>
-          @if (card.effects.length && !quiet) {
+          @if (showEffects() && card.effects.length && !quiet) {
             <app-reveal-fx [tier]="card.tier" [effects]="card.effects" [replay]="replay()"
               [accent]="card.item.rarity?.borderColor || '#efc579'" [preview]="true" />
           }

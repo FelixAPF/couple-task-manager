@@ -204,8 +204,11 @@ it('unlocks the editor if the server never confirms the save', () => {
 it('auditions sounds in the rarity draft and verifies the saved ID', () => {
   const { admin, api, sound } = setupAdmin();
   admin.openEditRarity(rarity);
+  admin.previewSound();
+  expect(sound.playRaritySound).toHaveBeenCalledWith('RANK_1', 4, true, expect.any(Function));
+  expect(admin.editingRarity.revealSound).toBeUndefined();
   admin.previewSound(1);
-  expect(sound.playRaritySound).toHaveBeenCalledWith('GLASS', 4, true);
+  expect(admin.editingRarity.revealSound).toBe('RANK_1');
   expect(api.saveRarity).not.toHaveBeenCalled();
   expect(rarity.revealSound).toBeUndefined();
   admin.previewSound(-1);

@@ -93,6 +93,17 @@
 
     <button
       type="button"
+      (click)="openReleasesTab()"
+      class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer border-0"
+      [ngClass]="activeTab === 'releases'
+        ? 'bg-orange-500 text-white shadow-sm'
+        : 'bg-transparent text-surface-600 dark:text-surface-300 hover:bg-surface-100 dark:hover:bg-surface-800'">
+      <i class="pi pi-megaphone"></i>
+      <span>Nouveautés</span>
+    </button>
+
+    <button
+      type="button"
       (click)="openLogsTab()"
       class="flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all cursor-pointer border-0"
       [ngClass]="activeTab === 'logs'
@@ -715,6 +726,349 @@
             </tr>
           </ng-template>
         </p-table>
+      </div>
+    </div>
+  }
+
+  <!-- TAB 4.5: RELEASE NOTES PUBLISHER ("NOUVEAUTÉS") -->
+  @if (activeTab === 'releases') {
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- Editor Form -->
+      <div class="lg:col-span-7 bg-white dark:bg-surface-900 border border-surface-200 dark:border-surface-800 rounded-3xl p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <span class="w-10 h-10 rounded-2xl bg-orange-500/10 text-orange-500 flex items-center justify-center shrink-0">
+              <i class="pi pi-megaphone text-lg"></i>
+            </span>
+            <div>
+              <h2 class="text-lg font-bold text-surface-900 dark:text-surface-50 m-0">
+                Publier une nouveauté (Popup Kyuubi)
+              </h2>
+              <p class="text-xs text-surface-500 dark:text-surface-400 m-0">
+                Diffusez une capture et un résumé à tous les utilisateurs (Web, iOS, Android) sans redéployer l’app
+              </p>
+            </div>
+          </div>
+
+          <span
+            class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold shrink-0"
+            [ngClass]="releaseUsingServerOverride
+              ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+              : 'bg-surface-100 text-surface-600 dark:bg-surface-800 dark:text-surface-300'">
+            <span
+              class="w-2 h-2 rounded-full"
+              [ngClass]="releaseUsingServerOverride ? 'bg-emerald-500' : 'bg-surface-400'">
+            </span>
+            {{ releaseUsingServerOverride ? 'Override serveur actif' : 'JSON intégré' }}
+          </span>
+        </div>
+
+        @if (offlineState.isOffline()) {
+          <div class="flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-200 text-xs font-medium">
+            <i class="pi pi-cloud"></i>
+            <span>Mode hors ligne : reconnectez-vous pour publier ou supprimer une note serveur.</span>
+          </div>
+        }
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="release-version" class="block text-xs font-semibold text-surface-600 dark:text-surface-300 mb-1">
+              Version *
+            </label>
+            <input
+              id="release-version"
+              type="text"
+              pInputText
+              [(ngModel)]="releaseForm.version"
+              maxlength="32"
+              placeholder="Ex : 3.65"
+              class="w-full" />
+          </div>
+          <div>
+            <label for="release-date" class="block text-xs font-semibold text-surface-600 dark:text-surface-300 mb-1">
+              Date
+            </label>
+            <input
+              id="release-date"
+              type="date"
+              pInputText
+              [(ngModel)]="releaseForm.date"
+              class="w-full" />
+          </div>
+        </div>
+
+        <div>
+          <label for="release-title" class="block text-xs font-semibold text-surface-600 dark:text-surface-300 mb-1">
+            Titre *
+          </label>
+          <input
+            id="release-title"
+            type="text"
+            pInputText
+            [(ngModel)]="releaseForm.title"
+            maxlength="160"
+            placeholder="Ex : Nouveautés de la Forge & Stats !"
+            class="w-full" />
+        </div>
+
+        <div>
+          <label for="release-summary" class="block text-xs font-semibold text-surface-600 dark:text-surface-300 mb-1">
+            Résumé court
+          </label>
+          <textarea
+            id="release-summary"
+            pTextarea
+            [(ngModel)]="releaseForm.summary"
+            rows="2"
+            maxlength="1000"
+            placeholder="Une phrase décrivant la mise à jour..."
+            class="w-full">
+          </textarea>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1">
+            <label for="release-highlights" class="block text-xs font-semibold text-surface-600 dark:text-surface-300">
+              Points forts (1 par ligne, max 10)
+            </label>
+            <span class="text-[11px] font-semibold text-surface-400">
+              {{ previewHighlights.length }} / 10
+            </span>
+          </div>
+          <textarea
+            id="release-highlights"
+            pTextarea
+            [(ngModel)]="releaseForm.highlightsText"
+            rows="4"
+            placeholder="Nouveau bouton Forger Tout dans le Pokédex&#10;Graphiques de tendance des repas&#10;Corrections et améliorations"
+            class="w-full">
+          </textarea>
+        </div>
+
+        <!-- Screenshot Upload & Compression -->
+        <div class="space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="block text-xs font-semibold text-surface-600 dark:text-surface-300">
+              Capture d’écran (compressée auto en JPEG max 1280px)
+            </label>
+            @if (releaseImageSizeKb !== null) {
+              <span class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                ~{{ releaseImageSizeKb }} Ko
+              </span>
+            }
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <label
+              class="inline-flex items-center gap-2 px-4 py-2 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-800/60 cursor-pointer transition-colors">
+              <i [class]="processingReleaseImage ? 'pi pi-spin pi-spinner' : 'pi pi-upload'"></i>
+              <span>{{ processingReleaseImage ? 'Compression...' : 'Choisir une image' }}</span>
+              <input
+                type="file"
+                accept="image/png,image/jpeg,image/webp"
+                class="hidden"
+                [disabled]="processingReleaseImage"
+                (change)="onReleaseImageSelected($event)" />
+            </label>
+
+            @if (releaseForm.imageUrl) {
+              <p-button
+                label="Retirer l’image"
+                icon="pi pi-trash"
+                size="small"
+                severity="danger"
+                [text]="true"
+                [rounded]="true"
+                (click)="removeReleaseImage()">
+              </p-button>
+            }
+          </div>
+
+          @if (releaseImageError) {
+            <p class="text-xs text-rose-600 dark:text-rose-400 m-0">{{ releaseImageError }}</p>
+          }
+          <p class="text-[11px] text-surface-400 m-0">
+            Astuce : utilisez des données fictives dans la capture, visible par tous les foyers.
+          </p>
+        </div>
+
+        <!-- Optional CTA -->
+        <div class="pt-2 border-t border-surface-100 dark:border-surface-800 space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="release-cta-label" class="block text-xs font-semibold text-surface-600 dark:text-surface-300 mb-1">
+                Libellé du bouton (optionnel)
+              </label>
+              <input
+                id="release-cta-label"
+                type="text"
+                pInputText
+                [(ngModel)]="releaseForm.ctaLabel"
+                maxlength="80"
+                placeholder="Ex : Découvrir"
+                class="w-full" />
+            </div>
+            <div>
+              <label for="release-cta-route" class="block text-xs font-semibold text-surface-600 dark:text-surface-300 mb-1">
+                Route interne (optionnel)
+              </label>
+              <input
+                id="release-cta-route"
+                type="text"
+                pInputText
+                [(ngModel)]="releaseForm.ctaRoute"
+                maxlength="120"
+                placeholder="Ex : /pokedex"
+                class="w-full font-mono text-sm" />
+            </div>
+          </div>
+
+          @if (isReleaseRouteInvalid) {
+            <p class="text-xs text-rose-600 dark:text-rose-400 m-0">
+              La route doit être un chemin interne commençant par « / » (ex : /pokedex).
+            </p>
+          }
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] text-surface-400 mr-1">Raccourcis :</span>
+            @for (preset of releaseRoutePresets; track preset.route) {
+              <button
+                type="button"
+                (click)="applyReleaseRoutePreset(preset.route)"
+                class="px-2.5 py-1 rounded-full text-[11px] font-semibold border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-800 text-surface-600 dark:text-surface-300 hover:bg-indigo-50 hover:text-indigo-700 dark:hover:bg-indigo-950/60 dark:hover:text-indigo-300 cursor-pointer transition-colors">
+                {{ preset.label }}
+              </button>
+            }
+          </div>
+        </div>
+
+        <!-- Actions -->
+        <div class="flex flex-wrap items-center gap-2.5 pt-3 border-t border-surface-100 dark:border-surface-800">
+          <p-button
+            label="Publier maintenant"
+            icon="pi pi-send"
+            [rounded]="true"
+            [loading]="savingReleaseNotes"
+            [disabled]="!isReleaseFormValid || offlineState.isOffline()"
+            styleClass="font-bold !bg-orange-500 !border-orange-500 hover:!bg-orange-600"
+            (click)="saveReleaseNotes()">
+          </p-button>
+          <p-button
+            label="Charger JSON"
+            icon="pi pi-file-import"
+            [outlined]="true"
+            [rounded]="true"
+            severity="secondary"
+            [loading]="loadingReleaseNotes"
+            (click)="loadBundledReleaseNotesJson()">
+          </p-button>
+          @if (releaseUsingServerOverride) {
+            <p-button
+              label="Revenir au JSON"
+              icon="pi pi-undo"
+              [text]="true"
+              [rounded]="true"
+              severity="warn"
+              [loading]="clearingReleaseNotes"
+              [disabled]="offlineState.isOffline()"
+              (click)="confirmClearReleaseNotes()">
+            </p-button>
+          }
+        </div>
+      </div>
+
+      <!-- Live Tesla-style Kyuubi Card Preview -->
+      <div class="lg:col-span-5 lg:sticky lg:top-24 space-y-2.5">
+        <div class="flex items-center justify-between px-1">
+          <span class="text-xs font-extrabold uppercase tracking-wider text-surface-500 dark:text-surface-400">
+            Aperçu en direct
+          </span>
+          <span class="text-[11px] text-surface-400">
+            Style popup utilisateur
+          </span>
+        </div>
+
+        <div class="w-full max-w-md mx-auto rounded-3xl overflow-hidden shadow-xl bg-white dark:bg-surface-900 border border-surface-200/80 dark:border-surface-800">
+          @if (previewReleaseNotes.imageUrl) {
+            <div class="relative w-full aspect-[16/9] bg-surface-950 overflow-hidden">
+              <img
+                [src]="previewReleaseNotes.imageUrl"
+                [alt]="'Aperçu v' + (previewReleaseNotes.version || 'X.XX')"
+                class="w-full h-full object-cover" />
+              <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent pointer-events-none"></div>
+
+              <span class="absolute top-3 left-3 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black tracking-wide bg-orange-500 text-white shadow-lg">
+                <i class="pi pi-sparkles text-[10px]"></i>
+                v{{ previewReleaseNotes.version || '?.??' }}
+              </span>
+
+              <div class="absolute bottom-3 left-3.5 flex items-center gap-2.5 pr-3">
+                <div class="w-11 h-11 rounded-2xl bg-white dark:bg-surface-900 border-2 border-orange-300 dark:border-orange-500/60 shadow-lg overflow-hidden p-0.5 shrink-0">
+                  <img src="assets/kyuubi.png" alt="Kyuubi" class="w-full h-full object-cover rounded-[12px]" />
+                </div>
+                <div class="text-left text-white drop-shadow min-w-0">
+                  <span class="block text-[10px] font-extrabold uppercase tracking-widest text-orange-300">
+                    Nouveautés
+                  </span>
+                  <span class="block text-sm font-black leading-tight truncate">
+                    {{ previewReleaseNotes.title || 'Titre de la mise à jour' }}
+                  </span>
+                </div>
+              </div>
+            </div>
+          } @else {
+            <div class="pt-6 px-5 text-center bg-surface-50/70 dark:bg-surface-800/30 pb-4 border-b border-surface-100 dark:border-surface-800">
+              <div class="mx-auto mb-2.5 w-20 h-20 rounded-full flex items-center justify-center bg-white dark:bg-surface-800 border-4 border-orange-100 dark:border-orange-500/30 shadow-md">
+                <img src="assets/kyuubi.png" alt="Kyuubi" class="w-full h-full object-cover p-1 rounded-full" />
+              </div>
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300">
+                v{{ previewReleaseNotes.version || '?.??' }}
+              </span>
+            </div>
+          }
+
+          <div class="p-5 space-y-3.5">
+            <div class="text-left">
+              <div class="flex items-center justify-between gap-2">
+                <h3 class="text-base sm:text-lg font-black text-surface-900 dark:text-surface-50 m-0">
+                  {{ previewReleaseNotes.title || 'Titre de la mise à jour' }}
+                </h3>
+                @if (previewReleaseNotes.date) {
+                  <span class="text-[11px] font-semibold text-surface-400 shrink-0">{{ previewReleaseNotes.date }}</span>
+                }
+              </div>
+              @if (previewReleaseNotes.summary) {
+                <p class="text-surface-600 dark:text-surface-300 text-xs sm:text-sm mt-1.5 mb-0 leading-relaxed">
+                  {{ previewReleaseNotes.summary }}
+                </p>
+              }
+            </div>
+
+            @if (previewHighlights.length) {
+              <ul class="list-none p-3 m-0 rounded-2xl bg-surface-50 dark:bg-surface-800/70 border border-surface-200/70 dark:border-surface-700/70 space-y-2 text-left">
+                @for (item of previewHighlights; track $index) {
+                  <li class="flex items-start gap-2 text-xs sm:text-sm text-surface-700 dark:text-surface-200 leading-snug">
+                    <span class="mt-1.5 w-2 h-2 rounded-full bg-orange-500 shrink-0"></span>
+                    <span>{{ item }}</span>
+                  </li>
+                }
+              </ul>
+            }
+
+            <div class="flex flex-col sm:flex-row gap-2 pt-1">
+              @if (previewReleaseNotes.ctaRoute) {
+                <span class="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold border border-surface-300 dark:border-surface-600 text-surface-700 dark:text-surface-200">
+                  {{ previewReleaseNotes.ctaLabel || 'Découvrir' }}
+                  <i class="pi pi-arrow-right text-[10px]"></i>
+                </span>
+              }
+              <span class="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-full text-xs font-bold bg-orange-500 text-white">
+                <i class="pi pi-check text-[10px]"></i>
+                Compris !
+              </span>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   }

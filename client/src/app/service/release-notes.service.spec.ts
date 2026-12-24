@@ -9,7 +9,7 @@ import {
   ReleaseNotesService,
 } from './release-notes.service';
 
-function setup(response: 'ok' | 'fail' = 'ok') {
+function setup(serverMode: 'ok' | 'empty' | 'fail', jsonMode: 'ok' | 'fail' = 'ok') {
   const map = new Map<string, string>();
   vi.stubGlobal('localStorage', {
     getItem: (k: string) => map.get(k) ?? null,
@@ -25,19 +25,34 @@ function setup(response: 'ok' | 'fail' = 'ok') {
     },
   });
 
-  const sample: ReleaseNotes = {
+  const serverNotes: ReleaseNotes = {
+    version: '3.65',
+    date: '2026-12-25',
+    title: 'Depuis admin',
+    summary: 'Publié à chaud',
+    imageUrl: 'data:image/jpeg;base64,/9j/',
+    highlights: ['Admin 1'],
+  };
+  const bundledNotes: ReleaseNotes = {
     version: '3.64',
     date: '2026-12-24',
-    title: 'Nouveautés',
-    summary: 'Résumé',
+    title: 'Nouveautés JSON',
+    summary: 'Bundled',
     imageUrl: 'releases/v3.64.jpg',
-    highlights: ['Point 1', 'Point 2'],
+    highlights: ['Point 1'],
   };
 
   const http = {
-    get: vi.fn(() =>
-      response === 'ok' ? of(sample) : throwError(() => ({ status: 0 }))
-    ),
+    get: vi.fn((url: string) => {
+      if (url.includes('release-notes/latest')) {
+        if (serverMode === 'ok') return of(serverNotes);
+        if (serverMode === 'empty') return of(null);
+        return throwError(() => ({ status: 0 }));
+      }
+      return jsonMode === 'ok'
+        ? of(bundledNotes)
+        : throwError(() => ({ status: 0 }));
+    }),
   };
 
   const injector = Injector.create({
@@ -50,7 +65,7 @@ function setup(response: 'ok' | 'fail' = 'ok') {
   const service = runInInjectionContext(injector, () =>
     injector.get(ReleaseNotesService)
   );
-  return { service, map, sample, http };
+  return { service, map, serverNotes, bundledNotes, http };
 }
 
 describe('ReleaseNotesService', () => {
@@ -58,22 +73,34 @@ describe('ReleaseNotesService', () => {
     vi.unstubAllGlobals();
   });
 
-  it('fetches latest notes and shows once until marked seen', async () => {
-    const { service, map, sample, http } = setup('ok');
+  it('prefers backend-published release notes and tracks seen version', async () => {
+    const { service, map, serverNotes, http } = setup('ok');
     const fetched = await firstValueFrom(service.fetchLatest());
 
     expect(http.get).toHaveBeenCalledOnce();
-    expect(fetched).toEqual(sample);
+    expect(fetched).toEqual(serverNotes);
     expect(service.shouldAutoShow(fetched)).toBe(true);
 
-    service.markVersionSeen('3.64');
-    expect(map.get(LAST_SEEN_RELEASE_KEY)).toBe('3.64');
+    service.markVersionSeen('3.65');
+    expect(map.get(LAST_SEEN_RELEASE_KEY)).toBe('3.65');
     expect(service.shouldAutoShow(fetched)).toBe(false);
-    expect(service.shouldAutoShow({ ...sample, version: '3.65' })).toBe(true);
+    expect(service.shouldAutoShow({ ...serverNotes, version: '3.66' })).toBe(true);
   });
 
-  it('fails gracefully when offline', async () => {
-    const { service } = setup('fail');
+  it('falls back to bundled latest.json when backend has none or is offline', async () => {
+    const emptyCtx = setup('empty', 'ok');
+    expect(await firstValueFrom(emptyCtx.service.fetchLatest())).toEqual(
+      emptyCtx.bundledNotes
+    );
+
+    const failCtx = setup('fail', 'ok');
+    expect(await firstValueFrom(failCtx.service.fetchLatest())).toEqual(
+      failCtx.bundledNotes
+    );
+  });
+
+  it('returns null gracefully when both backend and json are unavailable', async () => {
+    const { service } = setup('fail', 'fail');
     const fetched = await firstValueFrom(service.fetchLatest());
     expect(fetched).toBeNull();
     expect(service.shouldAutoShow(fetched)).toBe(false);

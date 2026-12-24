@@ -2,6 +2,7 @@ import { Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable } from 'rxjs';
 import { environment } from '../environment';
+import { ReleaseNotes } from './release-notes.service';
 
 export interface AdminMetricDto {
   householdName: string;
@@ -258,5 +259,17 @@ export class AdminService {
 
   clearServerLogs(): Observable<AdminActionResultDto> {
     return this.http.delete<AdminActionResultDto>(`${this.baseUrl}/logs`);
+  }
+
+  getReleaseNotes(): Observable<ReleaseNotes | null> {
+    return this.http.get<ReleaseNotes | null>(`${this.baseUrl}/release-notes`);
+  }
+
+  publishReleaseNotes(notes: ReleaseNotes): Observable<ReleaseNotes> {
+    return this.http.put<ReleaseNotes>(`${this.baseUrl}/release-notes`, notes);
+  }
+
+  clearReleaseNotes(): Observable<AdminActionResultDto> {
+    return this.http.delete<AdminActionResultDto>(`${this.baseUrl}/release-notes`);
   }
 }

@@ -96,6 +96,29 @@ class FileServiceImplTest {
         assertEquals(2048, saved.getWidth());
     }
 
+    @Test
+    void decodesWebpCatalogImageWithTwelveMonkeysPlugin() throws IOException {
+        // Minimal valid 1x1 lossless WebP (VP8L)
+        byte[] webp = java.util.Base64.getDecoder().decode("UklGRh4AAABXRUJQVlA4TBEAAAAvAAAAAAfQ//73v/+BiOh/AAA=");
+        String name = files.storeCatalogImage(new MockMultipartFile("file", "card.jpg", "image/jpeg", webp));
+        assertTrue(name.endsWith(".jpg") || name.endsWith(".png"));
+        assertTrue(Files.isRegularFile(storage.resolve("catalog").resolve(name)));
+        BufferedImage saved = ImageIO.read(storage.resolve("catalog").resolve(name).toFile());
+        assertNotNull(saved);
+        assertEquals(1, saved.getWidth());
+        assertEquals(1, saved.getHeight());
+    }
+
+    @Test
+    void rejectsInvalidBytesWithDescriptiveBadRequestMessage() {
+        var file = new MockMultipartFile("file", "bad.jpg", "image/jpeg", "not an image".getBytes());
+        var ex = assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> files.storeCatalogImage(file));
+        assertEquals(org.springframework.http.HttpStatus.BAD_REQUEST, ex.getStatusCode());
+        assertNotNull(ex.getReason());
+        assertTrue(ex.getReason().contains("Unsupported image."));
+    }
+
     private static void authenticate(long householdId) {
         var household = new Household();
         household.setId(householdId);

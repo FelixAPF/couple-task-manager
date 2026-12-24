@@ -22,6 +22,10 @@ import {
 } from '../../service/app-log.service';
 import { AuthService } from '../../service/auth.service';
 import {
+  ReleaseNotes,
+  ReleaseNotesService,
+} from '../../service/release-notes.service';
+import {
   API_FAST_TIMEOUT_MS,
   OfflineStateService,
 } from '../../service/offline-state.service';
@@ -36,7 +40,7 @@ import {
   sortAdminUsers,
 } from '../../utils/admin-login.utils';
 
-export type AdminSectionTab = 'overview' | 'households' | 'users' | 'gemini' | 'logs' | 'system';
+export type AdminSectionTab = 'overview' | 'households' | 'users' | 'gemini' | 'releases' | 'logs' | 'system';
 
 interface ModuleToggleOption {
   key: keyof AdminHouseholdModules;
@@ -101,6 +105,28 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   deleteConfirmationInput = '';
   deletingUser = false;
 
+  // Manual Release Notes ("Nouveautés") publisher state
+  releaseForm = this.createEmptyReleaseForm();
+  releaseUsingServerOverride = false;
+  loadingReleaseNotes = false;
+  savingReleaseNotes = false;
+  clearingReleaseNotes = false;
+  processingReleaseImage = false;
+  releaseImageSizeKb: number | null = null;
+  releaseImageError = '';
+  releaseNotesLoadedOnce = false;
+
+  readonly releaseRoutePresets: { label: string; route: string }[] = [
+    { label: 'Accueil', route: '/dashboard' },
+    { label: 'Tâches', route: '/tasks' },
+    { label: 'Repas', route: '/meals' },
+    { label: 'Épicerie', route: '/shopping-list' },
+    { label: 'Pokédex', route: '/pokedex' },
+    { label: 'Nutrition', route: '/food-tracking' },
+    { label: 'Finances', route: '/finance/dashboard' },
+    { label: 'Foyer', route: '/household/manage' },
+  ];
+
   readonly moduleOptions: ModuleToggleOption[] = [
     { key: 'enableTasks', label: 'Tâches', icon: 'pi pi-check-square' },
     { key: 'enableMeal', label: 'Repas & Recettes', icon: 'pi pi-utensils' },
@@ -163,6 +189,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     private adminService: AdminService,
     private authService: AuthService,
     private appLogService: AppLogService,
+    private releaseNotesService: ReleaseNotesService,
     public offlineState: OfflineStateService,
     private messageService: MessageService,
     private confirmationService: ConfirmationService
@@ -247,12 +274,311 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     }
   }
 
+  openReleasesTab(): void {
+    this.activeTab = 'releases';
+    if (!this.releaseNotesLoadedOnce) {
+      this.loadReleaseNotesAdmin();
+    }
+  }
+
   selectTab(tab: AdminSectionTab): void {
     if (tab === 'logs') {
       this.openLogsTab();
       return;
     }
+    if (tab === 'releases') {
+      this.openReleasesTab();
+      return;
+    }
     this.activeTab = tab;
+  }
+
+  private createEmptyReleaseForm() {
+    return {
+      version: '',
+      date: new Date().toISOString().slice(0, 10),
+      title: '',
+      summary: '',
+      highlightsText: '',
+      imageUrl: null as string | null,
+      ctaLabel: '',
+      ctaRoute: '',
+    };
+  }
+
+  loadReleaseNotesAdmin(): void {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      this.releaseNotesLoadedOnce = true;
+      this.loadBundledReleaseNotesJson(true);
+      return;
+    }
+
+    this.loadingReleaseNotes = true;
+    this.adminService
+      .getReleaseNotes()
+      .pipe(timeout(API_FAST_TIMEOUT_MS))
+      .subscribe({
+        next: (notes) => {
+          this.loadingReleaseNotes = false;
+          this.releaseNotesLoadedOnce = true;
+          if (notes?.version && notes.title) {
+            this.releaseUsingServerOverride = true;
+            this.applyReleaseNotesToForm(notes);
+          } else {
+            this.releaseUsingServerOverride = false;
+            this.loadBundledReleaseNotesJson(true);
+          }
+        },
+        error: () => {
+          this.loadingReleaseNotes = false;
+          this.releaseNotesLoadedOnce = true;
+          this.releaseUsingServerOverride = false;
+          this.loadBundledReleaseNotesJson(true);
+          this.messageService.add({
+            severity: 'warn',
+            summary: 'Serveur inaccessible',
+            detail: 'Impossible de charger la note serveur. Chargement du JSON intégré.',
+          });
+        },
+      });
+  }
+
+  loadBundledReleaseNotesJson(silent = false): void {
+    this.releaseNotesService.fetchBundledJson().subscribe((notes) => {
+      if (notes?.version && notes.title) {
+        this.applyReleaseNotesToForm(notes);
+        if (!silent) {
+          this.messageService.add({
+            severity: 'info',
+            summary: 'JSON chargé',
+            detail: `Modèle v${notes.version} chargé depuis le JSON intégré.`,
+          });
+        }
+      } else if (!silent) {
+        this.messageService.add({
+          severity: 'warn',
+          summary: 'Aucun JSON',
+          detail: 'Impossible de lire releases/latest.json.',
+        });
+      }
+    });
+  }
+
+  private applyReleaseNotesToForm(notes: ReleaseNotes): void {
+    this.releaseForm = {
+      version: notes.version || '',
+      date: notes.date || new Date().toISOString().slice(0, 10),
+      title: notes.title || '',
+      summary: notes.summary || '',
+      highlightsText: (notes.highlights || []).join('\n'),
+      imageUrl: notes.imageUrl || null,
+      ctaLabel: notes.ctaLabel || '',
+      ctaRoute: notes.ctaRoute || '',
+    };
+    this.releaseImageError = '';
+    this.updateReleaseImageSize(this.releaseForm.imageUrl);
+  }
+
+  private updateReleaseImageSize(imageUrl: string | null): void {
+    if (imageUrl && imageUrl.startsWith('data:image/')) {
+      const commaIdx = imageUrl.indexOf(',');
+      const b64Len = commaIdx >= 0 ? imageUrl.length - commaIdx - 1 : imageUrl.length;
+      this.releaseImageSizeKb = Math.round((b64Len * 3) / 4 / 1024);
+    } else {
+      this.releaseImageSizeKb = null;
+    }
+  }
+
+  onReleaseImageSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      this.releaseImageError = 'Veuillez sélectionner une image (PNG, JPEG ou WebP).';
+      return;
+    }
+
+    this.processingReleaseImage = true;
+    this.releaseImageError = '';
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          let dataUrl = this.compressImageToJpeg(img, 1280, 0.82);
+          if (dataUrl.length > 2_000_000) {
+            dataUrl = this.compressImageToJpeg(img, 960, 0.68);
+          }
+          if (dataUrl.length > 2_400_000) {
+            this.releaseImageError = 'Image encore trop volumineuse après compression (~1,8 Mo max).';
+            this.processingReleaseImage = false;
+            return;
+          }
+          this.releaseForm.imageUrl = dataUrl;
+          this.updateReleaseImageSize(dataUrl);
+          this.processingReleaseImage = false;
+        } catch {
+          this.releaseImageError = 'Impossible de traiter cette image.';
+          this.processingReleaseImage = false;
+        }
+      };
+      img.onerror = () => {
+        this.releaseImageError = 'Fichier image invalide ou corrompu.';
+        this.processingReleaseImage = false;
+      };
+      img.src = reader.result as string;
+    };
+    reader.onerror = () => {
+      this.releaseImageError = 'Erreur lors de la lecture du fichier.';
+      this.processingReleaseImage = false;
+    };
+    reader.readAsDataURL(file);
+  }
+
+  private compressImageToJpeg(
+    img: HTMLImageElement,
+    maxWidth: number,
+    quality: number
+  ): string {
+    const scale = img.naturalWidth > maxWidth ? maxWidth / img.naturalWidth : 1;
+    const width = Math.max(1, Math.round(img.naturalWidth * scale));
+    const height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      throw new Error('Canvas 2D context unavailable');
+    }
+    ctx.fillStyle = '#090d16';
+    ctx.fillRect(0, 0, width, height);
+    ctx.drawImage(img, 0, 0, width, height);
+    return canvas.toDataURL('image/jpeg', quality);
+  }
+
+  removeReleaseImage(): void {
+    this.releaseForm.imageUrl = null;
+    this.releaseImageSizeKb = null;
+    this.releaseImageError = '';
+  }
+
+  applyReleaseRoutePreset(route: string): void {
+    this.releaseForm.ctaRoute = route;
+  }
+
+  get previewHighlights(): string[] {
+    return (this.releaseForm.highlightsText || '')
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0)
+      .slice(0, 10);
+  }
+
+  get previewReleaseNotes(): ReleaseNotes {
+    return {
+      version: this.releaseForm.version.trim(),
+      date: this.releaseForm.date.trim() || undefined,
+      title: this.releaseForm.title.trim(),
+      summary: this.releaseForm.summary.trim() || undefined,
+      imageUrl: this.releaseForm.imageUrl?.trim() || null,
+      ctaLabel: this.releaseForm.ctaLabel.trim() || null,
+      ctaRoute: this.releaseForm.ctaRoute.trim() || null,
+      highlights: this.previewHighlights,
+    };
+  }
+
+  get isReleaseRouteInvalid(): boolean {
+    const route = this.releaseForm.ctaRoute.trim();
+    return Boolean(route && (!route.startsWith('/') || route.startsWith('//')));
+  }
+
+  get isReleaseFormValid(): boolean {
+    return (
+      this.releaseForm.version.trim().length > 0 &&
+      this.releaseForm.title.trim().length > 0 &&
+      !this.isReleaseRouteInvalid &&
+      !this.processingReleaseImage
+    );
+  }
+
+  saveReleaseNotes(): void {
+    if (!this.isReleaseFormValid || this.savingReleaseNotes) {
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Champs requis',
+        detail: 'Indiquez au moins la version, le titre et une route interne valide (/...).',
+      });
+      return;
+    }
+
+    const payload = this.previewReleaseNotes;
+    this.savingReleaseNotes = true;
+    this.adminService.publishReleaseNotes(payload).subscribe({
+      next: (saved) => {
+        this.savingReleaseNotes = false;
+        this.releaseUsingServerOverride = true;
+        this.applyReleaseNotesToForm(saved);
+        this.releaseNotesService.latestNotes.set(saved);
+        this.messageService.add({
+          severity: 'success',
+          summary: 'Nouveautés publiées',
+          detail: `La version v${saved.version} sera affichée à tous les utilisateurs.`,
+        });
+      },
+      error: (err) => {
+        this.savingReleaseNotes = false;
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Publication refusée',
+          detail:
+            err?.error?.message ||
+            'Impossible de publier ces notes de version.',
+        });
+      },
+    });
+  }
+
+  confirmClearReleaseNotes(): void {
+    this.confirmationService.confirm({
+      header: 'Revenir au JSON intégré ?',
+      message:
+        'Cela supprimera la version publiée manuellement sur le serveur. L’application affichera à nouveau le fichier releases/latest.json intégré.',
+      icon: 'pi pi-exclamation-triangle',
+      acceptLabel: 'Revenir au JSON',
+      rejectLabel: 'Annuler',
+      acceptButtonStyleClass: 'p-button-warning',
+      accept: () => {
+        this.clearingReleaseNotes = true;
+        this.adminService.clearReleaseNotes().subscribe({
+          next: () => {
+            this.clearingReleaseNotes = false;
+            this.releaseUsingServerOverride = false;
+            this.releaseNotesService.fetchBundledJson().subscribe((fallback) => {
+              this.releaseNotesService.latestNotes.set(fallback);
+              if (fallback?.version && fallback.title) {
+                this.applyReleaseNotesToForm(fallback);
+              }
+            });
+            this.messageService.add({
+              severity: 'success',
+              summary: 'Override supprimé',
+              detail: 'Retour au fichier releases/latest.json intégré.',
+            });
+          },
+          error: () => {
+            this.clearingReleaseNotes = false;
+            this.messageService.add({
+              severity: 'error',
+              summary: 'Erreur',
+              detail: 'Impossible de supprimer la note serveur.',
+            });
+          },
+        });
+      },
+    });
   }
 
   refreshServerLogs(silent = false): void {

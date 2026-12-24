@@ -585,7 +585,9 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
   }
 
   onUploadCollectionBanner(event: Event): void {
-    const file = (event.target as HTMLInputElement).files?.[0];
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
     if (!file) return;
 
     this.isUploadingImage = true;
@@ -599,12 +601,12 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
           detail: 'Image prête.',
         });
       },
-      error: () => {
+      error: (err: HttpErrorResponse) => {
         this.isUploadingImage = false;
         this.messageService.add({
           severity: 'error',
           summary: 'Erreur',
-          detail: 'Échec du téléversement.',
+          detail: err?.error?.message || 'Échec du téléversement.',
         });
       },
     });
@@ -731,7 +733,9 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
   }
 
   onUploadItemArtwork(event: Event): void {
-    const file = (event.target as HTMLInputElement).files?.[0];
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
     if (!file) return;
 
     this.isUploadingImage = true;
@@ -745,12 +749,12 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
           detail: 'Image prête.',
         });
       },
-      error: () => {
+      error: (err: HttpErrorResponse) => {
         this.isUploadingImage = false;
         this.messageService.add({
           severity: 'error',
           summary: 'Erreur',
-          detail: 'Échec du téléversement.',
+          detail: err?.error?.message || 'Échec du téléversement.',
         });
       },
     });

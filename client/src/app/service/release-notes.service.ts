@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { Subject, catchError, of, timeout } from 'rxjs';
+import { Subject, catchError, of, switchMap, timeout } from 'rxjs';
+import { environment } from '../environment';
 import { API_FAST_TIMEOUT_MS } from './offline-state.service';
 
 export interface ReleaseNotes {
@@ -21,12 +22,26 @@ export const LAST_SEEN_RELEASE_KEY = 'lastSeenReleaseVersion';
 })
 export class ReleaseNotesService {
   private readonly http = inject(HttpClient);
+  private readonly apiUrl = `${environment.apiUrl}release-notes/latest`;
   private readonly openRequestSubject = new Subject<void>();
   readonly openRequest$ = this.openRequestSubject.asObservable();
 
   readonly latestNotes = signal<ReleaseNotes | null>(null);
 
   fetchLatest() {
+    return this.http.get<ReleaseNotes | null>(this.apiUrl).pipe(
+      timeout(API_FAST_TIMEOUT_MS),
+      catchError(() => of(null)),
+      switchMap((serverNotes) => {
+        if (serverNotes?.version && serverNotes.title) {
+          return of(serverNotes);
+        }
+        return this.fetchBundledJson();
+      })
+    );
+  }
+
+  fetchBundledJson() {
     const url = `releases/latest.json?t=${Date.now()}`;
     return this.http.get<ReleaseNotes>(url).pipe(
       timeout(API_FAST_TIMEOUT_MS),

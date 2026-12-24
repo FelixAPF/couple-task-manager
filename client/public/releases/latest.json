@@ -1,14 +1,13 @@
 {
-  "version": "3.64",
+  "version": "3.65",
   "date": "2026-12-24",
-  "title": "Nouveautés façon Tesla & Forge des Ombres",
-  "summary": "Découvrez désormais un aperçu visuel des nouveautés avec Kyuubi à chaque mise à jour, ainsi que la nouvelle Forge des Ombres.",
-  "imageUrl": "releases/v3.64.jpg",
-  "ctaLabel": "Ouvrir le Pokédex",
-  "ctaRoute": "/pokedex",
+  "title": "Publication des nouveautés & images WebP/AVIF",
+  "summary": "Un nouvel onglet admin permet de publier des notes de version avec capture d'écran sans redéployer l'app, et l'import d'images supporte désormais WebP, AVIF et les JPEG spéciaux.",
+  "imageUrl": "releases/v3.65.jpg",
   "highlights": [
-    "Popup Kyuubi façon Tesla avec version, capture d'écran et résumé sur web, iOS et Android",
-    "Forge des Ombres entièrement repensée avec autel de 3 emplacements et bouton Forger Tout",
-    "Courbes de tendance hebdomadaire, mensuelle et annuelle pour les repas du foyer"
+    "Nouvel onglet Nouveautés dans le tableau de bord Admin avec aperçu en direct du popup Kyuubi",
+    "Compression automatique des captures côté navigateur et retour au JSON intégré en un clic",
+    "Support complet des images WebP, AVIF/HEIC et JPEG CMYK lors du téléversement",
+    "Messages d'erreur plus clairs et journalisation détaillée côté serveur"
   ]
 }

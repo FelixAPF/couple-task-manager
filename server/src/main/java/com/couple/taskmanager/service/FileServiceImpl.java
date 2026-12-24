@@ -5,6 +5,8 @@ import com.couple.taskmanager.exception.StorageFileNotFoundException;
 import com.couple.taskmanager.model.CTMUser;
 import com.couple.taskmanager.model.StorageProperties;
 import jakarta.persistence.EntityManager;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.io.FileSystemResource;
@@ -41,6 +43,7 @@ import java.util.UUID;
 
 @Service
 public class FileServiceImpl implements IFileService, ApplicationRunner {
+    private static final Logger log = LoggerFactory.getLogger(FileServiceImpl.class);
     private static final long MAX_BYTES = 25L * 1024 * 1024;
     private static final long MAX_STORED_BYTES = 10L * 1024 * 1024;
     private static final long MAX_PIXELS = 100_000_000L;
@@ -177,13 +180,37 @@ public class FileServiceImpl implements IFileService, ApplicationRunner {
         if (file.isEmpty() || file.getSize() > MAX_BYTES) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Image must be between 1 byte and 25 MiB.");
         }
+        byte[] bytes;
         try {
-            return storeImage(file.getBytes(), scope);
+            bytes = file.getBytes();
+        } catch (IOException e) {
+            throw new StorageException("Could not read uploaded image.", e);
+        }
+        try {
+            return storeImage(bytes, scope);
         } catch (IllegalArgumentException e) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid or unsupported image.", e);
+            log.warn("Rejected image upload (scope={}, contentType={}, size={}, header={}): {}",
+                    scope, file.getContentType(), bytes.length, headerHex(bytes), e.getMessage());
+            String reason = e.getMessage() != null && !e.getMessage().isBlank()
+                    ? e.getMessage()
+                    : "Invalid or unsupported image.";
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid or unsupported image: " + reason, e);
         } catch (IOException e) {
             throw new StorageException("Could not write image.", e);
         }
+    }
+
+    private static String headerHex(byte[] data) {
+        if (data == null || data.length == 0) {
+            return "";
+        }
+        int len = Math.min(12, data.length);
+        StringBuilder sb = new StringBuilder(len * 3);
+        for (int i = 0; i < len; i++) {
+            if (i > 0) sb.append(' ');
+            sb.append(String.format("%02X", data[i]));
+        }
+        return sb.toString();
     }
 
     @Override

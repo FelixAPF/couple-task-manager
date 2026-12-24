@@ -2,10 +2,12 @@ package com.couple.taskmanager.controller;
 
 import com.couple.taskmanager.model.CTMUser;
 import com.couple.taskmanager.model.dto.AdminMetricDto;
+import com.couple.taskmanager.model.dto.ReleaseNotesDto;
 import com.couple.taskmanager.model.dto.admin.*;
 import com.couple.taskmanager.service.AdminService;
 import com.couple.taskmanager.service.BlindBoxService;
 import com.couple.taskmanager.service.GeminiUsageService;
+import com.couple.taskmanager.service.ReleaseNotesService;
 import com.couple.taskmanager.service.ServerLogBufferService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -23,16 +25,37 @@ public class AdminController {
     private final BlindBoxService blindBoxService;
     private final GeminiUsageService geminiUsageService;
     private final ServerLogBufferService serverLogBufferService;
+    private final ReleaseNotesService releaseNotesService;
 
     public AdminController(
             AdminService adminService,
             BlindBoxService blindBoxService,
             GeminiUsageService geminiUsageService,
-            ServerLogBufferService serverLogBufferService) {
+            ServerLogBufferService serverLogBufferService,
+            ReleaseNotesService releaseNotesService) {
         this.adminService = adminService;
         this.blindBoxService = blindBoxService;
         this.geminiUsageService = geminiUsageService;
         this.serverLogBufferService = serverLogBufferService;
+        this.releaseNotesService = releaseNotesService;
+    }
+
+    @GetMapping("/release-notes")
+    public ResponseEntity<ReleaseNotesDto> getReleaseNotes() {
+        return releaseNotesService.getLatest()
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.noContent().build());
+    }
+
+    @PutMapping("/release-notes")
+    public ResponseEntity<ReleaseNotesDto> publishReleaseNotes(@RequestBody ReleaseNotesDto request) {
+        return ResponseEntity.ok(releaseNotesService.publish(request));
+    }
+
+    @DeleteMapping("/release-notes")
+    public ResponseEntity<AdminActionResultDto> clearReleaseNotes() {
+        releaseNotesService.clear();
+        return ResponseEntity.ok(new AdminActionResultDto("Release notes cleared", 1));
     }
 
     @GetMapping("/logs")

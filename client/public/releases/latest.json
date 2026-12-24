@@ -1,0 +1,14 @@
+{
+  "version": "3.64",
+  "date": "2026-12-24",
+  "title": "Nouveautés façon Tesla & Forge des Ombres",
+  "summary": "Découvrez désormais un aperçu visuel des nouveautés avec Kyuubi à chaque mise à jour, ainsi que la nouvelle Forge des Ombres.",
+  "imageUrl": "releases/v3.64.jpg",
+  "ctaLabel": "Ouvrir le Pokédex",
+  "ctaRoute": "/pokedex",
+  "highlights": [
+    "Popup Kyuubi façon Tesla avec version, capture d'écran et résumé sur web, iOS et Android",
+    "Forge des Ombres entièrement repensée avec autel de 3 emplacements et bouton Forger Tout",
+    "Courbes de tendance hebdomadaire, mensuelle et annuelle pour les repas du foyer"
+  ]
+}

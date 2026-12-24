@@ -44,71 +44,204 @@
   <p-dialog
     [(visible)]="showUpdateDialog"
     [modal]="true"
+    [dismissableMask]="true"
     [draggable]="false"
     [resizable]="false"
     [closable]="false"
     [showHeader]="false"
-    styleClass="w-[90%] max-w-sm rounded-3xl overflow-hidden shadow-2xl bg-white dark:bg-surface-900"
-    [maskStyle]="{'backdrop-filter': 'blur(6px)', 'background-color': 'rgba(0,0,0,0.45)'}">
+    styleClass="w-[94%] max-w-md rounded-3xl overflow-hidden shadow-2xl bg-white dark:bg-surface-900 border border-surface-200/70 dark:border-surface-800"
+    contentStyleClass="!p-0"
+    [maskStyle]="{'backdrop-filter': 'blur(6px)', 'background-color': 'rgba(0,0,0,0.52)'}">
 
-    <div class="relative p-6 text-center">
+    <div class="relative overflow-hidden">
       <button
         type="button"
         (click)="dismissUpdateDialog()"
         aria-label="Fermer"
-        class="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center text-surface-400 hover:text-surface-600 dark:hover:text-surface-200 hover:bg-surface-100 dark:hover:bg-surface-800 transition-colors border-0 bg-transparent cursor-pointer z-10">
-        <i class="pi pi-times text-sm"></i>
+        class="absolute top-3.5 right-3.5 w-8 h-8 rounded-full flex items-center justify-center text-white bg-black/45 hover:bg-black/65 backdrop-blur-md transition-colors border-0 cursor-pointer z-20">
+        <i class="pi pi-times text-xs"></i>
       </button>
 
-      <div class="mx-auto mb-5 w-28 h-28 rounded-full flex items-center justify-center bg-white dark:bg-surface-800 border-4 border-orange-100 dark:border-orange-500/30 shadow-lg relative">
-        <img src="assets/kyuubi.png"
-          alt="Kurama Update"
-          class="w-full h-full object-cover p-1 rounded-full">
-      </div>
+      <!-- Release Screenshot Banner (Tesla-style) -->
+      @if (releaseNotes?.imageUrl) {
+        <div
+          class="relative w-full aspect-[16/9] bg-surface-950 overflow-hidden cursor-zoom-in group"
+          (click)="showReleaseImageZoom = true">
+          <img
+            [src]="releaseNotes!.imageUrl!"
+            [alt]="'Aperçu v' + (otaReadyVersion || releaseNotes?.version)"
+            class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+          <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent pointer-events-none"></div>
 
-      @if (otaReadyVersion) {
-        <h3 class="text-2xl font-black text-surface-900 dark:text-surface-50 mb-2">
-          Mise à jour prête !
-        </h3>
-        <p class="text-surface-600 dark:text-surface-300 text-sm mb-6 leading-relaxed px-2">
-          Kurama a rassemblé assez de Chakra pour la version <strong>v{{ otaReadyVersion }}</strong>. Redémarrez l'application pour l'appliquer !
-        </p>
+          <!-- Floating Version Pill & Zoom Hint -->
+          <span class="absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black tracking-wide bg-orange-500 text-white shadow-lg">
+            <i class="pi pi-sparkles text-[10px]"></i>
+            v{{ otaReadyVersion || releaseNotes?.version }}
+          </span>
+          <span class="absolute bottom-3 right-3 inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-bold bg-black/55 text-white/90 backdrop-blur-md">
+            <i class="pi pi-search-plus text-[10px]"></i>
+            Agrandir
+          </span>
 
-        <p-button
-          pRipple
-          label="Redémarrer l'application"
-          icon="pi pi-refresh"
-          [rounded]="true"
-          [fluid]="true"
-          [loading]="restartingForUpdate"
-          styleClass="font-bold !bg-orange-500 !border-orange-500 hover:!bg-orange-600"
-          (click)="restartToApplyUpdate()">
-        </p-button>
+          <!-- Floating Kyuubi Avatar overlapping banner edge -->
+          <div class="absolute bottom-3 left-4 flex items-center gap-2.5">
+            <div class="w-12 h-12 rounded-2xl bg-white dark:bg-surface-900 border-2 border-orange-300 dark:border-orange-500/60 shadow-lg overflow-hidden p-0.5 shrink-0">
+              <img src="assets/kyuubi.png" alt="Kurama Update" class="w-full h-full object-cover rounded-[12px]" />
+            </div>
+            <div class="text-left text-white drop-shadow">
+              <span class="block text-[10px] font-extrabold uppercase tracking-widest text-orange-300">
+                @if (otaReadyVersion && !isWhatsNewMode) {
+                  Mise à jour prête
+                } @else if (outdatedVersion && !isWhatsNewMode) {
+                  Nouvelle version
+                } @else {
+                  Nouveautés
+                }
+              </span>
+              <span class="block text-sm font-black leading-tight">
+                {{ releaseNotes?.title || 'CoupleTasks' }}
+              </span>
+            </div>
+          </div>
+        </div>
       } @else {
-        <h3 class="text-2xl font-black text-surface-900 dark:text-surface-50 mb-2">
-          Mise à jour disponible !
-        </h3>
-        <p class="text-surface-600 dark:text-surface-300 text-sm mb-6 leading-relaxed px-2">
-          Kurama a accumulé suffisament de Chakra pour une nouvelle version de l'application.
-        </p>
-
-        <p-button
-          pRipple
-          label="Mettre à jour maintenant"
-          icon="pi pi-download"
-          [rounded]="true"
-          [fluid]="true"
-          styleClass="font-bold !bg-orange-500 !border-orange-500 hover:!bg-orange-600"
-          (click)="openAppStore()">
-        </p-button>
+        <div class="pt-7 px-6 text-center">
+          <div class="mx-auto mb-3 w-24 h-24 rounded-full flex items-center justify-center bg-white dark:bg-surface-800 border-4 border-orange-100 dark:border-orange-500/30 shadow-lg">
+            <img src="assets/kyuubi.png" alt="Kurama Update" class="w-full h-full object-cover p-1 rounded-full" />
+          </div>
+          @if (otaReadyVersion || releaseNotes?.version) {
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300">
+              v{{ otaReadyVersion || releaseNotes?.version }}
+            </span>
+          }
+        </div>
       }
 
+      <!-- Content Body -->
+      <div class="p-5 sm:p-6 space-y-4">
+        @if (otaReadyVersion && !isWhatsNewMode) {
+          <div class="text-left">
+            <h3 class="text-xl font-black text-surface-900 dark:text-surface-50 m-0">
+              Mise à jour prête !
+            </h3>
+            <p class="text-surface-600 dark:text-surface-300 text-xs sm:text-sm mt-1 mb-0 leading-relaxed">
+              Kurama a rassemblé assez de Chakra pour <strong>v{{ otaReadyVersion }}</strong>. Redémarrez pour l'appliquer !
+            </p>
+          </div>
+        } @else if (outdatedVersion && !isWhatsNewMode) {
+          <div class="text-left">
+            <h3 class="text-xl font-black text-surface-900 dark:text-surface-50 m-0">
+              Mise à jour disponible !
+            </h3>
+            <p class="text-surface-600 dark:text-surface-300 text-xs sm:text-sm mt-1 mb-0 leading-relaxed">
+              Une nouvelle version de CoupleTasks est disponible sur Google Play.
+            </p>
+          </div>
+        } @else {
+          <div class="text-left">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="text-lg sm:text-xl font-black text-surface-900 dark:text-surface-50 m-0">
+                {{ releaseNotes?.title || 'Nouveautés' }}
+              </h3>
+              @if (releaseNotes?.date) {
+                <span class="text-[11px] font-semibold text-surface-400 shrink-0">{{ releaseNotes?.date }}</span>
+              }
+            </div>
+            @if (releaseNotes?.summary) {
+              <p class="text-surface-600 dark:text-surface-300 text-xs sm:text-sm mt-1.5 mb-0 leading-relaxed">
+                {{ releaseNotes?.summary }}
+              </p>
+            }
+          </div>
+        }
+
+        <!-- Release Highlights List -->
+        @if (releaseNotes?.highlights?.length) {
+          <ul class="list-none p-3.5 m-0 rounded-2xl bg-surface-50 dark:bg-surface-800/70 border border-surface-200/70 dark:border-surface-700/70 space-y-2.5 text-left">
+            @for (item of releaseNotes!.highlights; track item) {
+              <li class="flex items-start gap-2.5 text-xs sm:text-sm text-surface-700 dark:text-surface-200 leading-snug">
+                <span class="mt-1.5 w-2 h-2 rounded-full bg-orange-500 shrink-0"></span>
+                <span>{{ item }}</span>
+              </li>
+            }
+          </ul>
+        }
+
+        <!-- Footer Actions -->
+        <div class="flex flex-col sm:flex-row gap-2 pt-1">
+          @if (otaReadyVersion && !isWhatsNewMode) {
+            <p-button
+              pRipple
+              label="Redémarrer l'application"
+              icon="pi pi-refresh"
+              [rounded]="true"
+              [fluid]="true"
+              [loading]="restartingForUpdate"
+              styleClass="font-bold !bg-orange-500 !border-orange-500 hover:!bg-orange-600"
+              (click)="restartToApplyUpdate()">
+            </p-button>
+          } @else if (outdatedVersion && !isWhatsNewMode) {
+            <p-button
+              pRipple
+              label="Mettre à jour maintenant"
+              icon="pi pi-download"
+              [rounded]="true"
+              [fluid]="true"
+              styleClass="font-bold !bg-orange-500 !border-orange-500 hover:!bg-orange-600"
+              (click)="openAppStore()">
+            </p-button>
+          } @else {
+            @if (releaseNotes?.ctaRoute) {
+              <p-button
+                pRipple
+                [label]="releaseNotes?.ctaLabel || 'Découvrir'"
+                icon="pi pi-arrow-right"
+                iconPos="right"
+                severity="secondary"
+                [outlined]="true"
+                [rounded]="true"
+                [fluid]="true"
+                styleClass="font-bold"
+                (click)="navigateToReleaseCta()">
+              </p-button>
+            }
+            <p-button
+              pRipple
+              label="Compris !"
+              icon="pi pi-check"
+              [rounded]="true"
+              [fluid]="true"
+              styleClass="font-bold !bg-orange-500 !border-orange-500 hover:!bg-orange-600"
+              (click)="dismissUpdateDialog()">
+            </p-button>
+          }
+        </div>
+      </div>
+    </div>
+  </p-dialog>
+
+  <!-- Fullscreen Release Screenshot Zoom -->
+  <p-dialog
+    [(visible)]="showReleaseImageZoom"
+    [modal]="true"
+    [dismissableMask]="true"
+    [showHeader]="false"
+    [style]="{ width: '96vw', maxWidth: '980px', margin: '0' }"
+    contentStyleClass="!p-0 !bg-transparent !overflow-hidden">
+    <div class="relative flex justify-center items-center p-2 rounded-3xl bg-black/90 backdrop-blur-md">
       <button
         type="button"
-        (click)="dismissUpdateDialog()"
-        class="mt-4 text-xs font-semibold text-surface-400 hover:text-surface-600 dark:hover:text-surface-300 transition-colors border-0 bg-transparent cursor-pointer">
-        Fermer
+        (click)="showReleaseImageZoom = false"
+        aria-label="Fermer l'aperçu"
+        class="absolute top-3 right-3 w-9 h-9 rounded-full flex items-center justify-center text-white bg-white/15 hover:bg-white/30 border-0 cursor-pointer z-10">
+        <i class="pi pi-times text-sm"></i>
       </button>
+      @if (releaseNotes?.imageUrl) {
+        <img
+          [src]="releaseNotes!.imageUrl!"
+          alt="Aperçu de la mise à jour"
+          class="max-w-full max-h-[86vh] object-contain rounded-2xl shadow-2xl" />
+      }
     </div>
   </p-dialog>
 

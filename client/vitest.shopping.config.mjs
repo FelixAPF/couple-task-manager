@@ -9,6 +9,7 @@ export default {
       'src/app/service/meal-offline.service.spec.ts',
       'src/app/service/finance-offline.service.spec.ts',
       'src/app/service/app-log.service.spec.ts',
+      'src/app/service/release-notes.service.spec.ts',
       'src/app/blindbox/reveal/effect-library.spec.ts',
       'src/app/blindbox/pokedex/pack-opening.spec.ts',
       'src/app/utils/blindbox-tier.utils.spec.ts',

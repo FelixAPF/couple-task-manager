@@ -51,6 +51,10 @@ import { TaskOfflineService } from './service/task-offline.service';
 import { MealOfflineService } from './service/meal-offline.service';
 import { FinanceService } from './service/finance.service';
 import { FinanceOfflineService } from './service/finance-offline.service';
+import {
+  ReleaseNotes,
+  ReleaseNotesService,
+} from './service/release-notes.service';
 
 @Component({
   selector: 'app-root',
@@ -75,6 +79,9 @@ export class AppComponent implements OnInit, OnDestroy {
   otaReadyVersion: string | null = null;
   restartingForUpdate: boolean = false;
   private dismissedOtaVersion: string | null = null;
+  releaseNotes: ReleaseNotes | null = null;
+  isWhatsNewMode: boolean = false;
+  showReleaseImageZoom: boolean = false;
   showThawDialog: boolean = false;
   pendingThawMeals: Meal[] = [];
   markingThawMealId: number | null = null;
@@ -85,6 +92,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private mealOfflineService = inject(MealOfflineService);
   private financeService = inject(FinanceService);
   private financeOfflineService = inject(FinanceOfflineService);
+  private releaseNotesService = inject(ReleaseNotesService);
 
   private readonly AUTH_ROUTES = ['/login', '/register', '/privacy-policy', '/server-error', '/spotify-callback'];
 
@@ -146,9 +154,53 @@ export class AppComponent implements OnInit, OnDestroy {
 
   public dismissUpdateDialog(): void {
     this.showUpdateDialog = false;
-    if (this.otaReadyVersion) {
+    this.showReleaseImageZoom = false;
+    if (this.otaReadyVersion && !this.isWhatsNewMode) {
       this.dismissedOtaVersion = this.otaReadyVersion;
     }
+    if (this.releaseNotes?.version && !this.otaReadyVersion && !this.outdatedVersion) {
+      this.releaseNotesService.markVersionSeen(this.releaseNotes.version);
+    }
+    this.isWhatsNewMode = false;
+  }
+
+  public navigateToReleaseCta(): void {
+    const route = this.releaseNotes?.ctaRoute;
+    if (this.releaseNotes?.version) {
+      this.releaseNotesService.markVersionSeen(this.releaseNotes.version);
+    }
+    this.showUpdateDialog = false;
+    this.showReleaseImageZoom = false;
+    this.isWhatsNewMode = false;
+    if (route) {
+      void this.router.navigateByUrl(route);
+    }
+  }
+
+  private loadReleaseNotes(): void {
+    this.subscription.add(
+      this.releaseNotesService.fetchLatest().subscribe((notes) => {
+        if (!notes) return;
+        this.releaseNotes = notes;
+        this.releaseNotesService.latestNotes.set(notes);
+        this.maybeShowReleaseNotesPopup();
+      })
+    );
+  }
+
+  private maybeShowReleaseNotesPopup(): void {
+    if (
+      !this.isAuthenticated ||
+      this.isAuthRoute ||
+      this.showUpdateDialog ||
+      this.otaReadyVersion ||
+      this.outdatedVersion ||
+      !this.releaseNotesService.shouldAutoShow(this.releaseNotes)
+    ) {
+      return;
+    }
+    this.isWhatsNewMode = true;
+    this.showUpdateDialog = true;
   }
 
   private isOfflineNow(): boolean {
@@ -206,6 +258,25 @@ export class AppComponent implements OnInit, OnDestroy {
 
     this.checkScreenWidth();
     this.setupBackButtonListener();
+    this.loadReleaseNotes();
+
+    this.subscription.add(
+      this.releaseNotesService.openRequest$.subscribe(() => {
+        if (this.releaseNotes) {
+          this.isWhatsNewMode = true;
+          this.showUpdateDialog = true;
+          return;
+        }
+        this.releaseNotesService.fetchLatest().subscribe((notes) => {
+          if (notes) {
+            this.releaseNotes = notes;
+            this.releaseNotesService.latestNotes.set(notes);
+            this.isWhatsNewMode = true;
+            this.showUpdateDialog = true;
+          }
+        });
+      })
+    );
 
     if (this.platform.ANDROID) {
       void this.otaUpdateService.notifyAppReady();
@@ -241,6 +312,7 @@ export class AppComponent implements OnInit, OnDestroy {
           error: () => {},
         });
         this.refreshPendingThawMeals();
+        this.maybeShowReleaseNotesPopup();
       })
     );
 

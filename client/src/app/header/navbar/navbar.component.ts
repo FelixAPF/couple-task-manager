@@ -22,6 +22,7 @@ import { AppNotification } from '../../model/notification';
 import { NotificationService } from '../../service/notification.service';
 import { UiStateService } from '../../service/ui-state.service';
 import { OfflineStateService } from '../../service/offline-state.service';
+import { ReleaseNotesService } from '../../service/release-notes.service';
 import { CommonModule } from '@angular/common';
 
 @Component({
@@ -45,6 +46,7 @@ export class NavbarComponent implements OnInit {
   private notificationService = inject(NotificationService);
   private uiState = inject(UiStateService);
   readonly offlineState = inject(OfflineStateService);
+  private releaseNotesService = inject(ReleaseNotesService);
 
   USER_ROLE = UserRole;
   showNotifications = false;
@@ -93,6 +95,13 @@ export class NavbarComponent implements OnInit {
     this.isMenuOpen = !this.isMenuOpen;
     document.body.style.overflow = this.isMenuOpen ? 'hidden' : '';
     this.uiState.setMobileMenuOpen(this.isMenuOpen);
+  }
+
+  openWhatsNew(): void {
+    this.isMenuOpen = false;
+    document.body.style.overflow = '';
+    this.uiState.setMobileMenuOpen(false);
+    this.releaseNotesService.requestOpenModal();
   }
 
   logout(): void {

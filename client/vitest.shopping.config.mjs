@@ -6,6 +6,7 @@ export default {
       'src/app/shared/pipes/private-image.pipe.spec.ts',
       'src/app/service/offline-state.service.spec.ts',
       'src/app/service/task-offline.service.spec.ts',
+      'src/app/tasks/task-activity.spec.ts',
       'src/app/service/meal-offline.service.spec.ts',
       'src/app/service/finance-offline.service.spec.ts',
       'src/app/service/app-log.service.spec.ts',

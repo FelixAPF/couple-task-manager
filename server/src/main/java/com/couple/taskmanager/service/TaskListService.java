@@ -41,7 +41,8 @@ public class TaskListService implements IGenericService<TaskList, TaskListDto> {
 
     @Transactional
     public void moveTaskToNewAssignee(Long taskId, Long userId, CTMUser user){
-        Task task = taskRepository.findById(taskId).orElseThrow(() -> new NoSuchElementException("Task not found"));
+        Task task = taskRepository.lockByIdAndHouseholdId(taskId, user.getHousehold().getId()).orElseThrow(() -> new NoSuchElementException("Task not found"));
+        TaskService.requireActive(task);
         CTMUser newUser = userRepository.findById(userId).orElseThrow(() -> new NoSuchElementException("User not found"));
 
         // Much simpler now: Just set the assignee directly on the task!
@@ -52,8 +53,9 @@ public class TaskListService implements IGenericService<TaskList, TaskListDto> {
     @Transactional
     public void addTasksToExistingList(List<BasicTaskAssignmentRqstV1> taskWithIds, CTMUser user) {
         for (BasicTaskAssignmentRqstV1 rqst : taskWithIds) {
-            Task task = taskRepository.findById(rqst.getTaskId()).orElse(null);
+            Task task = taskRepository.lockByIdAndHouseholdId(rqst.getTaskId(), user.getHousehold().getId()).orElse(null);
             if (task != null && task.getHousehold().getId().equals(user.getHousehold().getId())) {
+                TaskService.requireActive(task);
                 if (rqst.getAssigneeUserId() != null && rqst.getAssigneeUserId() != 0) {
                     CTMUser assignee = userRepository.findById(rqst.getAssigneeUserId()).orElse(null);
                     task.setAssignee(assignee);

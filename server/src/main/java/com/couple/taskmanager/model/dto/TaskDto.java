@@ -4,6 +4,8 @@ import com.couple.taskmanager.enums.Frequency;
 import com.couple.taskmanager.enums.Room;
 import com.couple.taskmanager.model.CTMUser;
 import com.couple.taskmanager.model.Task;
+import com.couple.taskmanager.model.TaskActivity;
+import java.time.LocalDate;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -23,6 +25,10 @@ public class TaskDto {
     private Room room;
 
     // --- NEW FIELDS ---
+    private TaskActivity.Mode activityMode;
+    private LocalDate pauseStart;
+    private LocalDate resumeOn;
+    private boolean active;
     private Date startDate;
     private Date dueDate;
     private HouseholdMemberDto assignee;
@@ -40,13 +46,26 @@ public class TaskDto {
     private String offlineSyncStatus;
 
     public TaskDto(Task task) {
+        this(task, TaskActivity.today());
+    }
+
+    public TaskDto(Task task, LocalDate day) {
+        TaskActivity rule = task.getActivity();
+        // Keep the previous resume boundary internally, but present an expired one-off as active.
+        if (rule != null && rule.getMode() == TaskActivity.Mode.PERIOD && !day.isBefore(rule.getResumeOn())) {
+            rule = null;
+        }
+        this.activityMode = rule == null || rule.getMode() == null ? TaskActivity.Mode.ENABLED : rule.getMode();
+        this.active = TaskActivity.active(task, day);
+        this.pauseStart = rule == null ? null : rule.getPauseStart();
+        this.resumeOn = rule == null ? null : rule.getResumeOn();
         this.id = task.getId();
         this.title = task.getTitle();
         this.description = task.getDescription();
         this.frequency = task.getFrequency();
         this.room = task.getRoom();
         this.startDate = task.getStartDate();
-        this.dueDate = task.getDueDate();
+        this.dueDate = TaskActivity.effectiveDue(task, day);
         this.doNotify = task.isDoNotify();
         this.rewardKeyId =  (task.getRewardKey() != null) ? task.getRewardKey().getId() : null;
         this.rewardKeyQuantity = (task.getRewardKeyQuantity() != null) ? task.getRewardKeyQuantity() : 0;

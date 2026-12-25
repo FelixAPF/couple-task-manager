@@ -14,6 +14,8 @@ import com.couple.taskmanager.utils.StreamUtils;
 import lombok.NonNull;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -106,13 +108,45 @@ public class TaskService implements IGenericService<Task, TaskDto> {
 
     @Override
     public List<TaskDto> list(Long householdId, CTMUser user) {
-        return taskRepository.findAllByHouseholdId(householdId).stream().map(TaskDto::new).toList();
+        LocalDate day = TaskActivity.today();
+        return taskRepository.findAllByHouseholdId(householdId).stream()
+                .filter(task -> TaskActivity.active(task, day)).map(task -> new TaskDto(task, day)).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public List<TaskDto> library(CTMUser actor) {
+        LocalDate day = TaskActivity.today();
+        return taskRepository.findAllByHouseholdId(actor.getHousehold().getId()).stream()
+                .map(task -> new TaskDto(task, day)).toList();
+    }
+
+    @Transactional
+    public List<TaskDto> setActivity(TaskActivityRequest request, CTMUser actor) {
+        if (request.taskIds() == null || request.taskIds().isEmpty()
+                || request.taskIds().stream().anyMatch(id -> id == null || id <= 0)) {
+            throw new IllegalArgumentException("Select at least one task");
+        }
+        Set<Long> ids = new HashSet<>(request.taskIds());
+        List<Task> tasks = taskRepository.lockSelection(ids, actor.getHousehold().getId());
+        if (tasks.size() != ids.size()) throw new NoSuchElementException("Task not found");
+        Instant now = Instant.now();
+        for (Task task : tasks) {
+            TaskActivity.schedule(request.activityMode(), request.pauseStart(), request.resumeOn(), now).applyTo(task);
+        }
+        LocalDate day = now.atZone(TaskActivity.ZONE).toLocalDate();
+        return tasks.stream().map(task -> new TaskDto(task, day)).toList();
+    }
+
+    static void requireActive(Task task) {
+        if (!TaskActivity.active(task, TaskActivity.today())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Cette tâche est en pause.");
+        }
     }
 
     @Override
+    @Transactional
     public TaskDto update(Long id, Task task, CTMUser user) {
-        Task existingTask = taskRepository.findByIdAndHouseholdId(id, user.getHousehold().getId())
-                .orElseThrow(() -> new NoSuchElementException("Task not found"));
+        Task existingTask = lockTaskForHousehold(id, user.getHousehold().getId());
 
         existingTask.setTitle(task.getTitle());
         existingTask.setDescription(task.getDescription());
@@ -137,7 +171,24 @@ public class TaskService implements IGenericService<Task, TaskDto> {
     }
 
     @Override
+    @Transactional
     public TaskDto create(Task task, CTMUser user) {
+        // The edit dialog also posts to /create. Never merge a stale form over a pause,
+        // a newer completion, reward configuration or a claim made by another member.
+        if (task.getId() != null) {
+            Task saved = lockTaskForHousehold(task.getId(), user.getHousehold().getId());
+            saved.setTitle(task.getTitle());
+            saved.setDescription(task.getDescription());
+            saved.setFrequency(task.getFrequency());
+            saved.setRoom(task.getRoom());
+            saved.setReferenceDate(task.getReferenceDate());
+            saved.setFixedDay(task.isFixedDay());
+            saved.setDoNotify(task.isDoNotify());
+            saved.setProcedure(task.getProcedure());
+            saved.setAssignee(task.getAssignee());
+            return new TaskDto(taskRepository.save(saved));
+        }
+        task.setActivity(null);
         task.setHousehold(user.getHousehold());
         if (task.getStartDate() == null) task.setStartDate(new Date());
         if (task.getDueDate() == null) task.setDueDate(new Date());
@@ -146,13 +197,13 @@ public class TaskService implements IGenericService<Task, TaskDto> {
 
     // --- Custom Logic ---
 
+    @Transactional
     public TaskDto createRqst(CreateTaskV1 rqst, CTMUser user) {
         Task task = rqst.getTask();
         CTMUser assignee = rqst.getAssigneeUserId() != null ? userService.get(rqst.getAssigneeUserId(), user) : null;
         task.setAssignee(assignee);
-        if(rqst.getProcedureId() != null && rqst.getProcedureId() != 0){
-            task.setProcedure(procedureRepository.findById(rqst.getProcedureId()).orElse(null));
-        }
+        task.setProcedure(rqst.getProcedureId() == null || rqst.getProcedureId() == 0
+                ? null : procedureRepository.findById(rqst.getProcedureId()).orElse(null));
         return create(task, user);
     }
 
@@ -163,7 +214,10 @@ public class TaskService implements IGenericService<Task, TaskDto> {
         List<Task> tasks = taskRepository.findDashboardTasksWithHorizon(
                 user.getHousehold().getId(), user.getId(), maxDueDate);
 
-        return tasks.stream().map(TaskDto::new).toList();
+        LocalDate day = TaskActivity.today();
+        return tasks.stream().filter(task -> TaskActivity.active(task, day))
+                .map(task -> new TaskDto(task, day))
+                .filter(dto -> dto.getDueDate() != null && !dto.getDueDate().after(maxDueDate)).toList();
     }
 
     public List<TaskHistoryDto> getTodayHistory(CTMUser user) {
@@ -211,6 +265,7 @@ public class TaskService implements IGenericService<Task, TaskDto> {
         }
 
         Task task = lockTaskForHousehold(taskId, householdId);
+        requireActive(task);
         CTMUser effectiveUser = resolveHouseholdTargetMember(actor, targetUserId);
 
         if (isConflictingSyncState(task, taskId, expectedDueDate, queuedAt)) {
@@ -267,7 +322,9 @@ public class TaskService implements IGenericService<Task, TaskDto> {
         Date endOfTodayDate = Date.from(endOfToday);
 
         List<Task> allTaskDue = taskRepository.findAllTaskDue(endOfTodayDate);
+        LocalDate day = nowInToronto.toLocalDate();
         allTaskDue.forEach((task) -> {
+            if (!TaskActivity.active(task, day) || TaskActivity.effectiveDue(task, day).after(endOfTodayDate)) return;
             String title = "Tâche due aujourd'hui";
             String description = "N'oubliez pas de faire " + task.getTitle() + " aujourd'hui";
             boolean isAssigned = task.getAssignee() != null;
@@ -311,6 +368,7 @@ public class TaskService implements IGenericService<Task, TaskDto> {
         }
 
         Task task = lockTaskForHousehold(taskId, householdId);
+        requireActive(task);
         if (isConflictingSyncState(task, taskId, expectedDueDate, queuedAt)) {
             saveReceiptIfNeeded(receiptId, taskId, SYNC_STATUS_SKIPPED);
             return toSyncDto(task, SYNC_STATUS_SKIPPED);
@@ -360,11 +418,17 @@ public class TaskService implements IGenericService<Task, TaskDto> {
     }
 
     private boolean isConflictingSyncState(Task task, Long taskId, Long expectedDueDate, Long queuedAt) {
+        LocalDate day = TaskActivity.today();
         if (expectedDueDate != null) {
-            if (task.getDueDate() == null
-                    || Math.abs(task.getDueDate().getTime() - expectedDueDate) > DUE_DATE_DRIFT_TOLERANCE_MS) {
+            Date due = TaskActivity.effectiveDue(task, day);
+            if (due == null || Math.abs(due.getTime() - expectedDueDate) > DUE_DATE_DRIFT_TOLERANCE_MS) {
                 return true;
             }
+        }
+        if (queuedAt != null && task.getActivity() != null) {
+            Instant queued = Instant.ofEpochMilli(queuedAt);
+            if (queued.isBefore(task.getActivity().getActivityChangedAt())
+                    || !TaskActivity.active(task, queued.atZone(TaskActivity.ZONE).toLocalDate())) return true;
         }
         if (queuedAt != null && taskHistoryRepository.existsByTaskIdAndCompletedDateAfter(taskId, new Date(queuedAt))) {
             return true;
@@ -386,8 +450,8 @@ public class TaskService implements IGenericService<Task, TaskDto> {
 
     @Transactional
     public TaskDto rescheduleTask(Long taskId, Date newDueDate, CTMUser user) {
-        Task task = taskRepository.findByIdAndHouseholdId(taskId, user.getHousehold().getId())
-                .orElseThrow(() -> new NoSuchElementException("Task not found"));
+        Task task = lockTaskForHousehold(taskId, user.getHousehold().getId());
+        requireActive(task);
 
         task.setDueDate(newDueDate);
         return new TaskDto(taskRepository.save(task));
@@ -418,8 +482,8 @@ public class TaskService implements IGenericService<Task, TaskDto> {
 
     @Transactional
     public TaskDto claimTask(Long taskId, CTMUser actor, Long targetUserId) {
-        Task task = taskRepository.findByIdAndHouseholdId(taskId, actor.getHousehold().getId())
-                .orElseThrow(() -> new NoSuchElementException("Task not found"));
+        Task task = lockTaskForHousehold(taskId, actor.getHousehold().getId());
+        requireActive(task);
 
         CTMUser effectiveClaimant = resolveHouseholdTargetMember(actor, targetUserId);
         boolean assigningSomeoneElse = !effectiveClaimant.getId().equals(actor.getId());
@@ -463,8 +527,8 @@ public class TaskService implements IGenericService<Task, TaskDto> {
 
     @Transactional
     public TaskDto unclaimTask(Long taskId, CTMUser user) {
-        Task task = taskRepository.findByIdAndHouseholdId(taskId, user.getHousehold().getId())
-                .orElseThrow(() -> new NoSuchElementException("Task not found"));
+        Task task = lockTaskForHousehold(taskId, user.getHousehold().getId());
+        requireActive(task);
 
         if (task.getClaimedBy() != null && task.getClaimedBy().getId().equals(user.getId())) {
             task.setClaimedBy(null);

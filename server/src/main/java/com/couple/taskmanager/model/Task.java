@@ -31,6 +31,11 @@ public class Task {
     @NonNull
     private Room room;
 
+    // Only the household activity endpoint can replace the pause rule.
+    @Embedded
+    @com.fasterxml.jackson.annotation.JsonIgnore
+    private TaskActivity activity;
+
     // NEW FIELDS FOR ROLLING LOGIC
     private Date startDate;
     private Date dueDate;

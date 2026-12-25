@@ -18,6 +18,10 @@ public interface TaskRepository extends JpaRepository<Task, Long> {
     @Query("SELECT t FROM Task t WHERE t.household.id = :householdId")
     List<Task> findAllByHouseholdId(@Param("householdId") Long householdId);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM Task t WHERE t.household.id = :household AND t.id IN :ids ORDER BY t.id")
+    List<Task> lockSelection(@Param("ids") Set<Long> ids, @Param("household") Long household);
+
     long countByHouseholdId(Long householdId);
 
     @Query("SELECT t FROM Task t WHERE t.id = :taskId AND t.household.id = :householdId")

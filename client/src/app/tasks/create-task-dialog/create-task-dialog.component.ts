@@ -78,6 +78,7 @@ export class CreateTaskDialogComponent implements OnInit {
     if (this.config.data?.task) {
       this.task = { ...this.config.data.task };
       this.isEditMode = true;
+      this.procedureId = this.task.procedureId ?? this.task.procedure?.id ?? null;
       if (this.task.referenceDate) {
         this.task.referenceDate = new Date(this.task.referenceDate);
       }

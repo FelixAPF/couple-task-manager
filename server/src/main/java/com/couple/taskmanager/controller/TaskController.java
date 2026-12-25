@@ -16,6 +16,16 @@ import java.util.Map;
 @RequestMapping("/tasks")
 public class TaskController extends GenericController<Task, TaskDto, TaskService> {
 
+    @GetMapping("/library")
+    public List<TaskDto> library(@AuthenticationPrincipal CTMUser user) {
+        return service.library(user);
+    }
+
+    @PutMapping("/activity")
+    public List<TaskDto> setActivity(@RequestBody TaskActivityRequest request, @AuthenticationPrincipal CTMUser user) {
+        return service.setActivity(request, user);
+    }
+
     @GetMapping("/keep-alive")
     public String keepAlive() {
         return "alive";

@@ -7,11 +7,15 @@ import {
   firstValueFrom,
   map,
   of,
+  startWith,
+  switchMap,
+  take,
   throwError,
   timeout,
 } from 'rxjs';
 import { Household, HouseholdMember } from '../model/household';
 import { Task } from '../model/task';
+import { isTaskActiveOn, latestTaskResume, montrealDate } from '../utils/task-activity';
 import { TaskHistoryDto } from '../model/task-history';
 import { HouseholdService } from './household.service';
 import {
@@ -43,6 +47,11 @@ export interface DashboardTasksResult {
   tasks: Task[];
   fromCache: boolean;
   stale: boolean;
+}
+
+interface DashboardCache {
+  tasks: Task[];
+  capturedOn: string | null;
 }
 
 export interface TodayHistoryResult {
@@ -134,6 +143,10 @@ export class TaskOfflineService implements OnDestroy {
     );
 
     this.sub.add(
+      this.taskService.activityChanges$.subscribe((tasks) => this.updateCachedActivity(tasks))
+    );
+
+    this.sub.add(
       this.offlineState.online$.subscribe(() => {
         void this.syncPendingActions();
       })
@@ -159,7 +172,7 @@ export class TaskOfflineService implements OnDestroy {
 
       if (cachedRaw !== null) {
         subscriber.next({
-          tasks: this.overlayTasks(cachedRaw, initialQueue),
+          tasks: this.overlayTasks(cachedRaw.tasks, initialQueue, cachedRaw.capturedOn),
           fromCache: true,
           stale: this.offlineState.isOffline(),
         });
@@ -174,14 +187,22 @@ export class TaskOfflineService implements OnDestroy {
         return;
       }
 
-      const httpSub = this.taskService
-        .getDashboardTasks(horizon)
-        .pipe(timeout(API_FAST_TIMEOUT_MS))
+      const httpSub = this.taskService.activityChanges$
+        .pipe(
+          startWith(null),
+          switchMap(() =>
+            this.taskService.getDashboardTasks(horizon).pipe(timeout(API_FAST_TIMEOUT_MS))
+          ),
+          take(1),
+        )
         .subscribe({
           next: (fresh) => {
             const activeHouseholdId = this.getHouseholdId() ?? householdId;
             if (activeHouseholdId != null) {
-              this.writeDashboardCache(activeHouseholdId, horizon, fresh);
+              this.writeDashboardCache(activeHouseholdId, horizon, {
+                tasks: fresh,
+                capturedOn: montrealDate(),
+              });
             }
             this.offlineState.markDomainStale('tasks', false);
             if (this.offlineState.serverUnreachable()) {
@@ -454,7 +475,11 @@ export class TaskOfflineService implements OnDestroy {
 
           const status = (err as { status?: number } | null)?.status;
           if (typeof status === 'number' && status >= 400 && status < 500) {
-            // Drop invalid/deleted task actions so the FIFO queue cannot wedge forever.
+            // Drop invalid actions so subsequent queued work can sync.
+            if (status === 409) {
+              this.removeTaskFromCachedDashboards(item.taskId, item.expectedDueDate);
+              skipped++;
+            }
             this.removeQueueItem(householdId, item.operationKey);
             continue;
           }
@@ -516,13 +541,20 @@ export class TaskOfflineService implements OnDestroy {
 
   private overlayTasks(
     rawTasks: Task[],
-    queue: TaskOfflineQueueItem[]
+    queue: TaskOfflineQueueItem[],
+    capturedOn: string | null = null
   ): Task[] {
-    if (!queue.length) return [...rawTasks];
-
+    const today = montrealDate();
     return rawTasks.filter((task) => {
-      if (task.id == null) return true;
+      if (!isTaskActiveOn(task, today)) return false;
       const taskDueMs = toDueDateMs(task.dueDate);
+      const resume = latestTaskResume(task, today);
+      // The server recalculates overdue tasks at resumption. Wait for a current due date.
+      if (resume && capturedOn && capturedOn < resume &&
+          (taskDueMs === null || montrealDate(new Date(taskDueMs)) < resume)) {
+        return false;
+      }
+      if (task.id == null) return true;
       const matched = queue.some(
         (q) =>
           q.taskId === task.id &&
@@ -597,6 +629,26 @@ export class TaskOfflineService implements OnDestroy {
     } as HouseholdMember;
   }
 
+  private updateCachedActivity(tasks: Task[]): void {
+    const householdId = this.getHouseholdId();
+    if (householdId == null) return;
+
+    const byId = new Map(tasks.map((task) => [task.id, task]));
+    const today = montrealDate();
+    for (const horizon of this.getCachedHorizons(householdId)) {
+      const cached = this.readDashboardCache(householdId, horizon);
+      if (cached === null) continue;
+      const updated = cached.tasks.flatMap((task) => {
+        const changed = byId.get(task.id);
+        if (!changed) return [task];
+        // Let a fresh dashboard response decide horizon membership for a changed due date.
+        const dueDateUnchanged = toDueDateMs(changed.dueDate) === toDueDateMs(task.dueDate);
+        return isTaskActiveOn(changed, today) && dueDateUnchanged ? [changed] : [];
+      });
+      this.writeDashboardCache(householdId, horizon, { ...cached, tasks: updated });
+    }
+  }
+
   private removeTaskFromCachedDashboards(
     taskId: number,
     expectedDueDate: number | null
@@ -607,7 +659,7 @@ export class TaskOfflineService implements OnDestroy {
     for (const horizon of this.getCachedHorizons(householdId)) {
       const cached = this.readDashboardCache(householdId, horizon);
       if (!cached) continue;
-      const updated = cached.filter(
+      const updated = cached.tasks.filter(
         (t) =>
           !(
             t.id === taskId &&
@@ -615,7 +667,7 @@ export class TaskOfflineService implements OnDestroy {
               toDueDateMs(t.dueDate) === expectedDueDate)
           )
       );
-      this.writeDashboardCache(householdId, horizon, updated);
+      this.writeDashboardCache(householdId, horizon, { ...cached, tasks: updated });
     }
   }
 
@@ -657,20 +709,21 @@ export class TaskOfflineService implements OnDestroy {
   private readDashboardCache(
     householdId: number,
     horizon: string
-  ): Task[] | null {
-    const parsed = this.readJson<Task[]>(
+  ): DashboardCache | null {
+    const parsed = this.readJson<DashboardCache | Task[]>(
       `${DASHBOARD_PREFIX}${householdId}:${horizon}`
     );
-    return Array.isArray(parsed) ? parsed : null;
+    if (Array.isArray(parsed)) return { tasks: parsed, capturedOn: null };
+    return Array.isArray(parsed?.tasks) ? parsed : null;
   }
 
   private writeDashboardCache(
     householdId: number,
     horizon: string,
-    tasks: Task[]
+    cache: DashboardCache
   ): void {
     this.knownHorizons.add(horizon);
-    this.writeJson(`${DASHBOARD_PREFIX}${householdId}:${horizon}`, tasks);
+    this.writeJson(`${DASHBOARD_PREFIX}${householdId}:${horizon}`, cache);
   }
 
   private readTodayHistoryCache(householdId: number): TaskHistoryDto[] | null {

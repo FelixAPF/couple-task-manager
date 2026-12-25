@@ -17,6 +17,10 @@ export interface Task {
     procedureId?: number | null;  // NEW
     referenceDate?: Date | null;
     isFixedDay?: boolean;
+    activityMode?: 'ENABLED' | 'DISABLED' | 'PERIOD' | 'ANNUAL';
+    pauseStart?: string | null;
+    resumeOn?: string | null;
+    active?: boolean;
     offlineSyncStatus?: 'APPLIED' | 'SKIPPED_ALREADY_COMPLETED';
     pendingOffline?: boolean;
 }

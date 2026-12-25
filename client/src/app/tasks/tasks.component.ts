@@ -8,7 +8,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { DialogService, DynamicDialogRef } from 'primeng/dynamicdialog';
 import { ConfirmationService, MessageService } from 'primeng/api';
-import { Subscription } from 'rxjs';
+import { finalize, Subscription } from 'rxjs';
 
 // PrimeNG Modules
 import { MultiSelectModule } from 'primeng/multiselect';
@@ -25,6 +25,15 @@ import { FrequencyPipe } from '../shared/pipes/frequency-pipe';
 import { RoomPipe } from '../shared/pipes/room-pipe';
 import { DialogModule } from 'primeng/dialog';
 import { TaskHistoryComponent } from './task-history/task-history.component';
+import { montrealDate } from '../utils/task-activity';
+
+type ActivityMode = NonNullable<Task['activityMode']>;
+type ActivityFilter = 'ALL' | 'ACTIVE' | 'PAUSED';
+
+interface AnnualDate {
+  month: number;
+  day: number;
+}
 
 interface RoomGroup {
   room: string;
@@ -55,6 +64,23 @@ export class TasksComponent implements OnInit, OnDestroy {
   householdMembers: HouseholdMember[] = [];
   taskSearchTerm: string = '';
   filteredCount: number = 0;
+
+  activityFilter: ActivityFilter = 'ALL';
+  showActivityDialog = false;
+  activityTaskIds: number[] = [];
+  activityTitle = '';
+  activityMode: ActivityMode = 'DISABLED';
+  pauseStart = '';
+  resumeOn = '';
+  annualStart: AnnualDate = { month: 11, day: 1 };
+  annualResume: AnnualDate = { month: 5, day: 1 };
+  savingActivity = false;
+  activityError = '';
+  readonly months = Array.from({ length: 12 }, (_, index) => ({
+    value: index + 1,
+    label: new Intl.DateTimeFormat('fr-CA', { month: 'long', timeZone: 'UTC' })
+      .format(new Date(Date.UTC(2000, index, 1))),
+  }));
 
   // Macros / Task Group State
   groups: TaskGroup[] = [];
@@ -111,9 +137,15 @@ export class TasksComponent implements OnInit, OnDestroy {
 
   loadTasks() {
     this.subscription.add(
-      this.taskService.retrieveTasks().subscribe((tasks) => {
-        this.allTasks = tasks;
-        this.filterTasks();
+      this.taskService.getTaskLibrary().subscribe({
+        next: (tasks) => {
+          this.allTasks = tasks;
+          this.filterTasks();
+        },
+        error: () => this.messageService.add({
+          severity: 'error', summary: 'Bibliothèque indisponible',
+          detail: 'Impossible de charger les tâches. Réessayez dans un instant.',
+        }),
       })
     );
   }
@@ -127,6 +159,12 @@ export class TasksComponent implements OnInit, OnDestroy {
         (t) =>
           (t.title && t.title.toLowerCase().includes(term)) ||
           (t.description && t.description.toLowerCase().includes(term))
+      );
+    }
+
+    if (this.activityFilter !== 'ALL') {
+      tasksToGroup = tasksToGroup.filter((task) =>
+        this.activityFilter === 'PAUSED' ? task.active === false : task.active !== false
       );
     }
 
@@ -147,6 +185,115 @@ export class TasksComponent implements OnInit, OnDestroy {
         tasks: groups[room],
       }))
       .sort((a, b) => a.room.localeCompare(b.room));
+  }
+
+  openActivityDialog(task?: Task, group?: TaskGroup, resume = false): void {
+    if (task && task.id == null) return;
+
+    this.activityTaskIds = task ? [task.id!] : group ? group.tasks.map(({ id }) => id) : [];
+    this.activityTitle = task?.title ?? group?.name ?? '';
+    this.activityMode = resume ? 'ENABLED' : task?.activityMode && task.activityMode !== 'ENABLED'
+      ? task.activityMode
+      : 'DISABLED';
+    this.pauseStart = task?.activityMode === 'PERIOD' ? task.pauseStart ?? '' : '';
+    this.resumeOn = task?.activityMode === 'PERIOD' ? task.resumeOn ?? '' : '';
+    this.annualStart = this.readAnnualDate(task?.activityMode === 'ANNUAL' ? task.pauseStart : null, 11);
+    this.annualResume = this.readAnnualDate(task?.activityMode === 'ANNUAL' ? task.resumeOn : null, 5);
+    this.activityError = '';
+    this.showActivityDialog = true;
+  }
+
+  activityLabel(task: Task): string {
+    if (task.active === false) {
+      return task.activityMode === 'DISABLED' ? 'Désactivée' : 'En pause';
+    }
+    if (task.activityMode === 'ANNUAL') return 'Pause saisonnière';
+    if (task.activityMode === 'PERIOD' && task.pauseStart && task.pauseStart > montrealDate()) {
+      return 'Pause prévue';
+    }
+    return 'Active';
+  }
+
+  activityDates(task: Task): string {
+    if (!task.pauseStart || !task.resumeOn) return '';
+    const annual = task.activityMode === 'ANNUAL';
+    if (!annual && task.activityMode !== 'PERIOD') return '';
+    if (!annual && task.active !== false && task.resumeOn <= montrealDate()) {
+      return `Reprise le ${this.displayDate(task.resumeOn, false)}`;
+    }
+    const start = this.displayDate(task.pauseStart, annual);
+    const resume = this.displayDate(task.resumeOn, annual);
+    return `Pause dès le ${start} · Reprise le ${resume}${annual ? ' · Chaque année' : ''}`;
+  }
+
+  daysInMonth(date: AnnualDate): number[] {
+    const count = new Date(Date.UTC(2001, date.month, 0)).getUTCDate();
+    return Array.from({ length: count }, (_, index) => index + 1);
+  }
+
+  setAnnualMonth(date: AnnualDate, month: number): void {
+    date.month = month;
+    date.day = Math.min(date.day, this.daysInMonth(date).length);
+  }
+
+  saveActivity(): void {
+    if (!this.activityTaskIds.length || this.savingActivity) return;
+    this.activityError = '';
+    let start: string | null = null;
+    let resume: string | null = null;
+
+    if (this.activityMode === 'PERIOD') {
+      start = this.pauseStart || montrealDate();
+      resume = this.resumeOn;
+      if (!resume || resume <= start || resume <= montrealDate()) {
+        this.activityError = 'Choisissez une date de reprise future, après le début de la pause.';
+        return;
+      }
+    } else if (this.activityMode === 'ANNUAL') {
+      start = this.annualIsoDate(this.annualStart);
+      resume = this.annualIsoDate(this.annualResume);
+      if (start === resume) {
+        this.activityError = 'Choisissez deux jours distincts pour le début de la pause et la reprise.';
+        return;
+      }
+    }
+
+    this.savingActivity = true;
+    this.subscription.add(
+      this.taskService.setActivity(this.activityTaskIds, this.activityMode, start, resume)
+        .pipe(finalize(() => this.savingActivity = false))
+        .subscribe({
+          next: (tasks) => {
+            const changes = new Map(tasks.map((task) => [task.id, task]));
+            this.allTasks = this.allTasks.map((task) => changes.get(task.id) ?? task);
+            this.filterTasks();
+            this.showActivityDialog = false;
+            this.messageService.add({ severity: 'success', summary: 'Disponibilité enregistrée' });
+          },
+          error: () => {
+            this.activityError = 'Impossible d’enregistrer la disponibilité. Réessayez.';
+          },
+        })
+    );
+  }
+
+  private annualIsoDate(date: AnnualDate): string {
+    return `2001-${String(date.month).padStart(2, '0')}-${String(date.day).padStart(2, '0')}`;
+  }
+
+  private readAnnualDate(value: string | null | undefined, fallbackMonth: number): AnnualDate {
+    return value
+      ? { month: Number(value.slice(5, 7)), day: Number(value.slice(8, 10)) }
+      : { month: fallbackMonth, day: 1 };
+  }
+
+  private displayDate(value: string, annual: boolean): string {
+    return new Intl.DateTimeFormat('fr-CA', {
+      day: 'numeric',
+      month: 'short',
+      year: annual ? undefined : 'numeric',
+      timeZone: 'UTC',
+    }).format(new Date(`${value}T00:00:00Z`));
   }
 
   deleteGlobalTask(task: Task, event: Event) {
@@ -310,7 +457,7 @@ export class TasksComponent implements OnInit, OnDestroy {
         this.messageService.add({
           severity: 'success',
           summary: 'Déclenché!',
-          detail: 'Toutes les tâches ont été reprogrammées.',
+          detail: 'Seules les tâches actives ont été reprogrammées.',
         });
       });
   }

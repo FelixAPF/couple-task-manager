@@ -6,7 +6,7 @@
   <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-10 bg-white dark:bg-surface-800 p-6 sm:p-8 rounded-3xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] border border-surface-100 dark:border-surface-700 transition-all">
     <div>
       <h1 class="text-3xl sm:text-4xl font-black tracking-tight text-surface-900 dark:text-white m-0">{{'tasks.task-library' | translate}}</h1>
-      <p class="text-surface-500 dark:text-surface-400 font-medium mt-2 m-0 text-sm sm:text-base">Gérez toutes les tâches récurrentes de votre foyer.</p>
+      <p class="text-surface-500 dark:text-surface-400 font-medium mt-2 m-0 text-sm sm:text-base">Les tâches sont actives par défaut. Vous pouvez les mettre en pause ici.</p>
     </div>
     <div class="w-full md:w-auto flex flex-col sm:flex-row gap-3">
       <p-iconfield class="w-full sm:w-64">
@@ -46,6 +46,9 @@
               <i class="pi pi-check-square text-xs"></i> {{group.tasks.length}} tâches
             </span>
           </div>
+          <p-button label="Disponibilité des tâches" icon="pi pi-calendar" class="w-full mb-2"
+            (onClick)="openActivityDialog(undefined, group)" [disabled]="group.tasks.length === 0"
+            severity="secondary" [outlined]="true" [rounded]="true" [fluid]="true"></p-button>
           <p-button label="Déclencher" icon="pi pi-play" class="w-full" (click)="openTriggerDialog(group)" severity="warn" [rounded]="true" [fluid]="true" styleClass="font-bold shadow-md shadow-yellow-500/20"></p-button>
         </div>
       }
@@ -65,7 +68,19 @@
 
   <!-- Task Library Section -->
   <div>
-    @for (group of groupedTasks; track group) {
+    <section class="task-controls mb-8 rounded-3xl border border-surface-200 dark:border-surface-700 bg-white dark:bg-surface-800 p-4 sm:p-6" aria-label="Disponibilité des tâches">
+      <div>
+        <label for="task-activity-filter" class="block mb-2 font-bold text-surface-900 dark:text-white">Disponibilité</label>
+        <select id="task-activity-filter" class="activity-input" [(ngModel)]="activityFilter" (ngModelChange)="filterTasks()">
+          <option value="ALL">Toutes les tâches</option>
+          <option value="ACTIVE">Actives maintenant</option>
+          <option value="PAUSED">En pause ou désactivées</option>
+        </select>
+      </div>
+      <p-button label="Gérer plusieurs tâches" icon="pi pi-sliders-h" [outlined]="true" [rounded]="true"
+        (onClick)="openActivityDialog()" [disabled]="allTasks.length === 0"></p-button>
+    </section>
+    @for (group of groupedTasks; track group.room) {
       <div class="mb-10">
         <!-- Room Header -->
         <div class="flex items-center gap-3 mb-6 px-2">
@@ -81,7 +96,7 @@
         </div>
         <!-- Room Tasks Grid -->
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-          @for (task of group.tasks; track task) {
+          @for (task of group.tasks; track task.id ?? task) {
             <div class="bg-white dark:bg-surface-800 rounded-3xl shadow-[0_4px_20px_-4px_rgba(0,0,0,0.05)] border border-surface-100 dark:border-surface-700 p-6 flex flex-col justify-between group hover:shadow-[0_8px_30px_rgb(0,0,0,0.08)] hover:-translate-y-1 transition-all duration-300">
               <div class="mb-4">
                 <div class="flex justify-between items-start mb-2 gap-2">
@@ -99,6 +114,28 @@
                 </div>
                 <p class="text-sm font-medium text-surface-500 dark:text-surface-400 line-clamp-2 m-0 min-h-[2.5rem]">{{task.description || 'Aucune description'}}</p>
               </div>
+              <div class="mb-3 flex flex-wrap items-center gap-2">
+                <span class="activity-status" [class.activity-paused]="task.active === false">
+                  {{ activityLabel(task) }}
+                </span>
+                @if (activityDates(task); as dates) {
+                  <p class="basis-full text-sm m-0 text-surface-600 dark:text-surface-300">{{ dates }}</p>
+                }
+              </div>
+              @if (task.id != null) {
+                <div class="mb-3 flex flex-wrap gap-2">
+                  @if (task.activityMode === 'PERIOD' || task.activityMode === 'ANNUAL' || task.activityMode === 'DISABLED') {
+                    <p-button [label]="task.active === false ? 'Réactiver' : 'Retirer la pause'"
+                      [ariaLabel]="(task.active === false ? 'Réactiver ' : 'Retirer la pause de ') + task.title"
+                      icon="pi pi-play" (onClick)="openActivityDialog(task, undefined, true)" size="small" [outlined]="true"></p-button>
+                    <p-button label="Modifier la pause" [ariaLabel]="'Modifier la pause de ' + task.title"
+                      icon="pi pi-calendar" (onClick)="openActivityDialog(task)" size="small" severity="secondary" [text]="true"></p-button>
+                  } @else {
+                    <p-button label="Mettre en pause" [ariaLabel]="'Mettre en pause ' + task.title"
+                      icon="pi pi-pause" (onClick)="openActivityDialog(task)" size="small" severity="secondary" [outlined]="true"></p-button>
+                  }
+                </div>
+              }
               <div class="flex justify-between items-center mt-auto pt-4 border-t border-surface-100 dark:border-surface-700/50">
                 @if (task.frequency) {
                   <span class="text-[11px] font-bold px-3 py-1.5 bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-full flex items-center gap-1.5 uppercase tracking-wider">
@@ -132,6 +169,93 @@
       }
     </div>
   </div>
+
+  <p-dialog header="Disponibilité des tâches"
+    [(visible)]="showActivityDialog" [modal]="true" [draggable]="false" [resizable]="false"
+    [closable]="!savingActivity" [closeOnEscape]="!savingActivity"
+    [style]="{ width: '520px', 'max-width': '95vw' }">
+    <div class="activity-form">
+      @if (activityTitle) {
+        <p class="font-bold m-0">{{ activityTitle }}</p>
+        @if (activityTaskIds.length > 1) {
+          <p class="m-0 text-sm">{{ activityTaskIds.length }} tâches sélectionnées</p>
+        }
+      } @else {
+        <label id="activity-task-label" class="font-bold">Tâches à modifier</label>
+        <p-multiselect [options]="allTasks" [(ngModel)]="activityTaskIds" optionLabel="title"
+          [filter]="true" filterBy="title" optionValue="id" placeholder="Choisir les tâches" ariaLabelledBy="activity-task-label"
+          appendTo="body" styleClass="w-full" [maxSelectedLabels]="2"
+          selectedItemsLabel="{0} tâches sélectionnées"></p-multiselect>
+      }
+
+      <label for="activity-mode" class="font-bold">Mode</label>
+      <select id="activity-mode" class="activity-input" [(ngModel)]="activityMode" (ngModelChange)="activityError = ''">
+        <option value="ENABLED">Active en tout temps</option>
+        <option value="DISABLED">Désactivée jusqu’à réactivation manuelle</option>
+        <option value="PERIOD">Pause ponctuelle</option>
+        <option value="ANNUAL">Pause saisonnière chaque année</option>
+      </select>
+
+      @if (activityMode === 'ENABLED') {
+        <p class="text-sm m-0">Réactive la tâche et efface sa période de pause.</p>
+      }
+
+      @if (activityMode === 'PERIOD') {
+        <div class="activity-dates">
+          <label>Début de la pause
+            <input class="activity-input" type="date" [(ngModel)]="pauseStart" aria-describedby="activity-period-hint" />
+          </label>
+          <label>Date de reprise
+            <input class="activity-input" type="date" [(ngModel)]="resumeOn" required />
+          </label>
+        </div>
+        <p class="text-sm m-0" id="activity-period-hint">Laissez le début vide pour commencer aujourd’hui. La tâche redevient active à la date de reprise.</p>
+      }
+
+      @if (activityMode === 'ANNUAL') {
+        <ng-template #annualDate let-date>
+          <div class="annual-date">
+            <label>Mois
+              <select class="activity-input" [ngModel]="date.month" (ngModelChange)="setAnnualMonth(date, $event)">
+                @for (month of months; track month.value) {
+                  <option [ngValue]="month.value">{{ month.label }}</option>
+                }
+              </select>
+            </label>
+            <label>Jour
+              <select class="activity-input" [(ngModel)]="date.day">
+                @for (day of daysInMonth(date); track day) {
+                  <option [ngValue]="day">{{ day }}</option>
+                }
+              </select>
+            </label>
+          </div>
+        </ng-template>
+        <div class="activity-dates">
+          <fieldset>
+            <legend class="font-bold">Début de la pause</legend>
+            <ng-container *ngTemplateOutlet="annualDate; context: { $implicit: annualStart }"></ng-container>
+          </fieldset>
+          <fieldset>
+            <legend class="font-bold">Date de reprise</legend>
+            <ng-container *ngTemplateOutlet="annualDate; context: { $implicit: annualResume }"></ng-container>
+          </fieldset>
+        </div>
+        <p class="text-sm m-0">La pause peut traverser le Nouvel An, par exemple du 1er novembre au 1er mai. La tâche redevient active le jour de reprise.</p>
+      }
+
+      <p class="text-sm m-0 text-surface-600 dark:text-surface-300">Une tâche en pause reste dans la bibliothèque. À la reprise, une tâche en retard devient due le jour de reprise ou au prochain jour prévu si elle est à jour fixe. Les échéances à venir sont conservées.</p>
+      @if (activityError) {
+        <p class="m-0 text-sm font-semibold text-red-700 dark:text-red-400" role="alert">{{ activityError }}</p>
+      }
+    </div>
+    <ng-template #footer>
+      <p-button label="Annuler" [text]="true" severity="secondary"
+        (onClick)="showActivityDialog = false" [disabled]="savingActivity"></p-button>
+      <p-button label="Enregistrer" icon="pi pi-check" (onClick)="saveActivity()"
+        [loading]="savingActivity" [disabled]="activityTaskIds.length === 0"></p-button>
+    </ng-template>
+  </p-dialog>
 
   <!-- Dialogs Remain Functionally The Same, but with rounded buttons -->
   <p-dialog [header]="isEditGroupMode ? 'Modifier la Macro' : 'Créer une Macro'"
@@ -168,7 +292,7 @@
     [baseZIndex]="10000"
     [style]="{ width: '420px', 'min-height': '540px' }"
     [breakpoints]="{ '960px': '75vw', '640px': '95vw' }">
-    <p class="mb-4 text-surface-600 dark:text-surface-300 font-medium">À quelle date voulez-vous que les <b>{{selectedGroupToTrigger?.tasks?.length}} tâches</b> soient dues ?</p>
+    <p class="mb-4 text-surface-600 dark:text-surface-300 font-medium">Quelle échéance donner aux tâches actives de cette macro ? Les tâches en pause restent inchangées.</p>
     <div class="w-full">
       <p-datepicker [(ngModel)]="triggerDate" [inline]="true" styleClass="w-full border-none"></p-datepicker>
     </div>

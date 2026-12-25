@@ -2,6 +2,7 @@ package com.couple.taskmanager.service;
 
 import com.couple.taskmanager.model.CTMUser;
 import com.couple.taskmanager.model.Task;
+import com.couple.taskmanager.model.TaskActivity;
 import com.couple.taskmanager.model.TaskGroup;
 import com.couple.taskmanager.model.dto.TaskGroupDto;
 import com.couple.taskmanager.repository.TaskGroupRepository;
@@ -49,8 +50,9 @@ public class TaskGroupService {
     public void triggerGroup(Long groupId, Date targetDate, CTMUser user) {
         TaskGroup group = groupRepository.findByIdAndHouseholdId(groupId, user.getHousehold().getId()).orElseThrow();
 
-        // Magically shift all tasks in this library to the target date!
+        var day = TaskActivity.today();
         for (Task task : group.getTasks()) {
+            if (!TaskActivity.active(task, day)) continue;
             task.setDueDate(targetDate);
             taskRepository.save(task);
         }

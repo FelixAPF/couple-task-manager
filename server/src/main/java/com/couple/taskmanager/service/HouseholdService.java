@@ -173,7 +173,9 @@ public class HouseholdService {
                 householdId, startDate, endDate
         );
         long totalTasksDone = historiesThisPeriod.size();
-        long totalActiveTasks = taskRepository.findAllByHouseholdId(householdId).size();
+        var taskDay = TaskActivity.today();
+        long totalActiveTasks = taskRepository.findAllByHouseholdId(householdId).stream()
+                .filter(task -> TaskActivity.active(task, taskDay)).count();
 
         Map<Long, Long> taskCountByMember = historiesThisPeriod.stream()
                 .filter(h -> h.getCompletedBy() != null && h.getCompletedBy().getId() != null)

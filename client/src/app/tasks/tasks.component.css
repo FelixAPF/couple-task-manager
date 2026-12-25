@@ -24,3 +24,64 @@
 :host ::ng-deep .p-dialog .p-datepicker table {
   width: 100% !important;
 }
+.task-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.activity-form {
+  display: grid;
+  gap: 0.85rem;
+}
+
+.activity-dates {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.activity-dates > * {
+  flex: 1 1 10rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.annual-date {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 4.25rem;
+  gap: 0.5rem;
+}
+
+.activity-input {
+  display: block;
+  width: 100%;
+  min-height: 2.5rem;
+  padding: 0.4rem 0.55rem;
+  border-radius: 0.65rem;
+  border: 1px solid var(--p-form-field-border-color);
+  background: var(--p-form-field-background);
+  color: var(--p-form-field-color);
+  font: inherit;
+}
+
+.activity-input:focus-visible {
+  outline: 2px solid var(--p-primary-color);
+  outline-offset: 2px;
+}
+
+.activity-status {
+  border-radius: 999px;
+  padding: 0.25rem 0.65rem;
+  background: var(--p-highlight-background);
+  color: var(--p-highlight-color);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.activity-paused {
+  background: var(--p-button-warn-background);
+  color: var(--p-button-warn-color);
+}

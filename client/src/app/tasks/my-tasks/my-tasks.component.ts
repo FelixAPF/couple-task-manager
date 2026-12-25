@@ -160,7 +160,7 @@ export class MyTasksComponent implements OnInit, OnDestroy {
           this.messageService.add({
             severity: 'info',
             summary: 'Synchronisation terminée',
-            detail: `${applied} tâche(s) synchronisée(s), ${skipped} tâche(s) déjà complétée(s) entre-temps.`,
+            detail: `${applied} tâche(s) synchronisée(s), ${skipped} tâche(s) ignorée(s) après une modification ou une mise en pause.`,
           });
         } else if (applied > 0) {
           this.messageService.add({
@@ -172,7 +172,7 @@ export class MyTasksComponent implements OnInit, OnDestroy {
           this.messageService.add({
             severity: 'info',
             summary: 'Synchronisation',
-            detail: `${skipped} tâche(s) déjà complétée(s) entre-temps`,
+            detail: `${skipped} tâche(s) ignorée(s) après une modification ou une mise en pause`,
           });
         }
       })

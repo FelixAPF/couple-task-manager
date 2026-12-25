@@ -1,7 +1,7 @@
 import '@angular/compiler';
 import { HttpClient } from '@angular/common/http';
 import { Injector, runInInjectionContext } from '@angular/core';
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Household, HouseholdMember } from '../model/household';
 import { Task } from '../model/task';
@@ -87,6 +87,7 @@ function setup(options: { online?: boolean } = {}) {
   });
 
   const taskServiceMock = {
+    activityChanges$: new Subject<Task[]>(),
     getDashboardTasks: vi.fn(() => of([] as Task[])),
     getTodayHistory: vi.fn(() => of([] as TaskHistoryDto[])),
     completeTask: vi.fn((taskId: number) => of({ id: taskId } as Task)),
@@ -137,6 +138,7 @@ function setup(options: { online?: boolean } = {}) {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -180,8 +182,142 @@ describe('TaskOfflineService', () => {
     const saved = JSON.parse(
       ctx.storage.store.get('tasks:dashboard:v1:9:MONTH') ?? '[]'
     );
-    expect(saved).toHaveLength(2);
+    expect(saved.tasks).toHaveLength(2);
     expect(ctx.offlineState.staleDomains()['tasks']).toBe(false);
+    service.ngOnDestroy();
+    ctx.offlineState.ngOnDestroy();
+  });
+
+  it('filters cached pauses on Montreal dates, including an annual pause over New Year', () => {
+    const ctx = setup({ online: false });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const tasks: Task[] = [
+      { id: 1 },
+      { id: 2, activityMode: 'DISABLED' },
+      { id: 3, activityMode: 'ANNUAL', pauseStart: '2026-11-15', resumeOn: '2027-03-15' },
+      { id: 4, activityMode: 'PERIOD', pauseStart: '2027-03-15', resumeOn: '2027-03-16' },
+    ];
+    ctx.storage.store.set('tasks:dashboard:v1:9:MONTH', JSON.stringify(tasks));
+    const service = ctx.createService();
+    const ids = () => {
+      let result: number[] = [];
+      service.getDashboardTasks().subscribe(({ tasks }) => {
+        result = tasks.map((task) => task.id!);
+      });
+      return result;
+    };
+
+    vi.setSystemTime(new Date('2026-11-15T04:59:59Z'));
+    expect(ids()).toEqual([1, 3, 4]);
+    vi.setSystemTime(new Date('2026-11-15T05:00:00Z'));
+    expect(ids()).toEqual([1, 4]);
+    vi.setSystemTime(new Date('2027-01-01T12:00:00Z'));
+    expect(ids()).toEqual([1, 4]);
+    vi.setSystemTime(new Date('2027-03-15T03:59:59Z'));
+    expect(ids()).toEqual([1, 4]);
+    vi.setSystemTime(new Date('2027-03-15T04:00:00Z'));
+    expect(ids()).toEqual([1, 3]);
+    vi.setSystemTime(new Date('2027-03-16T04:00:00Z'));
+    expect(ids()).toEqual([1, 3, 4]);
+
+    service.ngOnDestroy();
+    ctx.offlineState.ngOnDestroy();
+  });
+
+  it('waits for fresh due dates after cached tasks resume', () => {
+    const ctx = setup({ online: false });
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2027-03-15T04:00:00Z'));
+    const overdue = new Date('2026-11-12T10:00:00Z');
+    const future = new Date('2027-03-16T10:00:00Z');
+    const paused: Task = {
+      activityMode: 'ANNUAL',
+      pauseStart: '2026-11-15',
+      resumeOn: '2027-03-15',
+    };
+    const tasks: Task[] = [
+      { ...paused, id: 1, dueDate: overdue },
+      { ...paused, id: 2, dueDate: future },
+      { id: 3, dueDate: overdue },
+    ];
+    ctx.storage.store.set('tasks:dashboard:v1:9:MONTH', JSON.stringify({
+      tasks,
+      capturedOn: '2026-11-13',
+    }));
+
+    const service = ctx.createService();
+    let result: DashboardTasksResult | undefined;
+    service.getDashboardTasks().subscribe((value) => (result = value));
+    expect(result?.tasks.map((task) => task.id)).toEqual([2, 3]);
+
+    service.ngOnDestroy();
+    ctx.offlineState.ngOnDestroy();
+  });
+
+  it('updates all cached horizons and replaces an in-flight dashboard read on activity changes', () => {
+    const ctx = setup();
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-19T12:00:00Z'));
+    const dueDate = new Date('2026-12-19T12:00:00Z');
+    const cached: Task[] = [{ id: 1, dueDate }, { id: 2, dueDate }, { id: 3, dueDate }];
+    const month = 'tasks:dashboard:v1:9:MONTH';
+    const week = 'tasks:dashboard:v1:9:WEEK';
+    ctx.storage.store.set(month, JSON.stringify(cached));
+    ctx.storage.store.set(week, JSON.stringify(cached));
+
+    const staleResponse = new Subject<Task[]>();
+    const freshResponse = new Subject<Task[]>();
+    ctx.taskServiceMock.getDashboardTasks
+      .mockReturnValueOnce(staleResponse)
+      .mockReturnValueOnce(freshResponse);
+    const service = ctx.createService();
+    const emissions: DashboardTasksResult[] = [];
+    service.getDashboardTasks().subscribe((result) => emissions.push(result));
+
+    const changed: Task[] = [
+      { id: 1, dueDate, activityMode: 'DISABLED', active: false },
+      { id: 2, dueDate: new Date('2027-01-02T12:00:00Z'), activityMode: 'ENABLED' },
+      { id: 3, dueDate, activityMode: 'PERIOD', pauseStart: '2027-01-01', resumeOn: '2027-02-01' },
+    ];
+    ctx.taskServiceMock.activityChanges$.next(changed);
+    expect(ctx.taskServiceMock.getDashboardTasks).toHaveBeenCalledTimes(2);
+    const expectedCache = changed.slice(2);
+    expect(ctx.storage.store.get(month)).toBe(JSON.stringify({ tasks: expectedCache, capturedOn: null }));
+    expect(ctx.storage.store.get(week)).toBe(JSON.stringify({ tasks: expectedCache, capturedOn: null }));
+
+    staleResponse.next(cached);
+    expect(emissions).toHaveLength(1);
+    freshResponse.next(changed.slice(1, 2));
+    expect(emissions[1].tasks).toEqual(changed.slice(1, 2));
+    expect(ctx.storage.store.get(month)).toBe(JSON.stringify({
+      tasks: changed.slice(1, 2),
+      capturedOn: '2026-12-19',
+    }));
+
+    service.ngOnDestroy();
+    ctx.offlineState.ngOnDestroy();
+  });
+
+  it('skips a queued 409, removes the stale cached occurrence, and continues replay', async () => {
+    const ctx = setup({ online: false });
+    const cached: Task[] = [{ id: 1 }, { id: 2 }];
+    const key = 'tasks:dashboard:v1:9:MONTH';
+    ctx.storage.store.set(key, JSON.stringify(cached));
+    const service = ctx.createService();
+    const events: TaskSyncEvent[] = [];
+    service.syncEvents$.subscribe((event) => events.push(event));
+
+    service.completeTask(cached[0]).subscribe();
+    service.skipTask(cached[1]).subscribe();
+    ctx.taskServiceMock.completeTask.mockReturnValueOnce(throwError(() => ({ status: 409 })));
+    ctx.network.onLine = true;
+    ctx.offlineState.reportOnline();
+
+    await vi.waitFor(() => expect(events).toEqual([{ applied: 1, skipped: 1 }]));
+    expect(service.getPendingQueue()).toEqual([]);
+    expect(ctx.storage.store.get(key)).toBe(JSON.stringify({ tasks: cached.slice(1), capturedOn: null }));
+    expect(ctx.taskServiceMock.skipTask).toHaveBeenCalledOnce();
+
     service.ngOnDestroy();
     ctx.offlineState.ngOnDestroy();
   });

@@ -75,6 +75,17 @@ class TaskServiceTest {
     }
 
     @Test
+    void pausedTasksDoNotSendRemindersOrAwardKeys() {
+        TaskActivity.schedule(TaskActivity.Mode.DISABLED, null, null, java.time.Instant.now()).applyTo(task);
+        when(taskRepository.findAllTaskDue(any())).thenReturn(List.of(task));
+        when(taskRepository.lockByIdAndHouseholdId(100L, 1L)).thenReturn(Optional.of(task));
+        taskService.notifyScheduledTaskDue();
+        assertThrows(org.springframework.web.server.ResponseStatusException.class,
+                () -> taskService.completeTask(100L, actor));
+        verifyNoInteractions(pushNotificationService, blindBoxService, taskHistoryRepository);
+    }
+
+    @Test
     void completesTaskOnBehalfOfHouseholdMemberAsIfTheyDidIt() {
         BlindBoxKey key = new BlindBoxKey();
         key.setId(5L);

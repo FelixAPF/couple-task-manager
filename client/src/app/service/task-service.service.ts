@@ -1,5 +1,5 @@
 import { Injectable, OnDestroy } from '@angular/core';
-import { Observable, of, Subscription, tap } from 'rxjs';
+import { Observable, of, Subject, Subscription, tap } from 'rxjs';
 import { Frequency, Task, TaskCreationRqst, TaskWithCompletedDate } from '../model/task';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Assignee, TaskAssignment, TaskAssignmentDto, TaskPeriod } from '../model/task-period';
@@ -22,6 +22,8 @@ export class TaskService implements OnDestroy {
   subscription: Subscription = new Subscription();
   constructor(private http: HttpClient, private confettiService: ConfettiService) { }
   tasks: Observable<Task[]> = of([]);
+  private readonly activityChanges = new Subject<Task[]>();
+  readonly activityChanges$ = this.activityChanges.asObservable();
 
 
   getTaskAssignmentsByDate(completedDate: Date) {
@@ -38,6 +40,21 @@ export class TaskService implements OnDestroy {
 
   retrieveTasks(): Observable<Task[]> {
     return this.http.get<Task[]>(this.baseUrl);
+  }
+
+  getTaskLibrary(): Observable<Task[]> {
+    return this.http.get<Task[]>(`${this.baseUrl}/library`);
+  }
+
+  setActivity(
+    taskIds: number[],
+    activityMode: NonNullable<Task['activityMode']>,
+    pauseStart: string | null,
+    resumeOn: string | null
+  ): Observable<Task[]> {
+    return this.http.put<Task[]>(`${this.baseUrl}/activity`, {
+      taskIds, activityMode, pauseStart, resumeOn,
+    }).pipe(tap((tasks) => this.activityChanges.next(tasks)));
   }
 
   retrieveTaskAssignmentsByTaskId(taskId: number): Observable<TaskAssignment[]> {

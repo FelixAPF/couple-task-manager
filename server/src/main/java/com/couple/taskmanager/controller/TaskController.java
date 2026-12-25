@@ -16,6 +16,12 @@ import java.util.Map;
 @RequestMapping("/tasks")
 public class TaskController extends GenericController<Task, TaskDto, TaskService> {
 
+    @GetMapping(params = "includePaused=true")
+    public List<TaskDto> listIncludingPaused(@AuthenticationPrincipal CTMUser user) {
+        return service.library(user);
+    }
+
+    // Keep the original route for clients running 3.67.
     @GetMapping("/library")
     public List<TaskDto> library(@AuthenticationPrincipal CTMUser user) {
         return service.library(user);

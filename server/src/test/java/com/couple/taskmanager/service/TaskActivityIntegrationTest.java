@@ -74,6 +74,11 @@ class TaskActivityIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$[0].active").value(false));
         em.flush();
         em.clear();
+        assertEquals(today, em.find(Task.class, id).getActivity().getActivityConfiguredOn());
+        mvc.perform(get("/tasks").param("includePaused", "true")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].active").value(false))
+                .andExpect(jsonPath("$[0].pauseStart").value(today.toString()))
+                .andExpect(jsonPath("$[0].resumeOn").value(today.plusDays(7).toString()));
         mvc.perform(get("/tasks/library")).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].pauseStart").value(today.toString()))
                 .andExpect(jsonPath("$[0].resumeOn").value(today.plusDays(7).toString()));
@@ -86,6 +91,18 @@ class TaskActivityIntegrationTest {
         assertTrue(resumed.isActive());
         assertEquals(today, resumed.getDueDate().toInstant().atZone(TaskActivity.ZONE).toLocalDate());
         assertTrue(service.getTaskHistory(id, actor).isEmpty());
+    }
+
+    @Test
+    void winterPausePreservesBothCalendarDays() {
+        LocalDate start = LocalDate.of(2001, 11, 1);
+        LocalDate resume = LocalDate.of(2001, 5, 1);
+        service.setActivity(new TaskActivityRequest(List.of(id), ANNUAL, start, resume), actor);
+        em.flush();
+        em.clear();
+        TaskActivity saved = em.find(Task.class, id).getActivity();
+        assertEquals(start, saved.getPauseStart());
+        assertEquals(resume, saved.getResumeOn());
     }
 
     @Test

@@ -1,12 +1,14 @@
 import '@angular/compiler';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { expect, it, vi } from 'vitest';
 import { TasksComponent } from './tasks.component';
+import { TaskService } from '../service/task-service.service';
 import { Task } from '../model/task';
 
 function setup() {
   const rows: Task[] = [{id: 1, title: 'Filtre du spa'}, {id: 2, title: 'Eau du spa'}, {id: 3, title: 'Cuisine'}];
-  const service = { getTaskLibrary: () => of(rows), setActivity: vi.fn() };
+  rows.forEach(task => task.activityMode = 'ENABLED');
+  const service = { getTaskLibrary: vi.fn(() => of(rows)), setActivity: vi.fn() };
   const view = new TasksComponent(service as any, {} as any, {} as any, {} as any, {} as any, {add: vi.fn()} as any);
   view.loadTasks();
   return { view, rows, service };
@@ -51,4 +53,49 @@ it('keeps the dialog open and the current state intact after invalid dates or a 
   expect(view.showActivityDialog).toBe(true);
   expect(view.activityError).toBeTruthy();
   expect(view.activityLabel(rows[0])).toBe('Active');
+});
+
+it('uses the original list endpoint with an optional flag only for management', () => {
+  const get = vi.fn(() => of([]));
+  const api = new TaskService({get} as any, {} as any);
+  api.getTaskLibrary();
+  api.retrieveTasks();
+  expect(get.mock.calls).toEqual([
+    [api.baseUrl, {params: {includePaused: 'true'}}],
+    [api.baseUrl],
+  ]);
+});
+
+it('keeps older servers usable and enables the pause controls after refresh', () => {
+  const { view, service, rows } = setup();
+  view.activityFilter = 'PAUSED';
+  service.getTaskLibrary.mockReturnValueOnce(of([{id: 1, title: 'Spa'}]));
+  view.loadTasks();
+  expect(view.filteredCount).toBe(1);
+  expect(view.supportsActivity).toBe(false);
+  view.openActivityDialog(view.allTasks[0]);
+  expect(view.showActivityDialog).toBe(false);
+  view.loadTasks();
+  expect(view.supportsActivity).toBe(true);
+  expect(view.filteredCount).toBe(rows.length);
+});
+
+it('keeps the last list on timeout and clears the error on retry', () => {
+  const { view, service, rows } = setup();
+  vi.useFakeTimers();
+  try {
+    service.getTaskLibrary.mockReturnValueOnce(NEVER);
+    view.loadTasks();
+    expect(view.loadingTasks).toBe(true);
+    vi.advanceTimersByTime(10001);
+    expect(view.loadingTasks).toBe(false);
+    expect(view.libraryError).toBe(true);
+    expect(view.allTasks).toEqual(rows);
+    service.getTaskLibrary.mockReturnValueOnce(of([]));
+    view.loadTasks();
+    expect(view.libraryError).toBe(false);
+    expect(view.filteredCount).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
 });

@@ -8,7 +8,7 @@ import {
 import { FormsModule } from '@angular/forms';
 import { DialogService, DynamicDialogRef } from 'primeng/dynamicdialog';
 import { ConfirmationService, MessageService } from 'primeng/api';
-import { finalize, Subscription } from 'rxjs';
+import { finalize, Subscription, timeout } from 'rxjs';
 
 // PrimeNG Modules
 import { MultiSelectModule } from 'primeng/multiselect';
@@ -60,6 +60,10 @@ interface RoomGroup {
 })
 export class TasksComponent implements OnInit, OnDestroy {
   allTasks: Task[] = [];
+  loadingTasks = false;
+  libraryError = false;
+  supportsActivity = false;
+  private libraryRequest?: Subscription;
   groupedTasks: RoomGroup[] = [];
   householdMembers: HouseholdMember[] = [];
   taskSearchTerm: string = '';
@@ -136,18 +140,21 @@ export class TasksComponent implements OnInit, OnDestroy {
   }
 
   loadTasks() {
-    this.subscription.add(
-      this.taskService.getTaskLibrary().subscribe({
+    this.libraryRequest?.unsubscribe();
+    this.loadingTasks = true;
+    this.libraryError = false;
+    this.libraryRequest = this.taskService.getTaskLibrary()
+      .pipe(timeout(10000), finalize(() => this.loadingTasks = false))
+      .subscribe({
         next: (tasks) => {
           this.allTasks = tasks;
+          this.supportsActivity = tasks.some(task => task.activityMode != null);
+          if (!this.supportsActivity) this.activityFilter = 'ALL';
           this.filterTasks();
         },
-        error: () => this.messageService.add({
-          severity: 'error', summary: 'Bibliothèque indisponible',
-          detail: 'Impossible de charger les tâches. Réessayez dans un instant.',
-        }),
-      })
-    );
+        error: () => this.libraryError = true,
+      });
+    this.subscription.add(this.libraryRequest);
   }
 
   filterTasks() {
@@ -188,7 +195,7 @@ export class TasksComponent implements OnInit, OnDestroy {
   }
 
   openActivityDialog(task?: Task, group?: TaskGroup, resume = false): void {
-    if (task && task.id == null) return;
+    if (!this.supportsActivity || (task && task.id == null)) return;
 
     this.activityTaskIds = task ? [task.id!] : group ? group.tasks.map(({ id }) => id) : [];
     this.activityTitle = task?.title ?? group?.name ?? '';
@@ -237,7 +244,7 @@ export class TasksComponent implements OnInit, OnDestroy {
   }
 
   saveActivity(): void {
-    if (!this.activityTaskIds.length || this.savingActivity) return;
+    if (!this.supportsActivity || !this.activityTaskIds.length || this.savingActivity) return;
     this.activityError = '';
     let start: string | null = null;
     let resume: string | null = null;
@@ -261,7 +268,7 @@ export class TasksComponent implements OnInit, OnDestroy {
     this.savingActivity = true;
     this.subscription.add(
       this.taskService.setActivity(this.activityTaskIds, this.activityMode, start, resume)
-        .pipe(finalize(() => this.savingActivity = false))
+        .pipe(timeout(10000), finalize(() => this.savingActivity = false))
         .subscribe({
           next: (tasks) => {
             const changes = new Map(tasks.map((task) => [task.id, task]));

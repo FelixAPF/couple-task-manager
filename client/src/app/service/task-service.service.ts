@@ -43,7 +43,8 @@ export class TaskService implements OnDestroy {
   }
 
   getTaskLibrary(): Observable<Task[]> {
-    return this.http.get<Task[]>(`${this.baseUrl}/library`);
+    // Older servers ignore this flag and still return the complete library.
+    return this.http.get<Task[]>(this.baseUrl, { params: { includePaused: 'true' } });
   }
 
   setActivity(

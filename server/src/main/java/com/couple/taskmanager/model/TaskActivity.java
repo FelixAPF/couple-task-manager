@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.time.*;
 import java.time.temporal.TemporalAdjusters;
 import java.util.Date;
@@ -20,8 +22,12 @@ public class TaskActivity {
     @Enumerated(EnumType.STRING)
     @Column(name = "activity_mode", length = 16)
     private Mode mode;
+    // Bind calendar days directly, without java.sql.Date time zone conversion.
+    @JdbcTypeCode(SqlTypes.LOCAL_DATE)
     private LocalDate pauseStart;
+    @JdbcTypeCode(SqlTypes.LOCAL_DATE)
     private LocalDate resumeOn;
+    @JdbcTypeCode(SqlTypes.LOCAL_DATE)
     private LocalDate activityConfiguredOn;
     private Instant activityChangedAt;
 
@@ -69,6 +75,7 @@ public class TaskActivity {
     }
 
     // Deriving the last reopening boundary also handles a server that was offline on that date.
+    @JdbcTypeCode(SqlTypes.LOCAL_DATE)
     private LocalDate lastResume(LocalDate day) {
         if (mode == Mode.PERIOD && !day.isBefore(resumeOn)) return resumeOn;
         if (mode != Mode.ANNUAL) return null;

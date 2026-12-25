@@ -34,6 +34,7 @@ jobs:
       run_backend: ${{ steps.targets.outputs.backend }}
       run_frontend: ${{ steps.targets.outputs.frontend }}
       run_android: ${{ steps.targets.outputs.android }}
+      backend_revision: ${{ steps.version_bump.outputs.backend_revision }}
       target_sha: ${{ steps.version_bump.outputs.target_sha }}
       app_version: ${{ steps.version_bump.outputs.app_version }}
 
@@ -51,6 +52,7 @@ jobs:
               - 'server/**'
               - '.github/workflows/android-deploy.yml'
             frontend:
+              - '.github/scripts/backend-ready*.mjs'
               - 'client/**'
               - '.github/workflows/android-deploy.yml'
             android:
@@ -95,7 +97,7 @@ jobs:
 
             if ! (git diff --quiet && git diff --staged --quiet); then
               git commit -m "chore: bump version to $NEW_VERSION [skip ci]"
-              git pull --rebase origin main
+              # Do not silently include newer commits outside this run's path filters.
               git push origin HEAD:main
             fi
 
@@ -107,6 +109,10 @@ jobs:
 
           echo "app_version=$APP_VERSION" >> "$GITHUB_OUTPUT"
           echo "target_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          # Ignore only the auto-bumped version label so client-only releases can reuse the live API.
+          set -o pipefail
+          REVISION=$(git ls-files --stage -- server/ ':!server/src/main/resources/version.properties' | sha256sum | cut -d' ' -f1)
+          echo "backend_revision=$REVISION" >> "$GITHUB_OUTPUT"
 
   backend:
     needs: prepare
@@ -131,6 +137,13 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
           cache: 'maven'
+
+      - name: Embed backend revision in the server artifact
+        env:
+          BACKEND_REVISION: ${{ needs.prepare.outputs.backend_revision }}
+        run: |
+          [[ "$BACKEND_REVISION" =~ ^[a-f0-9]{64}$ ]]
+          printf '\napp.backend-revision=%s\n' "$BACKEND_REVISION" >> server/src/main/resources/version.properties
 
       - name: Run Backend Tests
         working-directory: ./server
@@ -159,8 +172,14 @@ jobs:
           cache-to: type=gha,mode=max,scope=backend
 
   frontend-and-android:
-    needs: prepare
-    if: needs.prepare.outputs.run_frontend == 'true' || needs.prepare.outputs.run_android == 'true'
+    needs: [prepare, backend]
+    # A skipped backend is only acceptable when no server deployment was requested.
+    if: >-
+      ${{ !cancelled() &&
+      needs.prepare.result == 'success' &&
+      (needs.backend.result == 'success' ||
+       (needs.backend.result == 'skipped' && needs.prepare.outputs.run_backend == 'false')) &&
+      (needs.prepare.outputs.run_frontend == 'true' || needs.prepare.outputs.run_android == 'true') }}
     runs-on: ubuntu-latest
     env:
       APP_VERSION: ${{ needs.prepare.outputs.app_version }}
@@ -182,6 +201,9 @@ jobs:
           node-version: '24'
           cache: 'npm'
           cache-dependency-path: client/package-lock.json
+
+      - name: Test deployment checks
+        run: node --test .github/scripts/backend-ready.test.mjs
 
       - name: Set up JDK 21
         if: needs.prepare.outputs.run_android == 'true'
@@ -244,6 +266,13 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
+      - name: Verify live API before web and OTA publication
+        if: needs.prepare.outputs.run_frontend == 'true'
+        timeout-minutes: 30
+        env:
+          BACKEND_REVISION: ${{ needs.prepare.outputs.backend_revision }}
+        run: node .github/scripts/backend-ready.mjs
+
       - name: Build and push Frontend image
         if: needs.prepare.outputs.run_frontend == 'true'
         uses: docker/build-push-action@v6
@@ -273,6 +302,13 @@ jobs:
           SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_SIGNING_KEY_PASSWORD }}
           SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_SIGNING_STORE_PASSWORD }}
+
+      - name: Verify live API before Android publication
+        if: needs.prepare.outputs.run_android == 'true'
+        timeout-minutes: 30
+        env:
+          BACKEND_REVISION: ${{ needs.prepare.outputs.backend_revision }}
+        run: node .github/scripts/backend-ready.mjs
 
       - name: Upload Android App Bundle to Internal Testing
         if: needs.prepare.outputs.run_android == 'true'

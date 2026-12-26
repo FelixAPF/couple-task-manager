@@ -1,3 +1,4 @@
+import { DecimalInputDirective } from './shared/decimal-input.directive';
 import { NgModule } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ButtonModule } from 'primeng/button';
@@ -64,6 +65,7 @@ import { ThumbUrlPipe } from './shared/pipes/thumb-url.pipe';
     RatingModule,
     TabsModule,
     InputNumberModule,
+    DecimalInputDirective,
     DialogModule,
     SelectModule,
     ClipboardModule,
@@ -115,6 +117,7 @@ import { ThumbUrlPipe } from './shared/pipes/thumb-url.pipe';
     RatingModule,
     TabsModule,
     InputNumberModule,
+    DecimalInputDirective,
     DialogModule,
     SelectModule,
     ClipboardModule,

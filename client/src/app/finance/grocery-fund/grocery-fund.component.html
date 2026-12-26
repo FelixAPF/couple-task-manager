@@ -359,8 +359,7 @@
       <label class="font-bold text-surface-700 dark:text-surface-300"
         >Durée du cycle (jours)</label
       >
-      <p-inputnumber
-        [(ngModel)]="configCycleLength"
+      <p-inputnumber [maxFractionDigits]="0" [(ngModel)]="configCycleLength"
         [min]="1"
         [max]="365"
         [showButtons]="true"

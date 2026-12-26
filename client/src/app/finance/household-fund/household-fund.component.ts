@@ -1,3 +1,4 @@
+import { DecimalInputDirective } from '../../shared/decimal-input.directive';
 import {
   Component,
   inject,
@@ -41,6 +42,7 @@ import { RouterModule } from '@angular/router';
     DialogModule,
     InputTextModule,
     InputNumberModule,
+    DecimalInputDirective,
     DatePickerModule,
     SelectButtonModule,
     AvatarModule,

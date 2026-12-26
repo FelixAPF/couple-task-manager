@@ -1,3 +1,5 @@
+import { DecimalInputDirective } from '../shared/decimal-input.directive';
+import { InputNumberModule } from 'primeng/inputnumber';
 import { PrivateImagePipe } from '../shared/pipes/private-image.pipe';
 import {
   Component,
@@ -39,6 +41,8 @@ export interface Splitter {
     PrivateImagePipe,
     CommonModule,
     FormsModule,
+    InputNumberModule,
+    DecimalInputDirective,
     ButtonModule,
     ToastModule,
     TooltipModule,

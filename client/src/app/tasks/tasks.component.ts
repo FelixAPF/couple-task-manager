@@ -65,6 +65,8 @@ export class TasksComponent implements OnInit, OnDestroy {
   supportsActivity = false;
   private libraryRequest?: Subscription;
   groupedTasks: RoomGroup[] = [];
+  inactiveGroups: RoomGroup[] = [];
+  inactiveCount = 0;
   householdMembers: HouseholdMember[] = [];
   taskSearchTerm: string = '';
   filteredCount: number = 0;
@@ -177,8 +179,15 @@ export class TasksComponent implements OnInit, OnDestroy {
 
     this.filteredCount = tasksToGroup.length;
 
+    const inactive = tasksToGroup.filter(task => task.active === false);
+    this.inactiveCount = inactive.length;
+    this.inactiveGroups = this.groupByRoom(inactive);
+    this.groupedTasks = this.groupByRoom(tasksToGroup.filter(task => task.active !== false));
+  }
+
+  private groupByRoom(tasks: Task[]): RoomGroup[] {
     const groups: { [key: string]: Task[] } = {};
-    tasksToGroup.forEach((task) => {
+    tasks.forEach((task) => {
       const roomKey = task.room || 'OTHER';
       if (!groups[roomKey]) {
         groups[roomKey] = [];
@@ -186,7 +195,7 @@ export class TasksComponent implements OnInit, OnDestroy {
       groups[roomKey].push(task);
     });
 
-    this.groupedTasks = Object.keys(groups)
+    return Object.keys(groups)
       .map((room) => ({
         room,
         tasks: groups[room],

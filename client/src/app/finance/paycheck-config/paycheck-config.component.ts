@@ -1,3 +1,4 @@
+import { DecimalInputDirective } from '../../shared/decimal-input.directive';
 import {
   Component,
   inject,
@@ -22,6 +23,7 @@ import { PaycheckConfig } from '../../model/finance.model';
     RouterModule,
     ButtonModule,
     InputNumberModule,
+    DecimalInputDirective,
     SelectModule,
     DatePickerModule,
   ],

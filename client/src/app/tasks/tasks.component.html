@@ -17,6 +17,19 @@
     </div>
   </div>
 
+  @if (inactiveCount) {
+    <details class="mb-8 rounded-3xl border border-surface-200 dark:border-surface-700 bg-surface-50 dark:bg-surface-900 p-4 sm:p-6"
+      [open]="activityFilter === 'PAUSED' || !!taskSearchTerm || inactiveCount === filteredCount">
+      <summary class="cursor-pointer text-lg font-bold text-surface-900 dark:text-white">
+        <i class="pi pi-pause-circle mx-2 text-primary-500" aria-hidden="true"></i>
+        Tâches désactivées ou en pause ({{ inactiveCount }})
+      </summary>
+      <div class="mt-6">
+        <ng-container *ngTemplateOutlet="roomList; context: { $implicit: inactiveGroups }"></ng-container>
+      </div>
+    </details>
+  }
+
   <!-- Macros Section -->
   <div class="mb-12">
     <div class="flex justify-between items-center mb-6 px-2">
@@ -97,7 +110,9 @@
           (onClick)="openActivityDialog()" [disabled]="allTasks.length === 0"></p-button>
       </section>
     }
-    @for (group of groupedTasks; track group.room) {
+    <ng-container *ngTemplateOutlet="roomList; context: { $implicit: groupedTasks }"></ng-container>
+    <ng-template #roomList let-rooms>
+      @for (group of rooms; track group.room) {
       <div class="mb-10">
         <!-- Room Header -->
         <div class="flex items-center gap-3 mb-6 px-2">
@@ -173,6 +188,8 @@
           </div>
         </div>
       }
+
+    </ng-template>
 
       <!-- Empty Search State -->
       @if (!loadingTasks && !libraryError && filteredCount === 0) {

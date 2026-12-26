@@ -1,3 +1,4 @@
+import { DecimalInputDirective } from '../../shared/decimal-input.directive';
 import {
   Component,
   inject,
@@ -51,6 +52,7 @@ import { PrivateImagePipe } from '../../shared/pipes/private-image.pipe';
     DialogModule,
     InputTextModule,
     InputNumberModule,
+    DecimalInputDirective,
     DatePickerModule,
     SelectButtonModule,
     AvatarModule,

@@ -1,3 +1,4 @@
+import { DecimalInputDirective } from '../../shared/decimal-input.directive';
 import {
   Component,
   inject,
@@ -40,6 +41,7 @@ import {
     ButtonModule,
     InputTextModule,
     InputNumberModule,
+    DecimalInputDirective,
     SelectModule,
     CheckboxModule,
     TooltipModule,

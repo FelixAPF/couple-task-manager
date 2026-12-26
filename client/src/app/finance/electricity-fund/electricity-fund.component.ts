@@ -1,3 +1,4 @@
+import { DecimalInputDirective } from '../../shared/decimal-input.directive';
 import {
   Component,
   inject,
@@ -144,6 +145,7 @@ function distributeBillAcrossMonths(
     DialogModule,
     InputTextModule,
     InputNumberModule,
+    DecimalInputDirective,
     DatePickerModule,
     SelectButtonModule,
     AvatarModule,

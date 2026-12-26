@@ -29,7 +29,7 @@ it('defaults to active, pauses a group for winter and filters the library withou
   view.taskSearchTerm = 'filtre';
   view.filterTasks();
   expect(view.filteredCount).toBe(1);
-  view.openActivityDialog(view.groupedTasks[0].tasks[0], undefined, true);
+  view.openActivityDialog(view.inactiveGroups[0].tasks[0], undefined, true);
   service.setActivity.mockReturnValue(of([rows[0]]));
   view.saveActivity();
   expect(service.setActivity).toHaveBeenLastCalledWith([1], 'ENABLED', null, null);
@@ -98,4 +98,20 @@ it('keeps the last list on timeout and clears the error on retry', () => {
   } finally {
     vi.useRealTimers();
   }
+});
+
+it('separates inactive tasks from active rooms and respects search and filters', () => {
+  const {view, rows} = setup();
+  Object.assign(rows[0], {active: false, activityMode: 'DISABLED'});
+  Object.assign(rows[1], {active: false, activityMode: 'ANNUAL'});
+  view.filterTasks();
+  expect(view.inactiveGroups[0].tasks).toEqual(rows.slice(0, 2));
+  expect(view.groupedTasks[0].tasks).toEqual([rows[2]]);
+  view.taskSearchTerm = 'filtre';
+  view.filterTasks();
+  expect(view.inactiveCount).toBe(1);
+  expect(view.groupedTasks).toEqual([]);
+  view.activityFilter = 'ACTIVE';
+  view.filterTasks();
+  expect(view.inactiveCount).toBe(0);
 });

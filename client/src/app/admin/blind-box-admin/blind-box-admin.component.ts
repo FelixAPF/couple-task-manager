@@ -1,3 +1,4 @@
+import { CardCropDirective, CropControlsComponent, CropSurfaceDirective, DEFAULT_CROP, sameCrop } from '../../blindbox/card-crop';
 import { ImportStudioComponent } from './import/import-studio.component';
 import {
   Component,
@@ -55,6 +56,7 @@ export type AdminTab = 'rarities' | 'collections' | 'keys' | 'settings';
   selector: 'app-blind-box-admin',
   standalone: true,
   imports: [
+    CardCropDirective, CropControlsComponent, CropSurfaceDirective,
     ImportStudioComponent,
     CommonModule,
     FormsModule,
@@ -173,6 +175,8 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
   previewEffects: CardEffectType[] = [];
   replay = 0;
   demoImage = '';
+  demoCrop: BlindBoxItem['crop'];
+  readonly defaultCrop = DEFAULT_CROP;
 
   openEffectsShowcase(target: 'gallery' | 'rarity' | 'item' = 'gallery') {
     this.galleryTarget = target;
@@ -180,6 +184,7 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
     this.previewItem = target === 'item' ? this.editingItem : null;
     const demo = this.previewItem ?? this.activeCollection?.items?.find(i => i.imageUrl);
     this.demoImage = demo?.imageUrl ?? '';
+    this.demoCrop = demo?.crop;
     const choice = target === 'rarity' ? this.editingRarity.effectType
       : target === 'item' ? this.editingItem.overrideEffectType ?? this.editingItem.rarity?.effectType
       : this.showcaseEffect;
@@ -273,6 +278,7 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
     this.galleryTarget = 'preview';
     this.previewItem = item;
     this.demoImage = item.imageUrl ?? '';
+    this.demoCrop = item.crop;
     this.previewTier = previewRevealTier(item, this.activeCollection);
     this.previewEffects = resolveEffects(item, this.previewTier);
     this.showcaseEffect = this.previewEffects[0] ?? 'STANDARD';
@@ -667,6 +673,12 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
     this.showItemDialog = true;
   }
 
+  setItemImage(url: string): void {
+    if (url === this.editingItem.imageUrl) return;
+    this.editingItem.imageUrl = url;
+    this.editingItem.crop = null;
+  }
+
   saveItem(): void {
     if (this.savingItem()) return;
     const { id, itemNumber, name, subtitle, description, imageUrl, rarity, overrideEffectType } =
@@ -685,6 +697,7 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
     // artwork or a second (stale) copy of the card being edited.
     const payload: BlindBoxItemSave = {
       id, itemNumber, name, subtitle, description, imageUrl,
+      crop: imageUrl ? this.editingItem.crop ?? null : null,
       collection: { id: collectionId },
       rarity: { id: rarity.id },
       overrideEffectType: overrideEffectType ?? null,
@@ -696,6 +709,11 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
       .pipe(timeout(SAVE_TIMEOUT_MS), finalize(() => this.savingItem.set(false)))
       .subscribe({
         next: (saved) => {
+          if (saved && !sameCrop(saved.crop, payload.crop)) {
+            this.editingItem.id = saved.id;
+            this.itemSaveError.set('Carte enregistrée, mais le serveur n’a pas confirmé le cadrage. Vérifiez la version du serveur.');
+            return;
+          }
           if (!saved || (saved.overrideEffectType ?? null) !== payload.overrideEffectType ||
               !!saved.combineEffects !== payload.combineEffects) {
             this.itemSaveError.set('Le serveur n’a pas confirmé l’effet choisi. Vérifiez la carte avant de réessayer.');
@@ -765,10 +783,12 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
     if (!file) return;
 
     this.isUploadingImage = true;
+    const target = this.editingItem;
     this.fileService.postFile(file, true).subscribe({
       next: (res: any) => {
         this.isUploadingImage = false;
-        this.editingItem.imageUrl = res.url || res.fileName;
+        if (target !== this.editingItem) return;
+        this.setItemImage(res.url || res.fileName);
         this.messageService.add({
           severity: 'success',
           summary: 'Artwork téléversé',

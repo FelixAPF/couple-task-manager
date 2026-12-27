@@ -27,5 +27,6 @@ public class HouseholdStatsDto {
     private List<MemberTaskStatDto> memberTaskStats;
     private List<MemberChefStatDto> memberChefStats;
     private MemberChefStatDto topChef;
-    private MealTrendDto mealTrend;
+    private HouseholdTrendDto mealTrend;
+    private HouseholdTrendDto taskTrend;
 }

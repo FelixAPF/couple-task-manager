@@ -113,7 +113,7 @@
             <button class="portrait" [style.border-color]="item.rarity?.borderColor" [attr.aria-label]="'Aperçu de ' + item.name" (click)="openPreview(item)">
               <i class="pi pi-image"></i>
               @if (item.imageUrl) {
-                <img loading="lazy" draggable="false" [attr.src]="(item.imageUrl | privateImage | async)" alt="" (error)="$any($event.target).hidden=true" (load)="$any($event.target).hidden=false">
+                <img loading="lazy" draggable="false" [cardCrop]="item.crop" [attr.src]="(item.imageUrl | privateImage | async)" alt="" (error)="$any($event.target).hidden=true" (load)="$any($event.target).hidden=false">
               }
               <span>#{{ item.itemNumber | number:'3.0-0' }}</span><i class="pi pi-eye"></i>
             </button>
@@ -366,20 +366,21 @@
         <div class="flex items-center gap-2">
           <input type="file" #cardInput class="hidden" accept="image/*" (change)="onUploadItemArtwork($event)">
           <p-button icon="pi pi-camera" label="Choisir" (click)="cardInput.click()" [loading]="isUploadingImage" [outlined]="true" severity="secondary" styleClass="!rounded-2xl font-bold"></p-button>
-          <input pInputText [(ngModel)]="editingItem.imageUrl" placeholder="Ou URL d'image..." class="min-w-0 flex-grow !rounded-2xl text-xs" />
+          <input pInputText [ngModel]="editingItem.imageUrl" (ngModelChange)="setItemImage($event)" [disabled]="isUploadingImage || savingItem()" placeholder="Ou URL d'image..." class="min-w-0 flex-grow !rounded-2xl text-xs" />
         </div>
-        <!-- Clic sur l'image de la modale d'édition pour tester l'effet -->
         @if (editingItem.imageUrl) {
-          <div
-            class="item-preview-container cursor-pointer"
-            (click)="openPreview(editingItem)"
-            pTooltip="Cliquer pour voir le rendu avec effets"
-            tooltipPosition="bottom">
-            <img [attr.src]="(editingItem.imageUrl | privateImage | async)" class="image-preview item-preview mt-2">
-            <div class="preview-test-tag">
-              <i class="pi pi-sparkles"></i> Tester le tirage dans cette collection
+          @let frame = editingItem.crop ?? defaultCrop;
+          <fieldset class="portrait-editor" [disabled]="savingItem() || isUploadingImage">
+            <div class="portrait-stage" [cropSurface]="frame" (cropMoved)="editingItem.crop = $event"
+              [style.border-color]="editingItem.rarity?.borderColor">
+              <img [attr.src]="(editingItem.imageUrl | privateImage | async)" [cardCrop]="frame"
+                [alt]="editingItem.name || 'Illustration de la carte'" draggable="false">
             </div>
-          </div>
+            <app-crop-controls [crop]="frame" (cropChange)="editingItem.crop = $event" />
+            <button type="button" class="preview-test-tag" (click)="openPreview(editingItem)">
+              <i class="pi pi-sparkles"></i> Tester le tirage dans cette collection
+            </button>
+          </fieldset>
         }
       </div>
   </div>
@@ -486,7 +487,7 @@
           <div class="fx-card">
             <div class="fx-art">
               @if (demoImage) {
-                <img [attr.src]="(demoImage | privateImage | async)" alt="" (error)="demoImage = ''">
+                <img [cardCrop]="demoCrop" [attr.src]="(demoImage | privateImage | async)" alt="" (error)="demoImage = ''">
               } @else {
                 <div class="fx-landscape" aria-hidden="true"></div>
               }

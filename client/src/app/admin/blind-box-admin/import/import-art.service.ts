@@ -94,7 +94,7 @@ export class ImportArtService {
   standalone: true,
   template: `@if (src) { <img [src]="src" alt=""> } @else { <i class="pi pi-user"></i> }`,
   styles: [`:host {display:grid;place-items:center;overflow:hidden;background:var(--tint);color:var(--soft)}
-    img {width:100%;height:100%;min-height:0;object-fit:cover;object-position:50% 25%}`]
+    img {width:100%;height:100%;min-height:0;object-fit:cover;object-position:center top}`]
 })
 export class ImportThumbComponent implements OnChanges, OnDestroy {
   @Input() url = '';

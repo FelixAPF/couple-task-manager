@@ -1,10 +1,11 @@
-import { AsyncPipe, DecimalPipe } from '@angular/common';
+import { CropControlsComponent, CropSurfaceDirective, DEFAULT_CROP } from '../../../blindbox/card-crop';
+import { AsyncPipe } from '@angular/common';
 import { ChangeDetectorRef, Component, EventEmitter, Input, OnChanges, OnDestroy, Output, SimpleChanges, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Observable, catchError, defer, of, shareReplay } from 'rxjs';
 import { RevealFxComponent } from '../../../blindbox/reveal/reveal-fx.component';
 import { canCombineEffects, effectChoices, resolveEffects } from '../../../blindbox/reveal/effect-library';
-import { BlindBoxItem, BlindBoxRarity, CardEffectType } from '../../../model/blind-box.model';
+import { CardCrop, BlindBoxItem, BlindBoxRarity, CardEffectType } from '../../../model/blind-box.model';
 import { RevealTier, resolveRevealTier } from '../../../utils/blindbox-tier.utils';
 import { ImportArtService } from './import-art.service';
 import { ImportCard } from './import.models';
@@ -12,7 +13,7 @@ import { ImportCard } from './import.models';
 @Component({
   selector: 'app-import-card-editor',
   standalone: true,
-  imports: [AsyncPipe, DecimalPipe, FormsModule, RevealFxComponent],
+  imports: [AsyncPipe, CropControlsComponent, CropSurfaceDirective, FormsModule, RevealFxComponent],
   templateUrl: './import-card-editor.component.html',
   styleUrl: './import-card-editor.component.css',
 })
@@ -43,7 +44,6 @@ export class ImportCardEditorComponent implements OnChanges, OnDestroy {
   uploadBusy = false;
   imageFailed = false;
   private artworkRevision = 0;
-  private drag?: { id: number; startX: number; startY: number; offsetX: number; offsetY: number; overflowX: number; overflowY: number };
 
   ngOnChanges(changes: SimpleChanges): void {
     this.syncEffects();
@@ -55,7 +55,6 @@ export class ImportCardEditorComponent implements OnChanges, OnDestroy {
     this.showingEffects = false;
     this.uploadError = '';
     this.uploadBusy = false;
-    this.drag = undefined;
   }
 
   ngOnDestroy(): void {
@@ -82,7 +81,7 @@ export class ImportCardEditorComponent implements OnChanges, OnDestroy {
     this.card.imageIndex = index;
     delete this.card.customImage;
     this.syncArtwork();
-    this.resetCrop();
+    this.setCrop(DEFAULT_CROP);
   }
 
   async loadReplacement(event: Event): Promise<void> {
@@ -118,7 +117,7 @@ export class ImportCardEditorComponent implements OnChanges, OnDestroy {
       if (this.artworkRevision !== revision) return;
       this.card.customImage = replacement;
       this.syncArtwork();
-      this.resetCrop();
+      this.setCrop(DEFAULT_CROP);
     } catch (error) {
       if (this.artworkRevision === revision) {
         this.uploadError = error instanceof Error && file.size > 25 * 1024 * 1024
@@ -143,52 +142,12 @@ export class ImportCardEditorComponent implements OnChanges, OnDestroy {
     this.replay++;
   }
 
-  cropChanged(): void {
+  setCrop(crop: CardCrop): void {
+    this.card.zoom = crop.zoom;
+    this.card.offsetX = crop.offsetX;
+    this.card.offsetY = crop.offsetY;
     this.card.imageUrl = '';
     this.changed.emit();
-  }
-
-  resetCrop(): void {
-    this.card.zoom = 1;
-    this.card.offsetX = 50;
-    this.card.offsetY = 50;
-    this.cropChanged();
-  }
-
-  startDrag(event: PointerEvent, stage: HTMLDivElement): void {
-    if (!event.isPrimary || event.button !== 0 || this.imageFailed) return;
-    const image = stage.querySelector('img');
-    if (!image?.naturalWidth || !image.naturalHeight) return;
-
-    const width = stage.clientWidth;
-    const height = stage.clientHeight;
-    const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight) * this.card.zoom;
-    this.drag = {
-      id: event.pointerId,
-      startX: event.clientX,
-      startY: event.clientY,
-      offsetX: this.card.offsetX,
-      offsetY: this.card.offsetY,
-      overflowX: Math.max(0, image.naturalWidth * scale - width),
-      overflowY: Math.max(0, image.naturalHeight * scale - height),
-    };
-    stage.setPointerCapture(event.pointerId);
-  }
-
-  moveDrag(event: PointerEvent): void {
-    const drag = this.drag;
-    if (!drag || drag.id !== event.pointerId) return;
-    if (drag.overflowX > 1) {
-      this.card.offsetX = Math.max(0, Math.min(100, Math.round(drag.offsetX - (event.clientX - drag.startX) * 100 / drag.overflowX)));
-    }
-    if (drag.overflowY > 1) {
-      this.card.offsetY = Math.max(0, Math.min(100, Math.round(drag.offsetY - (event.clientY - drag.startY) * 100 / drag.overflowY)));
-    }
-    this.cropChanged();
-  }
-
-  stopDrag(event: PointerEvent): void {
-    if (this.drag?.id === event.pointerId) this.drag = undefined;
   }
 
   private syncArtwork(): void {

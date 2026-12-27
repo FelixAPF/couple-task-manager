@@ -11,7 +11,7 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class MealTrendDto {
+public class HouseholdTrendDto {
     private List<String> labels;
-    private List<MemberMealTrendSeriesDto> series;
+    private List<MemberTrendSeriesDto> series;
 }

@@ -34,10 +34,7 @@
     @let hasImage = !!image && !imageFailed;
     <div class="art-backdrop" [style.--card-accent]="rarity?.borderColor || '#a6b4d0'">
       <div class="art-frame">
-        <div #cropSurface class="crop-surface" [class.can-drag]="hasImage"
-          (pointerdown)="startDrag($event, cropSurface)" (pointermove)="moveDrag($event)"
-          (pointerup)="stopDrag($event)" (pointercancel)="stopDrag($event)"
-          (lostpointercapture)="stopDrag($event)">
+        <div class="crop-surface" [class.can-drag]="hasImage" [cropSurface]="card" (cropMoved)="setCrop($event)">
           @if (hasImage) {
             <img class="preview-image" [src]="image" [alt]="card.name || 'Illustration de la carte'"
               [style.left.%]="(1 - card.zoom) * card.offsetX"
@@ -94,29 +91,7 @@
     </div>
 
     @if (hasImage) {
-      <div class="crop-controls">
-        <div class="panel-heading">
-          <h4>Recadrage</h4>
-          <button class="editor-button" type="button" (click)="resetCrop()">Réinitialiser</button>
-        </div>
-        <p class="field-hint">Faites glisser l’image pour la repositionner.</p>
-
-        <label class="range-field">
-          <span>Zoom <output>{{ card.zoom * 100 | number:'1.0-0' }} %</output></span>
-          <input type="range" min="1" max="3" step="0.05" [ngModel]="card.zoom"
-            [ngModelOptions]="editOptions" (ngModelChange)="card.zoom = $event; cropChanged()">
-        </label>
-        <label class="range-field">
-          <span>Position horizontale <output>{{ card.offsetX }} %</output></span>
-          <input type="range" min="0" max="100" step="1" [ngModel]="card.offsetX"
-            [ngModelOptions]="editOptions" (ngModelChange)="card.offsetX = $event; cropChanged()">
-        </label>
-        <label class="range-field">
-          <span>Position verticale <output>{{ card.offsetY }} %</output></span>
-          <input type="range" min="0" max="100" step="1" [ngModel]="card.offsetY"
-            [ngModelOptions]="editOptions" (ngModelChange)="card.offsetY = $event; cropChanged()">
-        </label>
-      </div>
+      <app-crop-controls [crop]="card" (cropChange)="setCrop($event)" />
     }
   </section>
 

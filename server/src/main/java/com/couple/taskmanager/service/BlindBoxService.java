@@ -278,12 +278,21 @@ public class BlindBoxService {
     }
     @Transactional
     public BlindBoxItem saveItem(BlindBoxItem item) {
+        if (item.getCrop() != null && !item.getCrop().withinBounds()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Cadrage de la carte invalide.");
+        }
         if (item.getCollection() != null && item.getCollection().getId() != null) {
             Long collectionId = item.getCollection().getId();
             BlindBoxCollection col = collectionRepository.findByIdForUpdate(collectionId)
                     .orElseThrow(() -> new NoSuchElementException("Collection introuvable"));
             // Imports and the manual editor share the same collection lock.
-            boolean unchangedNumber = item.getId() != null && itemRepository.findById(item.getId())
+            var previous = item.getId() == null ? Optional.<BlindBoxItem>empty() : itemRepository.findById(item.getId());
+            // Clients predating crop controls omit the crop when editing unrelated fields.
+            if (item.getCrop() == null) {
+                previous.filter(existing -> Objects.equals(existing.getImageUrl(), item.getImageUrl()))
+                        .ifPresent(existing -> item.setCrop(existing.getCrop()));
+            }
+            boolean unchangedNumber = previous
                     .filter(existing -> Objects.equals(existing.getCollection().getId(), collectionId)
                             && Objects.equals(existing.getItemNumber(), item.getItemNumber()))
                     .isPresent();

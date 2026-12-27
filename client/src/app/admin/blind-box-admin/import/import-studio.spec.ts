@@ -42,6 +42,7 @@ describe('Import studio', () => {
     expect(mapping.at(-1)).toBe(16);
     expect(defaultMapping(ranks.slice(0,1))).toEqual([10,10,10,10,10]);
     const draft = newCard(c,'Début',2,mapping,true);
+    expect(draft).toMatchObject({ zoom: 1, offsetX: 50, offsetY: 0 });
     expect(draft.variant).toBe(true);
     expect(toPayload({...draft,customImage:'local'})).not.toHaveProperty('customImage');
     expect(toPayload(draft)).not.toHaveProperty('images');

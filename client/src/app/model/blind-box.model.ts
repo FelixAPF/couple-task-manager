@@ -43,7 +43,14 @@ export interface BlindBoxCollection {
   boxes?: BlindBox[];
 }
 
+export interface CardCrop {
+  zoom: number;
+  offsetX: number;
+  offsetY: number;
+}
+
 export interface BlindBoxItem {
+  crop?: CardCrop | null;
   id?: number;
   collectionId?: number;
   collection?: BlindBoxCollection;
@@ -59,7 +66,7 @@ export interface BlindBoxItem {
 }
 
 export interface BlindBoxItemSave extends Pick<BlindBoxItem,
-  'id' | 'name' | 'itemNumber' | 'subtitle' | 'description' | 'imageUrl'> {
+  'id' | 'name' | 'itemNumber' | 'subtitle' | 'description' | 'imageUrl' | 'crop'> {
   collection: { id: number };
   rarity: { id: number };
   overrideEffectType: CardEffectType | null;
@@ -91,6 +98,7 @@ export interface UserKeyInventory {
 }
 
 export interface PokedexCard {
+  crop?: CardCrop | null;
   id: number;
   itemNumber: number;
   name: string;

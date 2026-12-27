@@ -79,7 +79,7 @@
   to { transform: none; }
 }
 .art { flex: 1; position: relative; overflow: hidden; border-radius: 8px; }
-.art img, .mini img { width: 100%; height: 100%; object-fit: cover; position: absolute; inset: 0; }
+.art img, .mini img { width: 100%; height: 100%; object-fit: cover; object-position: center top; position: absolute; inset: 0; }
 .rank {
   position: absolute; left: .4rem; bottom: .4rem; max-width: calc(100% - .8rem);
   padding: .15rem .5rem; border-radius: 20px; background: #171829; font-size: .63rem;

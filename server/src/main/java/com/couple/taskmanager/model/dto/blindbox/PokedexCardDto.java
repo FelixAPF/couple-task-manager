@@ -2,6 +2,7 @@ package com.couple.taskmanager.model.dto.blindbox;
 
 import com.couple.taskmanager.enums.CardEffectType;
 import com.couple.taskmanager.model.blindbox.BlindBoxItem;
+import com.couple.taskmanager.model.blindbox.CardCrop;
 import com.couple.taskmanager.model.blindbox.BlindBoxRarity;
 import com.couple.taskmanager.model.blindbox.UserCollectionItem;
 import lombok.AllArgsConstructor;
@@ -20,6 +21,7 @@ public class PokedexCardDto {
     private String subtitle;
     private String description;
     private String imageUrl;
+    private CardCrop crop;
     private BlindBoxRarity rarity;
     private CardEffectType overrideEffectType;
     private Boolean combineEffects;
@@ -42,6 +44,7 @@ public class PokedexCardDto {
             this.subtitle = item.getSubtitle();
             this.description = item.getDescription();
             this.imageUrl = item.getImageUrl();
+            this.crop = item.getCrop();
         } else {
             this.name = null;
             this.subtitle = null;

@@ -11,7 +11,7 @@ import java.util.List;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class MemberMealTrendSeriesDto {
+public class MemberTrendSeriesDto {
     private Long memberId;
     private String name;
     private List<Long> counts;

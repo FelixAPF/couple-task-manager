@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 import java.time.*;
 import java.time.temporal.TemporalAdjusters;
 import java.util.*;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -159,14 +160,10 @@ public class HouseholdService {
                 ? memberChefStats.get(0)
                 : null;
 
-        MealTrendDto mealTrend = buildMealTrend(
-                mealsThisPeriod,
-                memberChefStats,
-                period,
-                startDate.toInstant().atZone(zoneId).toLocalDate(),
-                endDate.toInstant().atZone(zoneId).toLocalDate(),
-                zoneId
-        );
+        // Keep member colors consistent between charts, even when rankings change.
+        List<CTMUser> trendMembers = householdMembers.stream().sorted(Comparator.comparing(CTMUser::getId)).toList();
+        LocalDate from = startDate.toInstant().atZone(zoneId).toLocalDate();
+        LocalDate to = endDate.toInstant().atZone(zoneId).toLocalDate();
 
         // 3. Tasks Done in this period (All household members included)
         List<TaskHistory> historiesThisPeriod = taskHistoryRepository.findByHouseholdIdAndCompletedDateBetween(
@@ -253,13 +250,18 @@ public class HouseholdService {
                 .memberTaskStats(memberTaskStats)
                 .memberChefStats(memberChefStats)
                 .topChef(topChef)
-                .mealTrend(mealTrend)
+                .mealTrend(buildTrend(mealsThisPeriod, trendMembers, Meal::getAssignedUser, Meal::getDate,
+                        period, from, to, zoneId))
+                .taskTrend(buildTrend(historiesThisPeriod, trendMembers, TaskHistory::getCompletedBy,
+                        TaskHistory::getCompletedDate, period, from, to, zoneId))
                 .build();
     }
 
-    private MealTrendDto buildMealTrend(
-            List<Meal> meals,
-            List<MemberChefStatDto> orderedMembers,
+    private <T> HouseholdTrendDto buildTrend(
+            List<T> events,
+            List<CTMUser> orderedMembers,
+            Function<T, CTMUser> memberOf,
+            Function<T, Date> dateOf,
             String period,
             LocalDate startLocalDate,
             LocalDate endLocalDate,
@@ -293,30 +295,32 @@ public class HouseholdService {
         }
 
         Map<Long, long[]> bucketsByMember = new LinkedHashMap<>();
-        for (MemberChefStatDto member : orderedMembers) {
-            if (member.getMemberId() != null) {
-                bucketsByMember.put(member.getMemberId(), new long[bucketCount]);
+        for (CTMUser member : orderedMembers) {
+            if (member.getId() != null) {
+                bucketsByMember.put(member.getId(), new long[bucketCount]);
             }
         }
 
-        for (Meal meal : meals) {
-            if (meal.getDate() == null || meal.getAssignedUser() == null || meal.getAssignedUser().getId() == null) {
+        for (T event : events) {
+            CTMUser member = memberOf.apply(event);
+            Date date = dateOf.apply(event);
+            if (date == null || member == null) {
                 continue;
             }
-            long[] memberBuckets = bucketsByMember.get(meal.getAssignedUser().getId());
+            long[] memberBuckets = bucketsByMember.get(member.getId());
             if (memberBuckets == null) {
                 continue;
             }
 
-            LocalDate mealDate = meal.getDate().toInstant().atZone(zoneId).toLocalDate();
-            if (mealDate.isBefore(startLocalDate) || mealDate.isAfter(endLocalDate)) {
+            LocalDate eventDate = Instant.ofEpochMilli(date.getTime()).atZone(zoneId).toLocalDate();
+            if (eventDate.isBefore(startLocalDate) || eventDate.isAfter(endLocalDate)) {
                 continue;
             }
 
             int idx = switch (period) {
-                case "WEEK" -> mealDate.getDayOfWeek().getValue() - 1; // 0=Mon..6=Sun
-                case "MONTH" -> mealDate.getDayOfMonth() - 1;          // 0..daysInMonth-1
-                default -> mealDate.getMonthValue() - 1;               // 0..11
+                case "WEEK" -> eventDate.getDayOfWeek().getValue() - 1; // 0=Mon..6=Sun
+                case "MONTH" -> eventDate.getDayOfMonth() - 1;          // 0..daysInMonth-1
+                default -> eventDate.getMonthValue() - 1;               // 0..11
             };
 
             if (idx >= 0 && idx < bucketCount) {
@@ -324,9 +328,9 @@ public class HouseholdService {
             }
         }
 
-        List<MemberMealTrendSeriesDto> series = new ArrayList<>();
-        for (MemberChefStatDto member : orderedMembers) {
-            long[] raw = bucketsByMember.getOrDefault(member.getMemberId(), new long[bucketCount]);
+        List<MemberTrendSeriesDto> series = new ArrayList<>();
+        for (CTMUser member : orderedMembers) {
+            long[] raw = bucketsByMember.getOrDefault(member.getId(), new long[bucketCount]);
             List<Long> counts = new ArrayList<>(bucketCount);
             List<Long> cumulative = new ArrayList<>(bucketCount);
             long running = 0;
@@ -335,15 +339,15 @@ public class HouseholdService {
                 running += val;
                 cumulative.add(running);
             }
-            series.add(MemberMealTrendSeriesDto.builder()
-                    .memberId(member.getMemberId())
+            series.add(MemberTrendSeriesDto.builder()
+                    .memberId(member.getId())
                     .name(member.getName())
                     .counts(counts)
                     .cumulativeCounts(cumulative)
                     .build());
         }
 
-        return MealTrendDto.builder()
+        return HouseholdTrendDto.builder()
                 .labels(labels)
                 .series(series)
                 .build();

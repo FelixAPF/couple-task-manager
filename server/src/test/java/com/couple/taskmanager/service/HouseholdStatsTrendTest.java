@@ -4,8 +4,9 @@ import com.couple.taskmanager.controller.HydroBillRepository;
 import com.couple.taskmanager.model.CTMUser;
 import com.couple.taskmanager.model.Household;
 import com.couple.taskmanager.model.Meal;
+import com.couple.taskmanager.model.TaskHistory;
 import com.couple.taskmanager.model.dto.HouseholdStatsDto;
-import com.couple.taskmanager.model.dto.MemberMealTrendSeriesDto;
+import com.couple.taskmanager.model.dto.MemberTrendSeriesDto;
 import com.couple.taskmanager.repository.HouseholdRepository;
 import com.couple.taskmanager.repository.MealRepository;
 import com.couple.taskmanager.repository.TaskHistoryRepository;
@@ -72,7 +73,6 @@ class HouseholdStatsTrendTest {
         bob.setHousehold(household);
 
         when(repository.findUsersByHouseholdId(1L)).thenReturn(List.of(alice, bob));
-        when(taskHistoryRepository.findByHouseholdIdAndCompletedDateBetween(eq(1L), any(), any())).thenReturn(List.of());
         when(taskRepository.findAllByHouseholdId(1L)).thenReturn(List.of());
         when(groceryTransactionRepository.findByHouseholdIdAndDateBetween(eq(1L), any(), any())).thenReturn(List.of());
         when(householdTransactionRepository.findByHouseholdIdAndDateBetween(eq(1L), any(), any())).thenReturn(List.of());
@@ -98,8 +98,8 @@ class HouseholdStatsTrendTest {
         assertEquals("Janv.", stats.getMealTrend().getLabels().get(0));
         assertEquals("Déc.", stats.getMealTrend().getLabels().get(11));
 
-        MemberMealTrendSeriesDto aliceSeries = stats.getMealTrend().getSeries().get(0);
-        MemberMealTrendSeriesDto bobSeries = stats.getMealTrend().getSeries().get(1);
+        MemberTrendSeriesDto aliceSeries = stats.getMealTrend().getSeries().get(0);
+        MemberTrendSeriesDto bobSeries = stats.getMealTrend().getSeries().get(1);
 
         assertEquals("Alice", aliceSeries.getName());
         assertEquals(List.of(2L, 0L, 0L, 0L, 0L, 1L, 0L, 0L, 0L, 0L, 0L, 0L), aliceSeries.getCounts());
@@ -121,9 +121,9 @@ class HouseholdStatsTrendTest {
         HouseholdStatsDto stats = householdService.getHouseholdStats(alice, "WEEK", monday.getYear());
 
         assertEquals(List.of("Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"), stats.getMealTrend().getLabels());
-        MemberMealTrendSeriesDto aliceSeries = stats.getMealTrend().getSeries().stream()
+        MemberTrendSeriesDto aliceSeries = stats.getMealTrend().getSeries().stream()
                 .filter(s -> s.getMemberId().equals(10L)).findFirst().orElseThrow();
-        MemberMealTrendSeriesDto bobSeries = stats.getMealTrend().getSeries().stream()
+        MemberTrendSeriesDto bobSeries = stats.getMealTrend().getSeries().stream()
                 .filter(s -> s.getMemberId().equals(20L)).findFirst().orElseThrow();
 
         assertEquals(List.of(0L, 0L, 1L, 0L, 0L, 0L, 0L), aliceSeries.getCounts());
@@ -141,12 +141,50 @@ class HouseholdStatsTrendTest {
 
         HouseholdStatsDto stats = householdService.getHouseholdStats(alice, "MONTH", first.getYear());
 
+        assertEquals(first.lengthOfMonth(), stats.getTaskTrend().getLabels().size());
+        assertEquals(0L, stats.getTaskTrend().getSeries().get(0).getCumulativeCounts().get(first.lengthOfMonth() - 1));
         assertEquals(first.lengthOfMonth(), stats.getMealTrend().getLabels().size());
         assertEquals("1", stats.getMealTrend().getLabels().get(0));
-        MemberMealTrendSeriesDto aliceSeries = stats.getMealTrend().getSeries().get(0);
+        MemberTrendSeriesDto aliceSeries = stats.getMealTrend().getSeries().get(0);
         assertEquals(1L, aliceSeries.getCounts().get(0));
         assertEquals(1L, aliceSeries.getCounts().get(1));
         assertEquals(2L, aliceSeries.getCumulativeCounts().get(1));
+    }
+
+    @Test
+    void taskWeekCountsCompletionsInMontrealWithZeroesForInactiveMembers() {
+        LocalDate monday = LocalDate.now(ZONE).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        Date start = Date.from(monday.atStartOfDay(ZONE).toInstant());
+        Date end = Date.from(monday.plusWeeks(1).atStartOfDay(ZONE).toInstant().minusMillis(1));
+        when(taskHistoryRepository.findByHouseholdIdAndCompletedDateBetween(1L, start, end))
+                .thenReturn(List.of(new TaskHistory(null, bob, start), new TaskHistory(null, bob, end)));
+
+        var stats = householdService.getHouseholdStats(alice, "WEEK", monday.getYear());
+        var trend = stats.getTaskTrend();
+        assertEquals(stats.getMealTrend().getLabels(), trend.getLabels());
+        assertEquals(2L, stats.getTotalTasksDone());
+        assertEquals("Alice", trend.getSeries().get(0).getName());
+        assertEquals(List.of(0L, 0L, 0L, 0L, 0L, 0L, 0L), trend.getSeries().get(0).getCounts());
+        assertEquals("Bob", trend.getSeries().get(1).getName());
+        assertEquals(List.of(1L, 0L, 0L, 0L, 0L, 0L, 1L), trend.getSeries().get(1).getCounts());
+        assertEquals(List.of(1L, 1L, 1L, 1L, 1L, 1L, 2L), trend.getSeries().get(1).getCumulativeCounts());
+    }
+
+    @Test
+    void taskYearGroupsRepeatedCompletionsByMemberAndMonth() {
+        Date jan = Date.from(LocalDate.of(2026, 1, 31).atTime(23, 45).atZone(ZONE).toInstant());
+        Date feb = Date.from(LocalDate.of(2026, 2, 1).atStartOfDay(ZONE).toInstant());
+        when(taskHistoryRepository.findByHouseholdIdAndCompletedDateBetween(eq(1L), any(), any()))
+                .thenReturn(List.of(new TaskHistory(null, bob, jan), new TaskHistory(null, alice, feb),
+                        new TaskHistory(null, bob, feb), new TaskHistory(null, bob, feb)));
+
+        var stats = householdService.getHouseholdStats(alice, "YEAR", 2026);
+        var series = stats.getTaskTrend().getSeries();
+        assertEquals(12, stats.getTaskTrend().getLabels().size());
+        assertEquals(List.of(0L, 1L), series.get(0).getCounts().subList(0, 2));
+        assertEquals(List.of(1L, 2L), series.get(1).getCounts().subList(0, 2));
+        assertEquals(3L, series.get(1).getCumulativeCounts().get(11));
+        assertEquals(0L, stats.getMealTrend().getSeries().get(1).getCumulativeCounts().get(11));
     }
 
     private Meal mealOn(LocalDate date, CTMUser chef) {

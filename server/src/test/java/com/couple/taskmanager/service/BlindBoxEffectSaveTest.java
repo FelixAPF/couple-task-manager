@@ -2,6 +2,7 @@ package com.couple.taskmanager.service;
 
 import com.couple.taskmanager.controller.BlindBoxAdminController;
 import com.couple.taskmanager.enums.CardEffectType;
+import com.couple.taskmanager.model.dto.blindbox.PokedexCardDto;
 import com.couple.taskmanager.model.blindbox.*;
 import com.couple.taskmanager.repository.blindbox.*;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -12,6 +13,23 @@ import org.springframework.data.jpa.repository.support.JpaRepositoryFactory;
 import static org.junit.jupiter.api.Assertions.*;
 
 class BlindBoxEffectSaveTest {
+    @Test
+    void rejectsInvalidOrIncompleteFraming() {
+        var crop = new CardCrop();
+        crop.setZoom(1.0);
+        crop.setOffsetX(50);
+        assertFalse(crop.withinBounds());
+        crop.setOffsetY(0);
+        assertTrue(crop.withinBounds());
+        crop.setOffsetY(101);
+        assertFalse(crop.withinBounds());
+        crop.setOffsetY(100);
+        crop.setZoom(Double.NaN);
+        assertFalse(crop.withinBounds());
+        crop.setZoom(3.01);
+        assertFalse(crop.withinBounds());
+    }
+
     @Test
     void savesAndReloadsCardEffectsThroughTheAdminJsonContract() throws Exception {
         // Only the five entities involved in the editor. Do not boot scheduled jobs or Firebase.
@@ -59,6 +77,7 @@ class BlindBoxEffectSaveTest {
             tx = session.beginTransaction();
             var request = json.readValue("""
                     {"id":%d, "itemNumber":1, "name":"Lake", "collection":{"id":%d},
+                     "imageUrl":"lake.webp", "crop":{"offsetX":25,"offsetY":70,"zoom":1.65},
                      "rarity":{"id":%d}, "overrideEffectType":"CHERRY_BLOSSOM", "combineEffects":true}
                     """.formatted(card.getId(), collection.getId(), rarity.getId()), BlindBoxItem.class);
             var saved = json.valueToTree(admin.saveItem(request).getBody());
@@ -81,6 +100,15 @@ class BlindBoxEffectSaveTest {
             var reloaded = json.valueToTree(admin.getCollections().getBody()).get(0).get("items").get(0);
             assertEquals("CHERRY_BLOSSOM", reloaded.path("overrideEffectType").asText());
             assertTrue(reloaded.path("combineEffects").asBoolean());
+            assertEquals("lake.webp", reloaded.path("imageUrl").asText());
+            assertEquals(1.65, reloaded.path("crop").path("zoom").asDouble());
+            assertEquals(25, reloaded.path("crop").path("offsetX").asInt());
+            assertEquals(70, reloaded.path("crop").path("offsetY").asInt());
+            var stored = items.findById(card.getId()).orElseThrow();
+            assertNull(new PokedexCardDto(stored, null).getCrop());
+            var owned = new UserCollectionItem();
+            owned.setCount(1);
+            assertEquals(request.getCrop(), new PokedexCardDto(stored, owned).getCrop());
             assertEquals("FLAMES", reloaded.path("rarity").path("effectType").asText());
             assertEquals("GLASS", reloaded.path("rarity").path("revealSound").asText());
             assertEquals("Moon", reloaded.path("rarity").path("name").asText());

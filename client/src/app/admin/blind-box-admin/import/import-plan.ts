@@ -11,7 +11,7 @@ export function newCard(c: Candidate, arc: string, itemNumber: number, ranks: nu
   return {
     sourceId:c.id, arc, itemNumber, name:c.name, subtitle:c.subtitle || arc,
     description:c.description || '', rarityId:ranks[c.importance - 1] || ranks[0], variant,
-    images:c.images, imageIndex:c.images.length ? 0 : -1, imageUrl:'', zoom:1, offsetX:50, offsetY:50,
+    images:c.images, imageIndex:c.images.length ? 0 : -1, imageUrl:'', zoom:1, offsetX:50, offsetY:0,
     overrideEffectType:null, combineEffects:false
   };
 }

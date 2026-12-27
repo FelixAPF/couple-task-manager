@@ -36,6 +36,9 @@ public class BlindBoxItem {
     @Column(columnDefinition = "TEXT")
     private String imageUrl;
 
+    @Embedded
+    private CardCrop crop;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "override_effect_type")
     private CardEffectType overrideEffectType;

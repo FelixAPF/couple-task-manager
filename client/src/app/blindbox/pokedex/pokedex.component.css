@@ -581,6 +581,7 @@
 
 /* L'image remplit exactement le rectangle 3:4 */
 .s-card-art img {
+  object-position: center top;
   position: absolute;
   inset: 0;
   width: 100%;
@@ -1698,6 +1699,7 @@
 }
 
 .forge-slot img {
+  object-position: center top;
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -1979,6 +1981,7 @@
 }
 
 .forge-dup-item img {
+  object-position: center top;
   position: absolute;
   inset: 0;
   width: 100%;

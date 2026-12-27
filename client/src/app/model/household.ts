@@ -109,21 +109,23 @@ export interface MemberChefStatDto {
   percentage: number;
 }
 
-export interface MemberMealTrendSeriesDto {
+export interface MemberTrendSeriesDto {
   memberId: number;
   name: string;
   counts: number[];
   cumulativeCounts: number[];
 }
 
-export interface MealTrendDto {
+export interface HouseholdTrendDto {
   labels: string[];
-  series: MemberMealTrendSeriesDto[];
+  series: MemberTrendSeriesDto[];
 }
+
+export type StatPeriod = 'WEEK' | 'MONTH' | 'YEAR';
 
 export interface HouseholdStatsDto {
   year: number;
-  period?: 'WEEK' | 'MONTH' | 'YEAR';
+  period?: StatPeriod;
   periodLabel?: string;
   totalTasksDone: number;
   totalActiveTasks: number;
@@ -137,5 +139,6 @@ export interface HouseholdStatsDto {
   memberTaskStats: MemberTaskStatDto[];
   memberChefStats: MemberChefStatDto[];
   topChef: MemberChefStatDto | null;
-  mealTrend?: MealTrendDto;
+  mealTrend?: HouseholdTrendDto;
+  taskTrend?: HouseholdTrendDto;
 }

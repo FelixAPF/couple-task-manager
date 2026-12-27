@@ -1,3 +1,4 @@
+import { CardCropDirective } from '../card-crop';
 import {
   Component,
   DestroyRef,
@@ -99,7 +100,7 @@ export interface RarityFilterOption {
 @Component({
   selector: 'app-pokedex',
   standalone: true,
-  imports: [CommonModule, FormsModule, SharedModule, RevealFxComponent, TenPackComponent],
+  imports: [CardCropDirective, CommonModule, FormsModule, SharedModule, RevealFxComponent, TenPackComponent],
   templateUrl: './pokedex.component.html',
   styleUrls: ['./pokedex.component.css'],
   changeDetection: ChangeDetectionStrategy.Eager,

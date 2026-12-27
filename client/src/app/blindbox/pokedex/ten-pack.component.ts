@@ -1,3 +1,4 @@
+import { CardCropDirective } from '../card-crop';
 import { AsyncPipe } from '@angular/common';
 import { isPrivateImageUrl, PrivateImagePipe } from '../../shared/pipes/private-image.pipe';
 import {
@@ -36,7 +37,7 @@ function describe(result: UnboxResult) {
 @Component({
   selector: 'app-ten-pack',
   standalone: true,
-  imports: [PrivateImagePipe, AsyncPipe, RevealFxComponent],
+  imports: [CardCropDirective, PrivateImagePipe, AsyncPipe, RevealFxComponent],
   templateUrl: './ten-pack.component.html',
   styleUrls: ['./ten-pack.component.css'],
 })

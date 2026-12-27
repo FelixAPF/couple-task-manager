@@ -778,11 +778,17 @@
                 <!-- Target Key Select -->
                 <div class="forge-key-select">
                   <label>Clé à forger</label>
+                  @if (forgeKeysError) {
+                    <div role="alert">Impossible de charger les clés.
+                      <button type="button" class="forge-btn ghost" (click)="loadForgeKeys()">Réessayer</button>
+                    </div>
+                  }
                   <p-select [options]="forgeKeyOptions"
+                    [loading]="forgeKeysLoading" [disabled]="!forgeKeyOptions.length || isForging"
                     [(ngModel)]="forgeTargetKeyId"
                     optionLabel="label"
                     optionValue="value"
-                    placeholder="Sélectionnez une clé..."
+                    [placeholder]="forgeKeysLoading ? 'Chargement…' : forgeKeyOptions.length ? 'Sélectionnez une clé...' : 'Aucune clé disponible'"
                     styleClass="w-full !rounded-xl forge-select"
                     appendTo="body">
                   </p-select>

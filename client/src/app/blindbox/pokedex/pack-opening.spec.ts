@@ -44,7 +44,7 @@ function setup(chancePercent: number, reduced = false) {
   const openTen = vi.fn(() => of(tenPulls()));
   const injector = Injector.create({
     providers: [
-      { provide: BlindBoxService, useValue: { openBox, openTen } },
+      { provide: BlindBoxService, useValue: { openBox, openTen, getForgeKeys: vi.fn() } },
       { provide: HouseholdService, useValue: {} },
       { provide: MessageService, useValue: { add: vi.fn() } },
       { provide: SoundService, useValue: sound },
@@ -464,4 +464,21 @@ it('keeps the current card through its impact and resumes at the next deal after
   vi.advanceTimersByTime(1);
   expect(batch.index()).toBe(1);
   batch.ngOnDestroy();
+});
+
+it('offers all forge targets without any owned keys and retries a failed catalog request', () => {
+  const {component, injector} = setup(2);
+  const api = injector.get(BlindBoxService);
+  vi.mocked(api.getForgeKeys).mockReturnValueOnce(throwError(() => new Error('offline')))
+    .mockReturnValue(of([{id: 1, name: 'One Piece'}, {id: 2, name: 'Other'}]));
+  component.userKeys = [];
+  component.openForge();
+  expect(component.forgeKeysError).toBe(true);
+  expect(component.forgeTargetKeyId).toBeNull();
+  component.loadForgeKeys();
+  expect(component.forgeKeyOptions.map(key => key.value)).toEqual([1, 2]);
+  component.forgeTargetKeyId = 2;
+  component.openForge();
+  expect(component.forgeTargetKeyId).toBe(2);
+  injector.destroy();
 });

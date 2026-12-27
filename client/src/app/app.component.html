@@ -63,20 +63,20 @@
       </button>
 
       <!-- Release Screenshot Banner (Tesla-style) -->
-      @if (releaseNotes?.imageUrl) {
+      @if (popupNotes?.imageUrl) {
         <div
           class="relative w-full aspect-[16/9] bg-surface-950 overflow-hidden cursor-zoom-in group"
           (click)="showReleaseImageZoom = true">
           <img
-            [src]="releaseNotes!.imageUrl!"
-            [alt]="'Aperçu v' + (otaReadyVersion || releaseNotes?.version)"
+            [src]="popupNotes!.imageUrl!"
+            [alt]="'Aperçu v' + (pendingReleaseVersion || popupNotes?.version)"
             class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
           <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/10 to-transparent pointer-events-none"></div>
 
           <!-- Floating Version Pill & Zoom Hint -->
           <span class="absolute top-3.5 left-3.5 inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-black tracking-wide bg-orange-500 text-white shadow-lg">
             <i class="pi pi-sparkles text-[10px]"></i>
-            v{{ otaReadyVersion || releaseNotes?.version }}
+            v{{ pendingReleaseVersion || popupNotes?.version }}
           </span>
           <span class="absolute bottom-3 right-3 inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-bold bg-black/55 text-white/90 backdrop-blur-md">
             <i class="pi pi-search-plus text-[10px]"></i>
@@ -99,7 +99,7 @@
                 }
               </span>
               <span class="block text-sm font-black leading-tight">
-                {{ releaseNotes?.title || 'CoupleTasks' }}
+                {{ popupNotes?.title || 'CoupleTasks' }}
               </span>
             </div>
           </div>
@@ -109,9 +109,9 @@
           <div class="mx-auto mb-3 w-24 h-24 rounded-full flex items-center justify-center bg-white dark:bg-surface-800 border-4 border-orange-100 dark:border-orange-500/30 shadow-lg">
             <img src="assets/kyuubi.png" alt="Kurama Update" class="w-full h-full object-cover p-1 rounded-full" />
           </div>
-          @if (otaReadyVersion || releaseNotes?.version) {
+          @if (pendingReleaseVersion || popupNotes?.version) {
             <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black bg-orange-100 dark:bg-orange-950/60 text-orange-700 dark:text-orange-300">
-              v{{ otaReadyVersion || releaseNotes?.version }}
+              v{{ pendingReleaseVersion || popupNotes?.version }}
             </span>
           }
         </div>
@@ -141,24 +141,24 @@
           <div class="text-left">
             <div class="flex items-center justify-between gap-2">
               <h3 class="text-lg sm:text-xl font-black text-surface-900 dark:text-surface-50 m-0">
-                {{ releaseNotes?.title || 'Nouveautés' }}
+                {{ popupNotes?.title || 'Nouveautés' }}
               </h3>
-              @if (releaseNotes?.date) {
-                <span class="text-[11px] font-semibold text-surface-400 shrink-0">{{ releaseNotes?.date }}</span>
+              @if (popupNotes?.date) {
+                <span class="text-[11px] font-semibold text-surface-400 shrink-0">{{ popupNotes?.date }}</span>
               }
             </div>
-            @if (releaseNotes?.summary) {
+            @if (popupNotes?.summary) {
               <p class="text-surface-600 dark:text-surface-300 text-xs sm:text-sm mt-1.5 mb-0 leading-relaxed">
-                {{ releaseNotes?.summary }}
+                {{ popupNotes?.summary }}
               </p>
             }
           </div>
         }
 
         <!-- Release Highlights List -->
-        @if (releaseNotes?.highlights?.length) {
+        @if (popupNotes?.highlights?.length) {
           <ul class="list-none p-3.5 m-0 rounded-2xl bg-surface-50 dark:bg-surface-800/70 border border-surface-200/70 dark:border-surface-700/70 space-y-2.5 text-left">
-            @for (item of releaseNotes!.highlights; track item) {
+            @for (item of popupNotes!.highlights; track item) {
               <li class="flex items-start gap-2.5 text-xs sm:text-sm text-surface-700 dark:text-surface-200 leading-snug">
                 <span class="mt-1.5 w-2 h-2 rounded-full bg-orange-500 shrink-0"></span>
                 <span>{{ item }}</span>
@@ -191,10 +191,10 @@
               (click)="openAppStore()">
             </p-button>
           } @else {
-            @if (releaseNotes?.ctaRoute) {
+            @if (popupNotes?.ctaRoute) {
               <p-button
                 pRipple
-                [label]="releaseNotes?.ctaLabel || 'Découvrir'"
+                [label]="popupNotes?.ctaLabel || 'Découvrir'"
                 icon="pi pi-arrow-right"
                 iconPos="right"
                 severity="secondary"
@@ -236,9 +236,9 @@
         class="absolute top-3 right-3 w-9 h-9 rounded-full flex items-center justify-center text-white bg-white/15 hover:bg-white/30 border-0 cursor-pointer z-10">
         <i class="pi pi-times text-sm"></i>
       </button>
-      @if (releaseNotes?.imageUrl) {
+      @if (popupNotes?.imageUrl) {
         <img
-          [src]="releaseNotes!.imageUrl!"
+          [src]="popupNotes!.imageUrl!"
           alt="Aperçu de la mise à jour"
           class="max-w-full max-h-[86vh] object-contain rounded-2xl shadow-2xl" />
       }

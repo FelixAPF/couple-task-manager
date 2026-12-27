@@ -81,6 +81,17 @@ export class AppComponent implements OnInit, OnDestroy {
   private dismissedOtaVersion: string | null = null;
   releaseNotes: ReleaseNotes | null = null;
   isWhatsNewMode: boolean = false;
+  private storeUpdateVersion: string | null = null;
+
+  get pendingReleaseVersion(): string | null {
+    return this.isWhatsNewMode ? null : this.otaReadyVersion || this.storeUpdateVersion;
+  }
+
+  get popupNotes(): ReleaseNotes | null {
+    const target = this.pendingReleaseVersion;
+    return !target || target === this.releaseNotes?.version ? this.releaseNotes : null;
+  }
+
   showReleaseImageZoom: boolean = false;
   showThawDialog: boolean = false;
   pendingThawMeals: Meal[] = [];
@@ -158,7 +169,7 @@ export class AppComponent implements OnInit, OnDestroy {
     if (this.otaReadyVersion && !this.isWhatsNewMode) {
       this.dismissedOtaVersion = this.otaReadyVersion;
     }
-    if (this.releaseNotes?.version && !this.otaReadyVersion && !this.outdatedVersion) {
+    if (this.releaseNotes?.version && this.isWhatsNewMode) {
       this.releaseNotesService.markVersionSeen(this.releaseNotes.version);
     }
     this.isWhatsNewMode = false;
@@ -218,6 +229,7 @@ export class AppComponent implements OnInit, OnDestroy {
       .then((ready) => {
         if (ready) {
           this.zone.run(() => {
+            this.isWhatsNewMode = false;
             this.otaReadyVersion = ready.version;
             this.outdatedVersion = true;
             this.acknowledgeUpdate = false;
@@ -239,6 +251,8 @@ export class AppComponent implements OnInit, OnDestroy {
               )
               .subscribe((version) => {
                 if (version && isNewerVersion(version, ClientVersion.version)) {
+                  this.storeUpdateVersion = version;
+                  this.isWhatsNewMode = false;
                   this.outdatedVersion = true;
                   this.showUpdateDialog = true;
                 }

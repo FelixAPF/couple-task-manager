@@ -9,6 +9,7 @@ import com.couple.taskmanager.repository.blindbox.UserCollectionItemRepository;
 import com.couple.taskmanager.repository.blindbox.UserKeyInventoryRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -59,6 +60,24 @@ class BlindBoxForgeTest {
         assertEquals(1, cardB.getCount());
         assertEquals(4, inv.getQuantity());
         verify(inventoryRepository).save(inv);
+    }
+
+    @Test
+    void grantsFirstKeyWithoutAnInventoryEntry() {
+        CTMUser user = new CTMUser();
+        user.setId(1L);
+        BlindBoxKey key = new BlindBoxKey();
+        key.setId(99L);
+        when(userCollectionRepository.findByUserIdAndItemId(1L, 10L)).thenReturn(Optional.of(item(4)));
+        when(keyRepository.findById(99L)).thenReturn(Optional.of(key));
+        when(inventoryRepository.findByUserIdAndKeyId(1L, 99L)).thenReturn(Optional.empty());
+
+        assertEquals(1, service.recycleDuplicates(List.of(10L, 10L, 10L), 99L, user));
+        var saved = ArgumentCaptor.forClass(UserKeyInventory.class);
+        verify(inventoryRepository).save(saved.capture());
+        assertEquals(1L, saved.getValue().getUser().getId());
+        assertEquals(99L, saved.getValue().getKey().getId());
+        assertEquals(1, saved.getValue().getQuantity());
     }
 
     @Test

@@ -150,7 +150,8 @@ export class PokedexComponent implements OnInit, OnDestroy {
 
   revealResult: UnboxResult | null = null;
   forgeKeyOptions: { label: string; value: number }[] = [];
-  allAvailableKeys: BlindBoxKey[] = [];
+  forgeKeysLoading = false;
+  forgeKeysError = false;
 
   // --- 1.D: FORGE / RECYCLAGE DES DOUBLONS ---
   showForgeDialog = false;
@@ -279,15 +280,6 @@ export class PokedexComponent implements OnInit, OnDestroy {
   loadInitialData(): void {
     this.blindBoxService.getMyKeys().subscribe((keys) => {
       this.userKeys = keys;
-      this.buildForgeKeyOptions();
-    });
-
-    this.blindBoxService.getKeys().subscribe({
-      next: (allKeys) => {
-        this.allAvailableKeys = allKeys || [];
-        this.buildForgeKeyOptions();
-      },
-      error: () => this.buildForgeKeyOptions(),
     });
 
     this.blindBoxService
@@ -317,29 +309,24 @@ export class PokedexComponent implements OnInit, OnDestroy {
       });
   }
 
-  buildForgeKeyOptions(): void {
-    const keyMap = new Map<number, string>();
-
-    if (this.allAvailableKeys && this.allAvailableKeys.length > 0) {
-      this.allAvailableKeys.forEach((k) => {
-        if (k.id) keyMap.set(k.id, k.name);
-      });
-    }
-
-    if (this.userKeys && this.userKeys.length > 0) {
-      this.userKeys.forEach((inv) => {
-        if (inv.key?.id) keyMap.set(inv.key.id, inv.key.name);
-      });
-    }
-
-    this.forgeKeyOptions = Array.from(keyMap.entries()).map(([id, name]) => ({
-      label: name,
-      value: id,
-    }));
-
-    if (!this.forgeTargetKeyId && this.forgeKeyOptions.length > 0) {
-      this.forgeTargetKeyId = this.forgeKeyOptions[0].value;
-    }
+  loadForgeKeys(): void {
+    if (this.forgeKeysLoading) return;
+    const previous = this.forgeTargetKeyId;
+    this.forgeKeysLoading = true;
+    this.forgeKeysError = false;
+    this.forgeTargetKeyId = null;
+    this.forgeKeyOptions = [];
+    this.blindBoxService.getForgeKeys().pipe(timeout(10000), takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: keys => {
+        this.forgeKeyOptions = keys.map(key => ({ label: key.name, value: key.id }));
+        this.forgeTargetKeyId = keys.some(key => key.id === previous) ? previous : keys[0]?.id ?? null;
+        this.forgeKeysLoading = false;
+      },
+      error: () => {
+        this.forgeKeysLoading = false;
+        this.forgeKeysError = true;
+      },
+    });
   }
 
   selectCollection(id: number): void {
@@ -618,10 +605,7 @@ export class PokedexComponent implements OnInit, OnDestroy {
     this.forgeSearch = '';
     this.forgeRarityFilter = 'ALL';
     this.confirmForgeAll = false;
-    this.buildForgeKeyOptions();
-    if (!this.forgeTargetKeyId && this.forgeKeyOptions.length > 0) {
-      this.forgeTargetKeyId = this.forgeKeyOptions[0].value;
-    }
+    this.loadForgeKeys();
     this.showForgeDialog = true;
   }
 

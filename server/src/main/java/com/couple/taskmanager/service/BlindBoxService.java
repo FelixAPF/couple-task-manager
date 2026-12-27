@@ -32,6 +32,12 @@ public class BlindBoxService {
     private final FirebaseMessagingService firebaseMessagingService;
 
     // === RECYCLAGE / FORGE DE DOUBLONS ===
+    // Activation controls daily grants only. Forging does not require a prior grant.
+    @Transactional(readOnly = true)
+    public List<ForgeKeyDto> getForgeKeys() {
+        return keyRepository.findAllByOrderByNameAscIdAsc();
+    }
+
     @Transactional
     public int recycleDuplicates(List<Long> itemIdsToBurn, Long targetKeyId, CTMUser user) {
         if (itemIdsToBurn == null || itemIdsToBurn.size() < 3) {

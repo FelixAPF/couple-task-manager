@@ -17,6 +17,11 @@ import java.util.Map;
 public class BlindBoxController {
     private final BlindBoxService blindBoxService;
 
+    @GetMapping("/forge-keys")
+    public List<ForgeKeyDto> getForgeKeys() {
+        return blindBoxService.getForgeKeys();
+    }
+
     @GetMapping("/my-keys")
     public ResponseEntity<List<UserKeyInventoryDto>> getMyKeys(@AuthenticationPrincipal CTMUser user) {
         return ResponseEntity.ok(blindBoxService.getUserKeys(user));

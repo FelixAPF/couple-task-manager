@@ -21,6 +21,10 @@ export class BlindBoxService {
   private adminApi = `${environment.apiUrl}admin/blind-boxes`;
 
   // --- USER API ---
+  getForgeKeys(): Observable<{ id: number; name: string }[]> {
+    return this.http.get<{ id: number; name: string }[]>(`${this.userApi}/forge-keys`);
+  }
+
   getMyKeys(): Observable<UserKeyInventory[]> {
     return this.http.get<UserKeyInventory[]>(`${this.userApi}/my-keys`);
   }

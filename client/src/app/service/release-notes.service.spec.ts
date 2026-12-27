@@ -77,7 +77,7 @@ describe('ReleaseNotesService', () => {
     const { service, map, serverNotes, http } = setup('ok');
     const fetched = await firstValueFrom(service.fetchLatest());
 
-    expect(http.get).toHaveBeenCalledOnce();
+    expect(http.get).toHaveBeenCalledTimes(2);
     expect(fetched).toEqual(serverNotes);
     expect(service.shouldAutoShow(fetched)).toBe(true);
 
@@ -97,6 +97,16 @@ describe('ReleaseNotesService', () => {
     expect(await firstValueFrom(failCtx.service.fetchLatest())).toEqual(
       failCtx.bundledNotes
     );
+  });
+
+  it('uses newer bundled news over stale admin content and never reopens older releases', async () => {
+    const {service, bundledNotes, serverNotes} = setup('ok');
+    bundledNotes.version = '3.71';
+    expect(await firstValueFrom(service.fetchLatest())).toEqual(bundledNotes);
+    service.markVersionSeen('3.71');
+    expect(service.shouldAutoShow(serverNotes)).toBe(false);
+    serverNotes.version = '3.71';
+    expect(await firstValueFrom(service.fetchLatest())).toEqual(serverNotes);
   });
 
   it('returns null gracefully when both backend and json are unavailable', async () => {

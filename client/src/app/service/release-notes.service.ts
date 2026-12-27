@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { Subject, catchError, of, switchMap, timeout } from 'rxjs';
+import { Subject, catchError, forkJoin, map, of, timeout } from 'rxjs';
+import { isNewerVersion } from '../utils/version.utils';
 import { environment } from '../environment';
 import { API_FAST_TIMEOUT_MS } from './offline-state.service';
 
@@ -29,16 +30,17 @@ export class ReleaseNotesService {
   readonly latestNotes = signal<ReleaseNotes | null>(null);
 
   fetchLatest() {
-    return this.http.get<ReleaseNotes | null>(this.apiUrl).pipe(
-      timeout(API_FAST_TIMEOUT_MS),
-      catchError(() => of(null)),
-      switchMap((serverNotes) => {
-        if (serverNotes?.version && serverNotes.title) {
-          return of(serverNotes);
-        }
-        return this.fetchBundledJson();
-      })
-    );
+    return forkJoin({
+      server: this.http.get<ReleaseNotes | null>(this.apiUrl).pipe(
+        timeout(API_FAST_TIMEOUT_MS),
+        catchError(() => of(null))
+      ),
+      bundled: this.fetchBundledJson(),
+    }).pipe(map(({server, bundled}) => {
+      // Admin edits take priority for the same release, never over a newer bundle.
+      if (!server?.version || !server.title) return bundled;
+      return bundled?.title && isNewerVersion(bundled.version, server.version) ? bundled : server;
+    }));
   }
 
   fetchBundledJson() {
@@ -74,6 +76,6 @@ export class ReleaseNotesService {
   shouldAutoShow(notes: ReleaseNotes | null): boolean {
     if (!notes?.version || !notes.title) return false;
     const seen = this.getLastSeenVersion();
-    return seen !== notes.version;
+    return !seen || (seen !== notes.version && !isNewerVersion(seen, notes.version));
   }
 }

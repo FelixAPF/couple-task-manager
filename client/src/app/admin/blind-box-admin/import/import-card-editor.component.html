@@ -1,0 +1,186 @@
+<header class="editor-toolbar">
+  <button type="button" class="editor-button" (click)="closed.emit()">
+    <i class="pi pi-arrow-left" aria-hidden="true"></i> Revenir aux cartes
+  </button>
+  <nav class="editor-navigation" aria-label="Navigation entre les cartes">
+    <button type="button" class="editor-button icon-button" [disabled]="position <= 1"
+      (click)="step.emit(-1)" aria-label="Carte précédente">
+      <i class="pi pi-chevron-left" aria-hidden="true"></i>
+    </button>
+    <span aria-live="polite">{{ position }} / {{ total }}</span>
+    <button type="button" class="editor-button icon-button" [disabled]="position >= total"
+      (click)="step.emit(1)" aria-label="Carte suivante">
+      <i class="pi pi-chevron-right" aria-hidden="true"></i>
+    </button>
+  </nav>
+</header>
+
+<div class="editor-columns">
+  <section class="art-panel" aria-labelledby="import-art-title">
+    <div class="panel-heading">
+      <h3 id="import-art-title">Illustration</h3>
+      <input #artworkInput type="file" hidden accept="image/*" (change)="loadReplacement($event)">
+      <button type="button" class="editor-button" [disabled]="uploadBusy" (click)="artworkInput.click()">
+        <i class="pi pi-upload" aria-hidden="true"></i>
+        {{ uploadBusy ? 'Chargement…' : 'Choisir un fichier' }}
+      </button>
+    </div>
+
+    @if (uploadError) {
+      <p class="upload-error" role="alert">{{ uploadError }}</p>
+    }
+
+    @let image = preview$ | async;
+    @let hasImage = !!image && !imageFailed;
+    <div class="art-backdrop" [style.--card-accent]="rarity?.borderColor || '#a6b4d0'">
+      <div class="art-frame">
+        <div #cropSurface class="crop-surface" [class.can-drag]="hasImage"
+          (pointerdown)="startDrag($event, cropSurface)" (pointermove)="moveDrag($event)"
+          (pointerup)="stopDrag($event)" (pointercancel)="stopDrag($event)"
+          (lostpointercapture)="stopDrag($event)">
+          @if (hasImage) {
+            <img class="preview-image" [src]="image" [alt]="card.name || 'Illustration de la carte'"
+              [style.left.%]="(1 - card.zoom) * card.offsetX"
+              [style.top.%]="(1 - card.zoom) * card.offsetY"
+              [style.width.%]="card.zoom * 100"
+              [style.height.%]="card.zoom * 100"
+              [style.object-position]="card.offsetX + '% ' + card.offsetY + '%'"
+              draggable="false" (error)="imageFailed = true">
+          } @else {
+            <p class="art-placeholder">
+              <i class="pi pi-image" aria-hidden="true"></i>
+              @if (image === null && card.imageIndex >= 0) {
+                Chargement de l’aperçu…
+              } @else if (card.imageIndex >= 0 || card.customImage) {
+                Aperçu indisponible
+              } @else {
+                Sans illustration
+              }
+            </p>
+          }
+          <div class="preview-caption">
+            <span>#{{ card.itemNumber || '—' }} · {{ rarity?.name || 'Rang à choisir' }}</span>
+            <strong>{{ card.name || 'Sans nom' }}</strong>
+            @if (card.subtitle) { <small>{{ card.subtitle }}</small> }
+          </div>
+        </div>
+        @if (showingEffects && effects.length) {
+          <app-reveal-fx [effects]="effects" [tier]="tier" [accent]="rarity?.borderColor || '#a6b4d0'"
+            [preview]="true" [replay]="replay" />
+        }
+      </div>
+    </div>
+
+    <div class="image-choices" role="group" aria-label="Illustrations proposées">
+      @for (source of sources; track $index; let index = $index) {
+        <button type="button" class="image-choice"
+          [attr.aria-label]="'Illustration proposée ' + (index + 1)"
+          [attr.aria-pressed]="index === card.imageIndex && !card.customImage"
+          [disabled]="uploadBusy" (click)="selectSource(index)">
+          @if (source.preview | async; as thumbnail) {
+            <img [src]="thumbnail" alt="" loading="lazy">
+          } @else {
+            <i class="pi pi-image" aria-hidden="true"></i>
+          }
+          <span>{{ index + 1 }}</span>
+        </button>
+      }
+      @if (card.customImage) {
+        <span class="local-image"><i class="pi pi-check" aria-hidden="true"></i> Fichier choisi</span>
+      }
+      <button type="button" class="editor-button no-image"
+        [attr.aria-pressed]="card.imageIndex < 0 && !card.customImage"
+        [disabled]="uploadBusy" (click)="selectSource(-1)">Sans image</button>
+    </div>
+
+    @if (hasImage) {
+      <div class="crop-controls">
+        <div class="panel-heading">
+          <h4>Recadrage</h4>
+          <button class="editor-button" type="button" (click)="resetCrop()">Réinitialiser</button>
+        </div>
+        <p class="field-hint">Faites glisser l’image pour la repositionner.</p>
+
+        <label class="range-field">
+          <span>Zoom <output>{{ card.zoom * 100 | number:'1.0-0' }} %</output></span>
+          <input type="range" min="1" max="3" step="0.05" [ngModel]="card.zoom"
+            [ngModelOptions]="editOptions" (ngModelChange)="card.zoom = $event; cropChanged()">
+        </label>
+        <label class="range-field">
+          <span>Position horizontale <output>{{ card.offsetX }} %</output></span>
+          <input type="range" min="0" max="100" step="1" [ngModel]="card.offsetX"
+            [ngModelOptions]="editOptions" (ngModelChange)="card.offsetX = $event; cropChanged()">
+        </label>
+        <label class="range-field">
+          <span>Position verticale <output>{{ card.offsetY }} %</output></span>
+          <input type="range" min="0" max="100" step="1" [ngModel]="card.offsetY"
+            [ngModelOptions]="editOptions" (ngModelChange)="card.offsetY = $event; cropChanged()">
+        </label>
+      </div>
+    }
+  </section>
+
+  <section class="details-panel" aria-labelledby="import-details-title">
+    <div class="panel-heading">
+      <h3 id="import-details-title">Détails de la carte</h3>
+    </div>
+    @if (card.arc || card.variant) {
+      <p class="source-detail">
+        @if (card.arc) { <span>{{ card.arc }}</span> }
+        @if (card.variant) { <span>Variante</span> }
+      </p>
+    }
+
+    <label class="detail-field">
+      <span>Nom</span>
+      <input type="text" [(ngModel)]="card.name" [ngModelOptions]="editOptions"
+        (ngModelChange)="changed.emit()" required>
+    </label>
+    <label class="detail-field">
+      <span>Sous-titre</span>
+      <input type="text" [(ngModel)]="card.subtitle" [ngModelOptions]="editOptions" (ngModelChange)="changed.emit()">
+    </label>
+    <div class="details-row">
+      <label class="detail-field">
+        <span>Numéro</span>
+        <input type="number" inputmode="numeric" min="1" step="1" [ngModel]="card.itemNumber || null"
+          [ngModelOptions]="editOptions" (ngModelChange)="updateNumber($event)" required>
+      </label>
+      <label class="detail-field">
+        <span>Rang</span>
+        <select [ngModel]="card.rarityId" [ngModelOptions]="editOptions" (ngModelChange)="card.rarityId = $event; updateEffects()" required>
+          <option [ngValue]="0" disabled>Choisir un rang</option>
+          @for (option of rarities; track option.id) {
+            <option [ngValue]="option.id">{{ option.name }}</option>
+          }
+        </select>
+      </label>
+    </div>
+    <label class="detail-field">
+      <span>Description</span>
+      <textarea rows="4" [(ngModel)]="card.description" [ngModelOptions]="editOptions" (ngModelChange)="changed.emit()"></textarea>
+    </label>
+
+    <div class="effect-panel">
+      <label class="detail-field">
+        <span>Effet à la révélation</span>
+        <select [ngModel]="card.overrideEffectType" [ngModelOptions]="editOptions" (ngModelChange)="card.overrideEffectType = $event; updateEffects()">
+          <option [ngValue]="null">Hériter du rang</option>
+          @for (effect of effectChoices; track effect.value) {
+            <option [ngValue]="effect.value">{{ effect.label }}</option>
+          }
+        </select>
+      </label>
+      @if (combining) {
+        <label class="effect-combine">
+          <input type="checkbox" [ngModel]="card.combineEffects" [ngModelOptions]="editOptions"
+            (ngModelChange)="card.combineEffects = $event; updateEffects()">
+          <span>Combiner avec l’effet du rang</span>
+        </label>
+      }
+      <button type="button" class="editor-button" [disabled]="!effects.length" (click)="playEffects()">
+        <i class="pi pi-sparkles" aria-hidden="true"></i> Tester l’effet
+      </button>
+    </div>
+  </section>
+</div>

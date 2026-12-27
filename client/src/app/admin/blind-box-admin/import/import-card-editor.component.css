@@ -1,0 +1,336 @@
+:host {
+  display: block;
+  color: var(--p-text-color, #172033);
+}
+
+.editor-toolbar,
+.editor-navigation,
+.panel-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+}
+
+.editor-toolbar {
+  padding-bottom: 1rem;
+}
+
+.editor-navigation {
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.editor-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.art-panel,
+.details-panel {
+  min-width: 0;
+  padding: clamp(.8rem, 2vw, 1.25rem);
+  background: var(--p-content-background, #fff);
+  border: 1px solid var(--p-content-border-color, #d9e0ea);
+  border-radius: 1rem;
+}
+
+.panel-heading h3,
+.panel-heading h4 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.editor-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  padding: .45rem .65rem;
+  min-height: 2.25rem;
+  border: 1px solid var(--p-content-border-color, #d9e0ea);
+  border-radius: .6rem;
+  background: var(--p-content-background, #fff);
+  color: inherit;
+  font-size: .8rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.editor-button:hover,
+.editor-button[aria-pressed="true"] {
+  background: var(--p-content-hover-background, #eff3fa);
+}
+
+.editor-button:disabled,
+.image-choice:disabled {
+  opacity: .45;
+  cursor: default;
+}
+
+.icon-button {
+  min-width: 2.25rem;
+}
+
+.art-backdrop {
+  display: grid;
+  place-items: center;
+  margin: .85rem 0;
+  padding: clamp(.75rem, 2.5vw, 1.4rem);
+  overflow: hidden;
+  border-radius: .85rem;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--card-accent) 20%, #0f1728), #101526 72%);
+}
+
+.art-frame {
+  width: min(100%, 244px);
+  position: relative;
+}
+
+.crop-surface {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 280 / 425;
+  overflow: hidden;
+  border-radius: .8rem;
+  outline: 2px solid var(--card-accent);
+  background: #192235;
+  box-shadow: 0 .75rem 2rem #0008;
+  user-select: none;
+}
+
+.can-drag {
+  cursor: grab;
+  touch-action: none;
+}
+
+.can-drag:active {
+  cursor: grabbing;
+}
+
+.preview-image {
+  position: absolute;
+  display: block;
+  max-width: none;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.preview-caption {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  gap: .15rem;
+  padding: 2.5rem .7rem .7rem;
+  color: #fff;
+  background: linear-gradient(transparent, #101322 76%);
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+
+.preview-caption span,
+.preview-caption small {
+  color: #d7dfeb;
+  font-size: .7rem;
+  line-height: 1.3;
+}
+
+.preview-caption strong {
+  font-size: 1rem;
+  line-height: 1.15;
+}
+
+.art-placeholder {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: .65rem;
+  height: 100%;
+  margin: 0;
+  padding: 0 .65rem;
+  text-align: center;
+  color: #d5deed;
+  font-size: .8rem;
+}
+
+.art-placeholder i {
+  font-size: 1.45rem;
+}
+
+.image-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .6rem;
+}
+
+.image-choice {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  aspect-ratio: 4 / 5;
+  padding: 0;
+  overflow: hidden;
+  cursor: pointer;
+  border: 1px solid var(--p-content-border-color, #d9e0ea);
+  border-radius: .55rem;
+  background: var(--p-content-hover-background, #eff3fa);
+  color: inherit;
+}
+
+.image-choice[aria-pressed="true"] {
+  outline: 2px solid var(--p-primary-color, #4f46e5);
+  outline-offset: 2px;
+}
+
+.image-choice img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.image-choice span {
+  position: absolute;
+  right: .18rem;
+  bottom: .18rem;
+  min-width: 1.02rem;
+  padding: .1rem;
+  border-radius: .25rem;
+  background: #101322df;
+  color: #fff;
+  font-size: .63rem;
+}
+
+.local-image,
+.field-hint,
+.source-detail {
+  color: var(--p-text-muted-color, #53617a);
+  font-size: .8rem;
+}
+
+.upload-error {
+  color: var(--p-red-500, #b91c1c);
+  font-size: .85rem;
+}
+
+.crop-controls,
+.effect-panel {
+  display: grid;
+  gap: .7rem;
+  margin-top: 1rem;
+  padding-top: .85rem;
+  border-top: 1px solid var(--p-content-border-color, #d9e0ea);
+}
+
+.crop-controls .field-hint {
+  margin: 0;
+}
+
+.range-field {
+  display: grid;
+  gap: .3rem;
+  font-size: .8rem;
+}
+
+.range-field > span {
+  display: flex;
+  justify-content: space-between;
+}
+
+.range-field output {
+  color: var(--p-text-muted-color, #53617a);
+  font-variant-numeric: tabular-nums;
+}
+
+.range-field input {
+  margin: 0;
+  width: 100%;
+  cursor: pointer;
+  accent-color: var(--p-primary-color, #4f46e5);
+}
+
+.details-panel {
+  display: grid;
+  gap: .85rem;
+}
+
+.details-row {
+  display: grid;
+  grid-template-columns: minmax(3.5rem, 1fr) minmax(0, 2fr);
+  gap: .75rem;
+}
+
+.source-detail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem .8rem;
+  margin: -.35rem 0 0;
+}
+
+.detail-field {
+  display: grid;
+  align-content: start;
+  gap: .35rem;
+  min-width: 0;
+  font-size: .85rem;
+  font-weight: 650;
+}
+
+.detail-field input,
+.detail-field textarea,
+.detail-field select {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: .5rem .65rem;
+  box-sizing: border-box;
+  background: var(--p-form-field-background, #fff);
+  border: 1px solid var(--p-form-field-border-color, #d9e0ea);
+  border-radius: .55rem;
+  color: var(--p-form-field-color, inherit);
+  font: inherit;
+  font-weight: 400;
+}
+
+.detail-field textarea {
+  resize: vertical;
+}
+
+.effect-combine {
+  display: flex;
+  gap: .5rem;
+  align-items: center;
+  font-size: .85rem;
+}
+
+.effect-combine input {
+  width: 1rem;
+  height: 1rem;
+  accent-color: var(--p-primary-color, #4f46e5);
+}
+
+.effect-panel button {
+  justify-self: start;
+}
+
+:where(button, input, select, textarea):focus-visible {
+  outline: 2px solid var(--p-primary-color, #4f46e5);
+  outline-offset: 2px;
+}
+
+@media (max-width: 760px) {
+  .editor-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 420px) {
+  .editor-toolbar,
+  .panel-heading {
+    flex-wrap: wrap;
+  }
+}

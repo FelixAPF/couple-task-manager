@@ -1,0 +1,71 @@
+# Series|Canonical name|Importance|Subtitle|Short original French description|Alternate names separated by ;
+one-piece|Monkey D. Luffy|5|Capitaine au chapeau de paille|Un pirate au grand sourire, prêt à tout pour gagner sa liberté et celle de ses amis.|Luffy;Chapeau de paille
+one-piece|Roronoa Zoro|5|Sabreur aux trois lames|Un bretteur déterminé qui rêve de devenir le meilleur sabreur du monde.|Zoro;Zolo
+one-piece|Nami|5|Navigatrice|Elle lit le vent et les cartes avec autant d’aisance qu’elle négocie un trésor.|
+one-piece|Usopp|5|Tireur d’élite|Un inventeur à l’imagination débordante qui apprend à agir malgré sa peur.|Pipo
+one-piece|Sanji|5|Cuisinier|Un cuisinier intrépide qui cherche une mer où se rencontreraient tous les poissons du monde.|Sandy
+one-piece|Tony Tony Chopper|5|Médecin|Un renne curieux qui met son savoir médical au service de ses amis.|Chopper
+one-piece|Nico Robin|5|Archéologue|Une érudite fascinée par les inscriptions anciennes et les énigmes de l’histoire.|Robin
+one-piece|Franky|5|Charpentier naval|Un constructeur exubérant pour qui tout défi est une occasion de bricoler.|
+one-piece|Brook|5|Musicien|Un musicien qui garde le sens du spectacle même au milieu des combats.|
+one-piece|Jinbe|5|Timonier|Un maître du karaté des hommes-poissons, réputé pour son sang-froid.|Jinbei;Jimbei
+one-piece|Shanks|5|Pirate aux cheveux roux|Un capitaine dont la rencontre avec Luffy inspire le rêve de ce dernier.|Le Roux
+one-piece|Crocodile|4|Stratège du désert|Un adversaire calculateur dont le pouvoir est lié au sable.|Sir Crocodile;Mr. 0
+one-piece|Enel|5|Maître de la foudre|Une figure redoutée de Skypiea qui maîtrise la foudre.|Eneru;Ener
+one-piece|Portgas D. Ace|5|Pirate aux poings ardents|Un pirate qui se distingue autant par son tempérament que par ses flammes.|Ace;Poing ardent
+one-piece|Trafalgar D. Water Law|5|Chirurgien de la mort|Un capitaine au calme trompeur dont les techniques mêlent médecine et combat.|Trafalgar Law;Law
+one-piece|Donquixote Doflamingo|5|Stratège de Dressrosa|Un capitaine flamboyant qui préfère garder tous les fils entre ses mains.|Doflamingo;Joker
+one-piece|Kaido|5|Capitaine des Cent Bêtes|Un capitaine redouté pour sa puissance et son goût du combat.|Kaidou
+one-piece|Charlotte Linlin|5|Capitaine de Totto Land|Une pirate dont le territoire mêle les douceurs et des règles impitoyables.|Big Mom
+one-piece|Marshall D. Teach|5|Capitaine ambitieux|Un pirate patient qui sait saisir sa chance lorsque les autres la laissent passer.|Barbe Noire;Blackbeard
+one-piece|Edward Newgate|5|Capitaine de légende|Un capitaine respecté qui considère son équipage comme sa famille.|Barbe Blanche;Whitebeard
+one-piece|Boa Hancock|4|Impératrice pirate|La capitaine des pirates Kuja impose le respect par sa force et son assurance.|Hancock
+one-piece|Buggy|4|Capitaine au nez rouge|Un pirate extravagant qui transforme volontiers une bataille en numéro de cirque.|Baggy
+
+naruto|Naruto Uzumaki|5|Ninja de Konoha|Un jeune ninja énergique qui rêve de devenir Hokage et de trouver sa place au village.|Naruto
+naruto|Sasuke Uchiha|5|Ninja du clan Uchiha|Un jeune ninja réservé et compétitif, concentré sur sa progression.|Sasuke
+naruto|Sakura Haruno|5|Kunoichi de Konoha|Une kunoichi de l’équipe 7 qui associe finesse et détermination.|Sakura
+naruto|Kakashi Hatake|5|Mentor de l’équipe 7|Un jōnin détendu en apparence qui accorde une grande importance au travail d’équipe.|Kakashi
+naruto|Itachi Uchiha|5|Ninja du clan Uchiha|Un combattant difficile à cerner dont les talents influencent le parcours de Sasuke.|Itachi
+naruto|Gaara|5|Ninja du Sable|Un jeune ninja de Suna dont le sable forme une défense redoutable.|Gaara du désert
+naruto|Jiraiya|5|Ninja légendaire|Un voyageur et écrivain qui transmet son expérience à de jeunes ninjas.|Jiraya
+naruto|Tsunade|5|Médecin ninja|Une kunoichi légendaire reconnue pour sa force et sa maîtrise des soins.|
+naruto|Orochimaru|5|Ninja légendaire|Un ninja renégat dont la curiosité pour les techniques interdites inquiète Konoha.|
+naruto|Shikamaru Nara|4|Stratège de Konoha|Un tacticien qui préfère observer ses adversaires avant d’employer ses ombres.|Shikamaru
+naruto|Hinata Hyūga|4|Kunoichi du clan Hyūga|Une combattante discrète qui s’appuie sur son Byakugan et le style de son clan.|Hinata Hyuga
+naruto|Rock Lee|4|Spécialiste du taijutsu|Un ninja enthousiaste qui a fait de l’entraînement physique son principal atout.|Lee
+naruto|Zabuza Momochi|4|Sabreur de la Brume|Un redoutable mercenaire qui combat avec une grande lame et la protection du brouillard.|Zabuza
+naruto|Haku|4|Ninja de la Brume|Un ninja réservé qui maîtrise des techniques de glace et protège ses proches.|
+naruto|Neji Hyūga|4|Ninja du clan Hyūga|Un combattant précis, formé au Byakugan et au combat rapproché de son clan.|Neji Hyuga
+naruto|Pain|5|Figure de l’Akatsuki|Un chef énigmatique dont les méthodes divisent le monde ninja.|Nagato
+naruto|Madara Uchiha|5|Figure du clan Uchiha|Un ninja dont la réputation appartient à l’histoire des grands villages.|Madara
+naruto|Obito Uchiha|5|Ninja du clan Uchiha|Un membre du clan Uchiha dont le parcours croise celui de Kakashi.|Obito
+naruto|Might Guy|4|Maître du taijutsu|Un mentor exubérant qui entraîne ses élèves avec une énergie inépuisable.|Gaï Maito;Might Gai
+
+bleach|Ichigo Kurosaki|5|Shinigami remplaçant|Un lycéen capable de voir les esprits qui prend l’habitude de protéger les autres.|Ichigo
+bleach|Rukia Kuchiki|5|Shinigami|Une combattante de la Soul Society qui initie Ichigo à un monde qu’il ignorait.|Rukia
+bleach|Orihime Inoue|5|Amie d’Ichigo|Une camarade au grand cœur et à l’imagination débordante.|Orihime
+bleach|Uryū Ishida|5|Archer Quincy|Un archer méticuleux qui tient énormément à la tradition de sa famille.|Uryu Ishida;Ishida
+bleach|Yasutora Sado|4|Ami d’Ichigo|Un camarade discret et loyal qui préfère utiliser sa force pour protéger les autres.|Chad
+bleach|Renji Abarai|5|Shinigami du Gotei 13|Un combattant franc et déterminé qui porte un sabre peu ordinaire.|Renji
+bleach|Byakuya Kuchiki|5|Capitaine du Gotei 13|Un capitaine de noble famille qui accorde une grande importance au devoir.|Byakuya
+bleach|Kenpachi Zaraki|5|Capitaine du Gotei 13|Un bretteur qui trouve son enthousiasme dans les combats les plus difficiles.|Zaraki;Kenpachi
+bleach|Kisuke Urahara|5|Commerçant de Karakura|Un commerçant taquin qui en sait beaucoup sur les phénomènes surnaturels.|Urahara
+bleach|Yoruichi Shihōin|5|Experte du déplacement éclair|Une alliée indépendante qui privilégie la vitesse et l’agilité.|Yoruichi Shihoin
+bleach|Sōsuke Aizen|5|Figure de la Soul Society|Un Shinigami à l’allure calme dont le rôle marque l’histoire de la Soul Society.|Sosuke Aizen;Aizen
+bleach|Tōshirō Hitsugaya|4|Capitaine du Gotei 13|Un jeune capitaine sérieux dont la technique se distingue par la glace.|Toshiro Hitsugaya
+bleach|Grimmjow Jaegerjaquez|4|Combattant Arrancar|Un adversaire impulsif qui préfère éprouver lui-même la force de ses rivaux.|Grimmjow
+bleach|Ulquiorra Cifer|5|Combattant Arrancar|Un adversaire réservé qui observe les émotions humaines avec distance.|Ulquiorra
+bleach|Yhwach|5|Figure des Quincy|Une figure d’autorité qui occupe une place centrale dans la Guerre sanglante de mille ans.|
+one-piece|Bellamy|4|La Hyène|À Mock Town, le capitaine Bellamy tourne en ridicule les rêves des aventuriers.|Bellamy la Hyène
+one-piece|Sarquiss|3|La Grande Lame|Le bras droit de Bellamy accompagne son capitaine dans les rues de Mock Town.|Sarkies
+one-piece|Masira|3|Roi du repêchage|Aux abords de Jaya, ce capitaine se spécialise dans la récupération des épaves.|
+one-piece|Shoujou|3|Capitaine des profondeurs|Ce spécialiste du sauvetage sous-marin fait résonner sa voix au large de Jaya.|Shojoe;Shôjô
+one-piece|Mont Blanc Cricket|4|Explorateur de Jaya|Cet explorateur obstiné cherche des traces de la cité d’or engloutie.|Montblanc Cricket
+one-piece|Gan Fall|4|Chevalier céleste|Accompagné de Pierre, il veille sur les voyageurs de la mer Blanche.|Ganfor;Gan Foll
+one-piece|Wyper|4|Guerrier de Shandia|Prêt à tout pour défendre son peuple, Wyper se bat pour retrouver la terre de ses ancêtres.|Wiper;Waipa
+one-piece|Conis|4|Guide de la mer Blanche|Cette musicienne initie les visiteurs de Skypiea aux coutumes des îles célestes.|Konis
+one-piece|Aisa|3|Enfant de Shandia|Une jeune fille capable de percevoir des voix que personne d’autre n’entend.|
+one-piece|Pagaya|3|Inventeur céleste|Ce passionné de mécanique connaît les secrets des engins propulsés par les Dials.|
+one-piece|Mont Blanc Noland|4|Explorateur de North Blue|Les récits de ses voyages ont traversé les siècles et inspiré bien des marins.|Montblanc Norland;Mont Blanc Norland
+one-piece|Kalgara|4|Protecteur de Shandora|Un guerrier légendaire dont le destin est lié à l’histoire de la cité d’or.|Calgara

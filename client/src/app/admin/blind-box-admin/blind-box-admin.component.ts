@@ -1,3 +1,4 @@
+import { ImportStudioComponent } from './import/import-studio.component';
 import {
   Component,
   ElementRef,
@@ -54,6 +55,7 @@ export type AdminTab = 'rarities' | 'collections' | 'keys' | 'settings';
   selector: 'app-blind-box-admin',
   standalone: true,
   imports: [
+    ImportStudioComponent,
     CommonModule,
     FormsModule,
     RouterModule,
@@ -97,6 +99,16 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
   previewItem: BlindBoxItem | null = null;
   // Collection Drill-down
   activeCollection: BlindBoxCollection | null = null;
+  importing = false;
+
+  finishImport(count: number) {
+    this.importing = false;
+    if (!count) return;
+    this.itemSearchTerm = '';
+    this.rarityFilter = null;
+    this.loadCollections();
+    this.messageService.add({severity:'success',summary:'Importation terminée',detail:count+' carte(s) ajoutée(s).'});
+  }
   itemSearchTerm: string = '';
 
   readonly canCombineEffects = canCombineEffects;

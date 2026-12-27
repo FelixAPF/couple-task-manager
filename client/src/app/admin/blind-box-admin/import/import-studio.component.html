@@ -1,0 +1,234 @@
+<dialog #dialog aria-labelledby="import-title" (cancel)="$event.preventDefault(); close()">
+  <header class="mast">
+    <div class="brand"><span class="emblem"><i class="pi pi-sparkles"></i></span>
+      <div><small>{{ collection.name }} · {{ collection.items?.length || 0 }} cartes</small>
+        <h2 id="import-title">Importation intelligente</h2>
+      </div>
+    </div>
+    <button class="icon" [disabled]="publishing" aria-label="Fermer et conserver le brouillon" (click)="close()"><i class="pi pi-times"></i></button>
+  </header>
+  @if (stage !== 'history' && editing < 0) {
+    <ol class="steps">
+      @for (label of stages; track label; let i = $index) {
+        <li [class.active]="steps[i] === stage" [class.done]="i < steps.indexOf(stage)">
+          <b>{{ i + 1 }}</b><span>{{ label }}</span>
+        </li>
+      }
+    </ol>
+  }
+  <div class="scroll" #body>
+    @if (storageError) { <div class="warn" role="alert">Sauvegarde locale indisponible. Gardez cet écran ouvert.</div> }
+    @if (historyError) {
+      <div class="warn" role="alert">Historique indisponible. Publication suspendue pour éviter les doublons.
+        <button (click)="loadHistory()">Réessayer</button>
+      </div>
+    }
+    @if (error) { <div class="warn" role="alert">{{ error }}</div> }
+    @if (!initialized) { <p class="empty"><i class="pi pi-spin pi-spinner"></i> Lecture du brouillon…</p> }
+    @else if (editing >= 0) {
+      <app-import-card-editor [card]="cards[editing]" [rarities]="rarities" [position]="editing + 1" [total]="cards.length"
+        (changed)="changed()" (step)="go('review',editing+$event)" (closed)="go('review')"/>
+    } @else if (stage === 'source') {
+      @if (cards.length) {
+        <div class="resume">
+          <div><small>Brouillon · {{ seriesName(draft.series) }}</small><h3>{{ cards.length }} carte(s) en préparation</h3></div>
+          <button [disabled]="busy" (click)="discard()">Supprimer</button>
+          <button class="primary" [disabled]="busy" (click)="go('review')">Reprendre <i class="pi pi-arrow-right"></i></button>
+        </div>
+      }
+      <div class="line">
+        <h3>Choisissez un univers</h3>
+        <button class="link" [disabled]="busy" (click)="go('history')"><i class="pi pi-history"></i> Historique ({{ history.length }})</button>
+      </div>
+      <p>Les cartes seront ajoutées à <strong>{{collection.name}}</strong> après votre validation.</p>
+      <div class="universes">
+        @for (s of series; track s.id) {
+          <button [disabled]="busy" class="universe" [class.current]="source?.id === s.id" (click)="choose(s)">
+            <i class="pi" [ngClass]="{'pi-compass':s.id==='one-piece','pi-sun':s.id==='naruto','pi-bolt':s.id==='bleach','pi-book':$index>2}"></i>
+            <strong>{{s.name}}</strong>
+            <small>{{ s.id.startsWith('al-') ? 'Personnages · AniList' : s.catalog ? 'Catalogue personnel' : 'Arcs et personnages' }}</small>
+            <i class="pi arrow" [class.pi-arrow-up-right]="!busy || source?.id!==s.id" [class.pi-spin]="busy && source?.id===s.id" [class.pi-spinner]="busy && source?.id===s.id"></i>
+          </button>
+        }
+      </div>
+      @if (busy) { <p role="status">Chargement de {{ source?.name }}… La première recherche peut prendre une minute.</p> }
+      <section class="panel">
+        <h3>Ajouter un autre anime</h3>
+        <p>Recherchez une série ou une saison sur AniList. Les arcs ne sont pas fournis par cette source.</p>
+        <div class="line">
+          <input type="search" class="grow" [(ngModel)]="animeSearch" (keydown.enter)="search()" placeholder="Ex. Trigun" maxlength="100" aria-label="Titre de l’anime">
+          <button [disabled]="searching || busy || animeSearch.trim().length < 2" (click)="search()"><i class="pi pi-search"></i>{{searching ? 'Recherche…' : 'Rechercher'}}</button>
+        </div>
+        @for (s of found; track s.id) {
+          <button class="hit" [disabled]="busy" (click)="choose(s)">{{s.name}} <i class="pi pi-plus"></i></button>
+        }
+        <details>
+          <summary>Utiliser un catalogue JSON avec vos propres arcs</summary>
+          <p>Donnez un identifiant stable à chaque personnage. Le catalogue reste sur cet appareil. Les portraits peuvent utiliser des liens HTTPS.</p>
+          <div class="line">
+            <button (click)="sample()">Télécharger le modèle</button>
+            <button (click)="json.click()" [disabled]="busy">Charger un catalogue</button>
+            <input #json type="file" hidden accept=".json,application/json" (change)="readCatalog(json)">
+          </div>
+        </details>
+      </section>
+    } @else if (stage === 'history') {
+      <h3>Historique · {{collection.name}}</h3>
+      @for (batch of history; track batch.batchId) {
+        <details class="panel">
+          <summary>{{ seriesName(batch.series) }} · {{ batch.items.length }} carte(s) · {{ batch.createdAt | date:'yyyy-MM-dd HH:mm' }}</summary>
+          @for (item of batch.items; track item.id) { <p>#{{ item.itemNumber }} · {{item.name}} · {{item.arc}}</p> }
+        </details>
+      } @empty { <p class="empty">Aucune importation dans cette collection.</p> }
+    } @else if (stage === 'arcs') {
+      <h3>{{source?.name}} · Sélectionnez les arcs</h3>
+      <p>Choisissez plusieurs arcs ou continuez sans sélection pour parcourir tout le catalogue. Cochez le cercle à droite pour marquer un arc comme traité.</p>
+      <div class="filters">
+        <label>Limiter les débuts jusqu’à
+          <select [(ngModel)]="limit" (ngModelChange)="applyCutoff()">
+            <option value="">Fin du catalogue</option>
+            @for (a of catalog.arcs; track a.id) {<option [value]="a.id">{{a.group}} · {{a.name}}</option>}
+          </select>
+        </label>
+        <label><input type="checkbox" [(ngModel)]="debutOnly" (ngModelChange)="toggleDebut()"> Premières apparitions uniquement</label>
+        <button (click)="draft.arcs=[];changed()">Effacer la sélection</button>
+      </div>
+      <p>La limite filtre uniquement les suggestions. Les personnages sans arc connu sont accessibles sans limite. Certains portraits peuvent montrer une apparence plus récente.</p>
+      @for (group of arcGroups; track group.name) {
+        <h4>{{group.name}}</h4>
+        <div class="arcs">
+          @for (a of group.arcs; track a.id) {
+            <div class="arc" [class.chosen]="draft.arcs.includes(a.id)">
+              <label><input type="checkbox" [checked]="draft.arcs.includes(a.id)" [disabled]="blockedArcs.has(a.id)" (change)="toggleArc(a)">
+                <span>{{a.name}}<small>@if (a.start) { Ép. {{a.start}}–{{a.end}} · }{{arcCounts.get(a.id) || 0}} fiches @if (importedArcs.has(a.name)) { · Déjà importé }</small></span>
+              </label>
+              <button class="icon" [class.treated]="processed.includes(a.id)" [attr.aria-pressed]="processed.includes(a.id)" [attr.aria-label]="'Arc traité : '+a.name" (click)="toggleDone(a.id)">
+                <i [class]="processed.includes(a.id)?'pi pi-check-circle':'pi pi-circle'"></i>
+              </button>
+            </div>
+          }
+        </div>
+      }
+    } @else if (stage === 'cast') {
+      <div class="line"><h3>{{source?.name}}</h3><small>{{visible.length}} résultats</small></div>
+      <p>{{draft.arcs.length ? draft.arcs.length+' arc(s) · ' : ''}}{{source?.id?.startsWith('al-') ? 'Recherche sur les pages AniList déjà chargées.' : 'Suggestions par importance. Les apparitions récurrentes dépendent des données disponibles.'}}</p>
+      <div class="filters">
+        <input class="grow" type="search" placeholder="Nom ou alias" aria-label="Rechercher un personnage" [(ngModel)]="query" (ngModelChange)="filter()">
+        <select [(ngModel)]="view" (ngModelChange)="filter()" aria-label="Afficher">
+          <option value="available">Nouveaux</option><option value="all">Tous</option><option value="picked">Sélection</option>
+          <option value="existing">Déjà présents</option><option value="missing">Sans image</option><option value="ignored">Ignorés ({{ignored.length}})</option>
+        </select>
+        <select [(ngModel)]="role" (ngModelChange)="filter()" aria-label="Importance">
+          <option value="all">Tous les rôles</option><option value="main">Principaux</option><option value="support">Secondaires</option>
+          <option value="minor">Figurants</option>
+        </select>
+        @if (hasCanon) {
+          <select [(ngModel)]="canon" (ngModelChange)="filter()" aria-label="Origine">
+            <option value="">Toutes les origines</option><option value="yes">Canon</option><option value="no">Hors-série</option>
+          </select>
+        }
+        <label><input type="checkbox" [(ngModel)]="recommended" (change)="filter()"> Recommandés</label>
+        <button (click)="addVisible()" [disabled]="view==='ignored' || !visible.length || view==='existing'">Sélectionner les nouveaux</button>
+      </div>
+      <details class="mapping">
+        <summary>Raretés suggérées selon l’importance</summary>
+        <p>Ces réglages s’appliquent aux prochaines sélections dans cette collection. Vous pouvez modifier chaque carte.</p>
+        <div class="line">
+          @for (rank of ranks; track $index; let i=$index) {
+            <label>{{i+1}} / 5
+              <select [(ngModel)]="ranks[i]" (ngModelChange)="saveMapping()">
+                @for (r of rarities; track r.id) { <option [ngValue]="r.id">{{r.name}}</option> }
+              </select>
+            </label>
+          }
+        </div>
+      </details>
+      <div class="gallery">
+        @for (c of visible.slice(0,pageSize); track c.id) {
+          <article [class.chosen]="selected.has(c.id)">
+            <button class="pick" (click)="toggle(c)" [disabled]="view==='ignored'" [attr.aria-pressed]="selected.has(c.id)">
+              <app-import-thumb [url]="c.images[0] || ''"/>
+              <span class="check"><i [class]="selected.has(c.id) ? 'pi pi-check' : 'pi pi-plus'"></i></span>
+              <strong>{{c.name}}</strong>
+              <small>{{c.location}} @if(c.episode){ · Ép. {{c.episode}} }</small>
+              @if(c.match){<em>{{c.match}} · Variante</em>}
+              <small>{{c.importance}}/5 · {{c.reason}}</small>
+            </button>
+            <button class="mute" [disabled]="selected.has(c.id)" (click)="ignore(c.id)">{{view==='ignored' ? 'Rétablir' : 'Ignorer'}}</button>
+          </article>
+        } @empty { <p class="empty">Aucun personnage. Essayez un autre filtre ou parcourez tous les arcs.</p> }
+      </div>
+      @if (pageSize < visible.length) { <button class="next" (click)="pageSize=pageSize+36">Afficher la suite</button> }
+      @else if (more) { <button class="next" [disabled]="busy" (click)="moreCast()">Charger la suite sur AniList</button> }
+    } @else if (stage === 'review') {
+      <h3>Préparez vos cartes</h3>
+      <p>Modifiez le rang directement ou ouvrez une carte pour ajuster le portrait, les textes et les effets.</p>
+      <div class="filters">
+        <button (click)="selectBulk()">{{bulk.size === cards.length ? 'Désélectionner' : 'Tout cocher'}}</button>
+        <select #groupSelect [disabled]="!bulk.size" (change)="setRank(groupSelect.value);groupSelect.value=''" aria-label="Rareté du groupe">
+          <option value="">Changer le rang ({{bulk.size}})</option>
+          @for (r of rarities; track r.id){<option [value]="r.id">{{r.name}}</option>}
+        </select>
+        <button (click)="renumber()">Renuméroter</button>
+      </div>
+      @for (c of cards; track c.sourceId; let i = $index) {
+        <div class="review" [class.bad]="errors.has(c.sourceId) || failures.has(c.sourceId)">
+          <input type="checkbox" [checked]="bulk.has(c.sourceId)" [attr.aria-label]="'Sélectionner '+c.name" (change)="toggleBulk(c.sourceId)">
+          <button class="edit" (click)="go('review',i)">
+            <app-import-thumb [url]="c.customImage || c.images[c.imageIndex] || ''"/>
+            <span><small>#{{c.itemNumber}} · {{c.arc}} {{c.variant ? '· Variante' : ''}}</small>
+              <strong>{{c.name || 'À nommer'}}</strong>
+              @if (failures.has(c.sourceId)) { <em>Portrait à vérifier</em> }
+              @if (errors.get(c.sourceId); as msg) { <em>{{msg}}</em> }
+            </span>
+          </button>
+          <select [(ngModel)]="c.rarityId" (ngModelChange)="changed()" [attr.aria-label]="'Rareté de '+c.name">
+            @for (r of rarities; track r.id) { <option [ngValue]="r.id">{{r.name}}</option> }
+          </select>
+          <div class="actions">
+            <button class="icon" aria-label="Monter" [disabled]="$first" (click)="move(i,-1)"><i class="pi pi-angle-up"></i></button>
+            <button class="icon" aria-label="Descendre" [disabled]="$last" (click)="move(i,1)"><i class="pi pi-angle-down"></i></button>
+            <button class="icon" aria-label="Modifier" (click)="go('review',i)"><i class="pi pi-pencil"></i></button>
+            <button class="icon" aria-label="Retirer" (click)="remove(c.sourceId)"><i class="pi pi-trash"></i></button>
+          </div>
+        </div>
+      }
+    } @else if (stage === 'approve') {
+      <h3>Ajouter {{ cards.length }} carte(s) à {{collection.name}} ?</h3>
+      <p>La publication rend les cartes immédiatement disponibles dans les coffres. Les poids actuels ne changent pas.</p>
+      <section class="panel">
+        <h4>Répartition après publication</h4>
+        @for (row of breakdown;track row.rank.id) {
+          <div class="rank">
+            <b [style.background]="row.rank.borderColor"></b><span>{{row.rank.name}}</span>
+            <span>{{row.before}} + {{row.added}}</span><strong>{{row.odds | number:'1.0-2'}} %</strong>
+          </div>
+          @if (!row.weight && row.added) { <p class="warn">Ce rang a un poids nul. Ses cartes ne pourront pas être tirées.</p> }
+        }
+        <p>Les pourcentages correspondent au tirage du rang, réparti ensuite entre ses cartes.</p>
+      </section>
+      @if (missing) { <div class="warn">{{missing}} carte(s) sans portrait.</div> }
+      <p>Vérifiez que vous pouvez utiliser les illustrations sélectionnées. Les portraits validés seront copiés dans le catalogue de l’application.</p>
+      @if (publishing) {
+        <div role="status"><progress [value]="progress" [max]="cards.length"></progress>
+          {{progress < cards.length ? 'Préparation des portraits · '+progress+' / '+cards.length : 'Publication des cartes…'}}
+        </div>
+      }
+    }
+  </div>
+  @if (initialized && editing < 0) {
+    <footer>
+      @if (stage !== 'source') {
+        <button (click)="back()" [disabled]="publishing || busy"><i class="pi pi-arrow-left"></i> Retour</button>
+      }
+      <small class="grow" role="status">{{saveStatus || 'Aucune carte publiée avant validation'}}</small>
+      @switch (stage) {
+        @case ('source') { <button (click)="close()">Fermer</button> }
+        @case ('arcs') { <button class="primary" (click)="go('cast')">{{draft.arcs.length ? 'Voir les personnages' : 'Tout parcourir'}} <i class="pi pi-arrow-right"></i></button> }
+        @case ('cast') { <button class="primary" [disabled]="!cards.length || busy" (click)="go('review')">Configurer ({{cards.length}}) <i class="pi pi-arrow-right"></i></button> }
+        @case ('review') { <button class="primary" [disabled]="!canPublish" (click)="go('approve')">Vérifier ({{cards.length}}) <i class="pi pi-arrow-right"></i></button> }
+        @case ('approve') { <button class="primary" [disabled]="!canPublish" (click)="publish()"><i class="pi pi-check"></i> {{publishing ? 'Publication…' : 'Publier le lot'}}</button> }
+      }
+    </footer>
+  }
+</dialog>

@@ -9,5 +9,6 @@ import java.util.List;
 @Repository
 public interface BlindBoxItemRepository extends JpaRepository<BlindBoxItem, Long> {
     List<BlindBoxItem> findByCollectionId(Long collectionId);
+    boolean existsByCollectionIdAndItemNumber(Long collectionId, Integer itemNumber);
     List<BlindBoxItem> findByCollectionIdOrderByItemNumberAsc(Long collectionId);
 }

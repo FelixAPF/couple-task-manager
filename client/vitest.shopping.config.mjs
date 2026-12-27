@@ -3,6 +3,7 @@ export default {
   oxc: { decorator: { legacy: true } },
   test: {
     include: [
+      'src/app/admin/blind-box-admin/import/import-studio.spec.ts',
       'src/app/shared/decimal-input.directive.spec.ts',
       'src/app/shared/pipes/private-image.pipe.spec.ts',
       'src/app/service/offline-state.service.spec.ts',

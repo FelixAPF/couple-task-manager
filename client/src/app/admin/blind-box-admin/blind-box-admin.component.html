@@ -87,6 +87,7 @@
       <button class="back" (click)="selectCollection(null)"><i class="pi pi-arrow-left"></i>Collections</button>
       <div class="heading">
         <h2>{{ activeCollection.name }}</h2>
+        <button [disabled]="!rarities.length" (click)="importing=true"><i class="pi pi-sparkles"></i>Importation intelligente</button>
         <button class="primary" (click)="openCreateItem()"><i class="pi pi-plus"></i>Ajouter une carte</button>
       </div>
       @if (failed.has('rarities')) {
@@ -539,3 +540,7 @@
     </div>
   }
 </p-dialog>
+
+@if (importing && activeCollection) {
+  <app-import-studio [collection]="activeCollection" [rarities]="rarities" (closed)="finishImport($event)"/>
+}

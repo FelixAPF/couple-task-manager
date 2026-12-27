@@ -1,0 +1,72 @@
+# Series|ID|French name|Group|Inclusive episode intervals (start-end, ...)
+# Naruto timelines: https://attackofthefanboy.com/anime/all-naruto-arcs-in-order/
+naruto|land-of-waves|Le Pays des Vagues|Naruto|1-19
+naruto|chunin-exams|Examen chūnin|Naruto|20-67
+naruto|konoha-crush|L’attaque de Konoha|Naruto|68-80
+naruto|search-for-tsunade|À la recherche de Tsunade|Naruto|81-100
+naruto|land-of-tea|L’escorte au Pays du Thé|Naruto|102-106
+naruto|sasuke-recovery|À la poursuite de Sasuke|Naruto|107-135
+naruto|land-of-rice|Enquête au Pays du Riz|Naruto|136-141
+naruto|mizuki|À la poursuite de Mizuki|Naruto|142-147
+naruto|bikochu|À la recherche du bikōchū|Naruto|148-151
+naruto|kurosuki|La famille Kurosuki|Naruto|152-157
+naruto|gosunkugi|Capture de Gosunkugi|Naruto|159-160
+naruto|cursed-warrior|Le guerrier maudit|Naruto|162-167
+naruto|kaima|Capture du Kaima|Naruto|169-173
+naruto|buried-gold|À la recherche de l’or enfoui|Naruto|175-176
+naruto|star-guard|La garde de l’étoile|Naruto|178-183
+naruto|peddlers|L’escorte des marchands|Naruto|187-191
+naruto|third-great-beast|La troisième grande bête|Naruto|195-196
+naruto|konoha-plans|Les plans de Konoha|Naruto|197-201
+naruto|yakumo|Sauvetage de Yakumo|Naruto|203-207
+naruto|gantetsu|L’escorte de Gantetsu|Naruto|209-212
+naruto|menma|La mémoire de Menma|Naruto|213-215
+naruto|suna-support|Mission de soutien à Suna|Naruto|216-220
+naruto|kazekage-rescue|Sauvetage du Kazekage|Naruto Shippūden|1-32
+naruto|tenchi-bridge|Reconnaissance au pont Tenchi|Naruto Shippūden|33-53
+naruto|guardian-shinobi|Les douze ninjas gardiens|Naruto Shippūden|54-71
+naruto|akatsuki-suppression|Affrontement contre l’Akatsuki|Naruto Shippūden|72-88
+naruto|three-tails|Apparition de Sanbi|Naruto Shippūden|89-112
+naruto|itachi-pursuit|À la poursuite d’Itachi|Naruto Shippūden|113-118,121-126
+naruto|kakashi-gaiden|Chroniques de Kakashi|Naruto Shippūden|119-120
+naruto|jiraiya|La légende de Jiraya|Naruto Shippūden|127-133
+naruto|fated-battle|Le combat entre frères|Naruto Shippūden|134-143
+naruto|six-tails|L’apparition de Rokubi|Naruto Shippūden|144-151
+naruto|pain|L’attaque de Pain|Naruto Shippūden|152-169,172-175
+naruto|locus-of-konoha|Les souvenirs de Konoha|Naruto Shippūden|176-196
+naruto|five-kage|Le sommet des cinq Kage|Naruto Shippūden|197-214
+naruto|war-countdown|Guerre ninja – préparatifs|Naruto Shippūden|215-222,243-256
+naruto|boat|Le voyage en bateau|Naruto Shippūden|223-242
+naruto|war-confrontation|Guerre ninja – affrontements|Naruto Shippūden|261-270,272-289,296-310,312-321
+naruto|power|Chikara|Naruto Shippūden|290-295
+naruto|war-climax|Guerre ninja – bataille décisive|Naruto Shippūden|322-348,362-375
+naruto|kakashi-anbu|Kakashi dans l’ANBU|Naruto Shippūden|349-361
+naruto|ten-tails|Le jinchūriki de Jūbi|Naruto Shippūden|378-388,391-393,414-421,424-431
+naruto|jiraiya-handbook|Le récit de Jiraya|Naruto Shippūden|432-450
+naruto|itachi-shinden|Chroniques d’Itachi|Naruto Shippūden|451-458
+naruto|kaguya|L’arrivée de Kaguya|Naruto Shippūden|459-468,470-479
+naruto|childhood|Souvenirs d’enfance|Naruto Shippūden|480-483
+naruto|sasuke-shinden|Chroniques de Sasuke|Naruto Shippūden|484-488
+naruto|shikamaru-hiden|Le récit de Shikamaru|Naruto Shippūden|489-493
+naruto|konoha-hiden|Les préparatifs du mariage|Naruto Shippūden|494-500
+
+# Bleach timelines: https://www.animesparks.blog/tools/anime-arc-explorer/bleach
+# Bleach Database uses continuous numbering starting with episode 367 for TYBW.
+bleach|substitute|Le Shinigami remplaçant|Bleach|1-20
+bleach|soul-society-entry|Soul Society – l’infiltration|Bleach|21-41
+bleach|soul-society-rescue|Soul Society – le sauvetage|Bleach|42-63
+bleach|bount|Les Bounts|Bleach|64-91
+bleach|bount-assault|L’assaut des Bounts|Bleach|92-109
+bleach|arrancar-arrival|L’arrivée des Arrancars|Bleach|110-143
+bleach|hueco-mundo|Hueco Mundo|Bleach|144-167,190-203
+bleach|amagai|Le nouveau capitaine Amagai|Bleach|168-189
+bleach|pendulum|Retour en arrière|Bleach|206-212
+bleach|fake-karakura|La fausse ville de Karakura|Bleach|215-226,266-286,288-297,300-303,306-310
+bleach|zanpakuto|La rébellion des zanpakutō|Bleach|230-255
+bleach|beast-swords|Les épées bestiales|Bleach|256-265
+bleach|invading-army|L’armée d’invasion du Gotei 13|Bleach|317-342
+bleach|fullbring|Le Shinigami remplaçant perdu|Bleach|343-366
+bleach|tybw|La Guerre sanglante de mille ans|Bleach: Thousand-Year Blood War|367-379
+bleach|tybw-separation|La Séparation|Bleach: Thousand-Year Blood War|380-392
+bleach|tybw-conflict|Le Conflit|Bleach: Thousand-Year Blood War|393-406
+bleach|tybw-calamity|La Calamité|Bleach: Thousand-Year Blood War|407-414

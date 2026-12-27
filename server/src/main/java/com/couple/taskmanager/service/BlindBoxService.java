@@ -8,10 +8,12 @@ import com.couple.taskmanager.repository.HouseholdRepository;
 import com.couple.taskmanager.repository.blindbox.*;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.*;
 import java.util.stream.Collectors;
@@ -277,8 +279,18 @@ public class BlindBoxService {
     @Transactional
     public BlindBoxItem saveItem(BlindBoxItem item) {
         if (item.getCollection() != null && item.getCollection().getId() != null) {
-            BlindBoxCollection col = collectionRepository.findById(item.getCollection().getId())
+            Long collectionId = item.getCollection().getId();
+            BlindBoxCollection col = collectionRepository.findByIdForUpdate(collectionId)
                     .orElseThrow(() -> new NoSuchElementException("Collection introuvable"));
+            // Imports and the manual editor share the same collection lock.
+            boolean unchangedNumber = item.getId() != null && itemRepository.findById(item.getId())
+                    .filter(existing -> Objects.equals(existing.getCollection().getId(), collectionId)
+                            && Objects.equals(existing.getItemNumber(), item.getItemNumber()))
+                    .isPresent();
+            if (!unchangedNumber && itemRepository.existsByCollectionIdAndItemNumber(collectionId, item.getItemNumber())) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Le numéro " + item.getItemNumber() + " est déjà utilisé dans la collection.");
+            }
             item.setCollection(col);
         }
         if (item.getRarity() != null && item.getRarity().getId() != null) {

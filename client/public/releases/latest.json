@@ -1,12 +1,12 @@
 {
-  "version": "3.71",
+  "version": "3.72",
   "date": "2026-12-26",
-  "title": "Forgez votre première clé",
-  "summary": "Dans la forge du Pokédex, choisissez le type de clé que vous voulez obtenir, même si vous n’en avez aucune en réserve.",
+  "title": "Des personnages aux cartes en quelques gestes",
+  "summary": "Dans la gestion du Pokédex, ouvrez une collection et choisissez « Importation intelligente » pour préparer plusieurs cartes à la fois.",
   "highlights": [
-    "Échangez trois doublons contre une clé de votre choix. Vous pouvez utiliser votre dernière clé sans perdre cette option.",
-    "Les nouveautés affichent maintenant les informations de la bonne version.",
-    "Depuis la v3.70, retrouvez les tâches désactivées ou en pause en haut de la liste et réactivez-les en quelques gestes.",
-    "Sur mobile, saisissez les cents avec une virgule ou un point. Les deux fonctionnent dans les fonds et les dépenses depuis la v3.70."
+    "Parcourez les arcs de One Piece, Naruto, Shippuden et Bleach, ou ajoutez une autre série.",
+    "Sélectionnez vos personnages, repérez les doublons et ajustez les raretés en groupe ou carte par carte.",
+    "Recadrez les portraits et testez les effets avant la publication.",
+    "Reprenez votre brouillon sur le même appareil et consultez l’historique des lots publiés."
   ]
 }

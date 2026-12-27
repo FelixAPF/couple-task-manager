@@ -1,3 +1,4 @@
+import { montrealDate } from '../../utils/task-activity';
 import { OfflineStateService } from '../../service/offline-state.service';
 import {
   Component,
@@ -10,7 +11,7 @@ import {
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
-import { Observable, Subject, Subscription } from 'rxjs';
+import { interval, Observable, Subject, Subscription } from 'rxjs';
 import { takeUntil, finalize } from 'rxjs/operators';
 
 // PrimeNG Modules
@@ -94,7 +95,10 @@ export class ManageHouseholdComponent implements OnInit, OnDestroy {
   private versionControlService = inject(VersionControlService);
 
   SETTING_NAMES = HouseholdSettingNames;
-  currentYear: number = new Date().getFullYear();
+  readonly currentYear = signal(Number(montrealDate().slice(0, 4)));
+  readonly earliestYear = signal(this.currentYear());
+  readonly selectedYear = signal(this.currentYear());
+  readonly statsError = signal(false);
 
   household$: Observable<Household | null>;
   householdSignal = toSignal(this.householdService.household$, {
@@ -111,7 +115,7 @@ export class ManageHouseholdComponent implements OnInit, OnDestroy {
   periodOptions: { label: string; value: StatPeriod; icon: string }[] = [
     { label: 'Cette semaine', value: 'WEEK', icon: 'pi pi-calendar-minus' },
     { label: 'Ce mois-ci', value: 'MONTH', icon: 'pi pi-calendar' },
-    { label: 'Cette année', value: 'YEAR', icon: 'pi pi-calendar-plus' },
+    { label: 'Année', value: 'YEAR', icon: 'pi pi-calendar-plus' },
   ];
 
   groceryBatchModeOptions: { label: string; value: GroceryBatchPeriodMode }[] = [
@@ -127,7 +131,7 @@ export class ManageHouseholdComponent implements OnInit, OnDestroy {
         return 'ce mois-ci';
       case 'YEAR':
       default:
-        return `en ${this.currentYear}`;
+        return `en ${this.selectedYear()}`;
     }
   });
 
@@ -139,7 +143,7 @@ export class ManageHouseholdComponent implements OnInit, OnDestroy {
         return 'Mois en cours';
       case 'YEAR':
       default:
-        return `Année ${this.currentYear}`;
+        return `Année ${this.selectedYear()}`;
     }
   });
 
@@ -200,6 +204,16 @@ export class ManageHouseholdComponent implements OnInit, OnDestroy {
         error: () => this.serverVersion.set('Inaccessible'),
       });
 
+    // A tab can stay open across New Year. Recheck the server range once,
+    // keeping an explicitly selected historical year in view.
+    let calendarYear = montrealDate().slice(0, 4);
+    interval(60_000).pipe(takeUntil(this.destroy$)).subscribe(() => {
+      const next = montrealDate().slice(0, 4);
+      if (next === calendarYear) return;
+      calendarYear = next;
+      this.loadHouseholdStats();
+    });
+
     this.offlineState.online$.pipe(takeUntil(this.destroy$)).subscribe(() => this.loadHouseholdStats());
     this.loadHouseholdStats();
   }
@@ -215,17 +229,34 @@ export class ManageHouseholdComponent implements OnInit, OnDestroy {
     this.loadHouseholdStats();
   }
 
+  changeYear(direction: -1 | 1): void {
+    const year = this.selectedYear() + direction;
+    if (this.selectedPeriod() !== 'YEAR' || year < this.earliestYear() || year > this.currentYear()) return;
+    this.selectedYear.set(year);
+    this.loadHouseholdStats();
+  }
+
   loadHouseholdStats(): void {
     this.statsRequest?.unsubscribe();
+    this.statsError.set(false);
     this.isLoadingStats.set(true);
+    const period = this.selectedPeriod();
+    const historical = this.selectedYear() < this.currentYear();
+    const year = period === 'YEAR' && historical ? this.selectedYear() : undefined;
     this.statsRequest = this.householdService
-      .getHouseholdStats(this.selectedPeriod(), this.currentYear)
+      .getHouseholdStats(period, year)
       .pipe(
         takeUntil(this.destroy$),
         finalize(() => this.isLoadingStats.set(false))
       )
       .subscribe({
         next: (stats: HouseholdStatsDto) => {
+          const current = stats.currentYear ?? stats.year;
+          const earliest = stats.earliestYear ?? current;
+          this.currentYear.set(current);
+          this.earliestYear.set(earliest);
+          this.selectedYear.set(period === 'YEAR' ? stats.year
+            : historical ? Math.max(earliest, this.selectedYear()) : current);
           this.tasksDoneThisPeriod.set(stats.totalTasksDone || 0);
           this.totalRegisteredTasks.set(stats.totalActiveTasks || 0);
           this.grocerySpentThisPeriod.set(stats.totalGrocerySpent || 0);
@@ -244,6 +275,7 @@ export class ManageHouseholdComponent implements OnInit, OnDestroy {
           this.taskTrend.set(stats.taskTrend ?? null);
         },
         error: (err) => {
+          this.statsError.set(true);
           console.error('Error loading household stats:', err);
         },
       });

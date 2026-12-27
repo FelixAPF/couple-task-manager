@@ -20,6 +20,9 @@ public interface TaskHistoryRepository extends JpaRepository<TaskHistory, Long> 
 
     List<TaskHistory> findByCompletedByIdAndIsThankedTrueAndThankYouSeenFalse(Long userId);
 
+    @Query("SELECT MIN(th.completedDate) FROM TaskHistory th WHERE th.task.household.id = :householdId")
+    Date findFirstCompletionByHouseholdId(@Param("householdId") Long householdId);
+
     // Query for tasks completed in date range for a household
     @Query("SELECT th FROM TaskHistory th WHERE th.task.household.id = :householdId AND th.completedDate BETWEEN :startDate AND :endDate")
     List<TaskHistory> findByHouseholdIdAndCompletedDateBetween(

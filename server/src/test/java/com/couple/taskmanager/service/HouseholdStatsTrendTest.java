@@ -34,6 +34,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -82,16 +83,17 @@ class HouseholdStatsTrendTest {
 
     @Test
     void yearTrendBuildsTwelveMonthlyBucketsWithCumulativeCounts() {
+        int year = LocalDate.now(ZONE).getYear();
         List<Meal> meals = List.of(
-                mealOn(LocalDate.of(2026, 1, 5), alice),
-                mealOn(LocalDate.of(2026, 1, 20), alice),
-                mealOn(LocalDate.of(2026, 3, 12), bob),
-                mealOn(LocalDate.of(2026, 6, 8), alice),
-                mealOn(LocalDate.of(2026, 6, 9), null) // unassigned ignored
+                mealOn(LocalDate.of(year, 1, 5), alice),
+                mealOn(LocalDate.of(year, 1, 20), alice),
+                mealOn(LocalDate.of(year, 3, 12), bob),
+                mealOn(LocalDate.of(year, 6, 8), alice),
+                mealOn(LocalDate.of(year, 6, 9), null) // unassigned ignored
         );
         when(mealRepository.findByDateBetweenAndHouseholdId(any(), any(), eq(1L))).thenReturn(meals);
 
-        HouseholdStatsDto stats = householdService.getHouseholdStats(alice, "YEAR", 2026);
+        HouseholdStatsDto stats = householdService.getHouseholdStats(alice, "YEAR", year);
 
         assertNotNull(stats.getMealTrend());
         assertEquals(12, stats.getMealTrend().getLabels().size());
@@ -172,19 +174,54 @@ class HouseholdStatsTrendTest {
 
     @Test
     void taskYearGroupsRepeatedCompletionsByMemberAndMonth() {
-        Date jan = Date.from(LocalDate.of(2026, 1, 31).atTime(23, 45).atZone(ZONE).toInstant());
-        Date feb = Date.from(LocalDate.of(2026, 2, 1).atStartOfDay(ZONE).toInstant());
+        int year = LocalDate.now(ZONE).getYear();
+        Date jan = Date.from(LocalDate.of(year, 1, 31).atTime(23, 45).atZone(ZONE).toInstant());
+        Date feb = Date.from(LocalDate.of(year, 2, 1).atStartOfDay(ZONE).toInstant());
         when(taskHistoryRepository.findByHouseholdIdAndCompletedDateBetween(eq(1L), any(), any()))
                 .thenReturn(List.of(new TaskHistory(null, bob, jan), new TaskHistory(null, alice, feb),
                         new TaskHistory(null, bob, feb), new TaskHistory(null, bob, feb)));
 
-        var stats = householdService.getHouseholdStats(alice, "YEAR", 2026);
+        var stats = householdService.getHouseholdStats(alice, "YEAR", year);
         var series = stats.getTaskTrend().getSeries();
         assertEquals(12, stats.getTaskTrend().getLabels().size());
         assertEquals(List.of(0L, 1L), series.get(0).getCounts().subList(0, 2));
         assertEquals(List.of(1L, 2L), series.get(1).getCounts().subList(0, 2));
         assertEquals(3L, series.get(1).getCumulativeCounts().get(11));
         assertEquals(0L, stats.getMealTrend().getSeries().get(1).getCumulativeCounts().get(11));
+    }
+
+    @Test
+    void yearRangeStartsAtTheHouseholdsFirstCompletionInMontrealAndIncludesEmptyYears() {
+        int current = LocalDate.now(ZONE).getYear();
+        int first = current - 2;
+        // Already January in UTC, still December in Montréal.
+        Date completion = Date.from(LocalDate.of(first, 12, 31).atTime(23, 55).atZone(ZONE).toInstant());
+        when(taskHistoryRepository.findFirstCompletionByHouseholdId(1L)).thenReturn(completion);
+
+        var earliest = householdService.getHouseholdStats(alice, "YEAR", Integer.MIN_VALUE);
+        assertEquals(first, earliest.getEarliestYear());
+        assertEquals(current, earliest.getCurrentYear());
+        assertEquals(first, earliest.getYear());
+        assertEquals("Année " + first, earliest.getPeriodLabel());
+        var start = Date.from(LocalDate.of(first, 1, 1).atStartOfDay(ZONE).toInstant());
+        var end = Date.from(LocalDate.of(first + 1, 1, 1).atStartOfDay(ZONE).toInstant().minusMillis(1));
+        verify(taskHistoryRepository).findByHouseholdIdAndCompletedDateBetween(1L, start, end);
+        verify(mealRepository).findByDateBetweenAndHouseholdId(start, end, 1L);
+
+        assertEquals(current - 1, householdService.getHouseholdStats(alice, "YEAR", current - 1).getYear());
+        assertEquals(current, householdService.getHouseholdStats(alice, "YEAR", Integer.MAX_VALUE).getYear());
+        assertEquals(current, householdService.getHouseholdStats(alice, "MONTH", first).getYear());
+        assertEquals(current, householdService.getHouseholdStats(alice, "WEEK", first).getYear());
+        assertEquals(current, householdService.getHouseholdStats(alice, "YEAR", null).getYear());
+    }
+
+    @Test
+    void noCompletedTasksAllowsOnlyTheCurrentYear() {
+        int current = LocalDate.now(ZONE).getYear();
+        var stats = householdService.getHouseholdStats(alice, "YEAR", current - 1);
+        assertEquals(current, stats.getEarliestYear());
+        assertEquals(current, stats.getCurrentYear());
+        assertEquals(current, stats.getYear());
     }
 
     private Meal mealOn(LocalDate date, CTMUser chef) {

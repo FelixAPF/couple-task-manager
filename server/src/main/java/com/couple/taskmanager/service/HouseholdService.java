@@ -65,7 +65,12 @@ public class HouseholdService {
 
         ZoneId zoneId = ZoneId.of("America/Montreal");
         ZonedDateTime now = ZonedDateTime.now(zoneId);
-        int year = (targetYear != null) ? targetYear : now.getYear();
+        Long householdId = user.getHousehold().getId();
+        Date firstCompletion = taskHistoryRepository.findFirstCompletionByHouseholdId(householdId);
+        int currentYear = now.getYear();
+        int earliestYear = firstCompletion == null ? currentYear
+                : Math.min(currentYear, firstCompletion.toInstant().atZone(zoneId).getYear());
+        int year = currentYear;
 
         Date startDate;
         Date endDate;
@@ -91,6 +96,9 @@ public class HouseholdService {
             case "YEAR":
             default: {
                 period = "YEAR";
+                if (targetYear != null) {
+                    year = Math.max(earliestYear, Math.min(targetYear, currentYear));
+                }
                 LocalDate firstDay = LocalDate.of(year, 1, 1);
                 LocalDate lastDay = LocalDate.of(year, 12, 31);
                 startDate = Date.from(firstDay.atStartOfDay(zoneId).toInstant());
@@ -100,7 +108,6 @@ public class HouseholdService {
             }
         }
 
-        Long householdId = user.getHousehold().getId();
         List<CTMUser> householdMembers = repository.findUsersByHouseholdId(householdId);
 
         // 1. Meals & Top 3 Recipes for this period
@@ -236,6 +243,8 @@ public class HouseholdService {
 
         return HouseholdStatsDto.builder()
                 .year(year)
+                .earliestYear(earliestYear)
+                .currentYear(currentYear)
                 .period(period)
                 .periodLabel(periodLabel)
                 .totalTasksDone(totalTasksDone)

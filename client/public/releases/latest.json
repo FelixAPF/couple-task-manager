@@ -1,11 +1,11 @@
 {
-  "version": "3.74",
+  "version": "3.75",
   "date": "2026-12-27",
-  "title": "Reconnexion automatique",
-  "summary": "Après une coupure, l’application vérifie la connexion et actualise vos données dès que le serveur répond.",
+  "title": "Votre bilan du foyer, année par année",
+  "summary": "Dans la gestion du foyer, sélectionnez « Année » et utilisez les flèches pour parcourir vos bilans.",
   "highlights": [
-    "La connexion est vérifiée au retour du réseau et quand vous rouvrez l’application.",
-    "Les tâches, les finances et la liste de courses se mettent à jour même si vous n’avez rien modifié hors ligne.",
-    "Vous pouvez toujours toucher « Hors ligne » pour relancer la vérification immédiatement."
+    "Remontez jusqu’à l’année de la première tâche accomplie dans votre foyer.",
+    "Consultez les tâches, les repas, les dépenses et les graphiques de chaque année.",
+    "La nouvelle année devient disponible automatiquement en janvier."
   ]
 }

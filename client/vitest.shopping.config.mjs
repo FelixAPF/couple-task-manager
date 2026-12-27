@@ -3,6 +3,7 @@ export default {
   oxc: { decorator: { legacy: true } },
   test: {
     include: [
+      'src/app/household/manage-household/household-year.spec.ts',
       'src/app/blindbox/card-crop.spec.ts',
       'src/app/household/manage-household/household-trend.component.spec.ts',
       'src/app/admin/blind-box-admin/import/import-studio.spec.ts',

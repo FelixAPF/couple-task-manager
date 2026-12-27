@@ -125,6 +125,8 @@ export type StatPeriod = 'WEEK' | 'MONTH' | 'YEAR';
 
 export interface HouseholdStatsDto {
   year: number;
+  earliestYear?: number;
+  currentYear?: number;
   period?: StatPeriod;
   periodLabel?: string;
   totalTasksDone: number;

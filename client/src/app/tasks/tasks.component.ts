@@ -1,3 +1,4 @@
+import { OfflineStateService } from '../service/offline-state.service';
 import {
   Component,
   OnInit,
@@ -108,6 +109,7 @@ export class TasksComponent implements OnInit, OnDestroy {
   subscription: Subscription = new Subscription();
 
   constructor(
+    private offlineState: OfflineStateService,
     private taskService: TaskService,
     private householdService: HouseholdService,
     private taskGroupService: TaskGroupService,
@@ -122,6 +124,10 @@ export class TasksComponent implements OnInit, OnDestroy {
         if (h) this.householdMembers = h.members;
       })
     );
+    this.subscription.add(this.offlineState.online$.subscribe(() => {
+      this.loadTasks();
+      this.loadGroups();
+    }));
     this.loadTasks();
     this.loadGroups();
   }

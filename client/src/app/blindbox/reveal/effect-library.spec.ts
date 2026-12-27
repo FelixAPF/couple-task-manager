@@ -7,6 +7,7 @@ import { BlindBoxAdminComponent } from '../../admin/blind-box-admin/blind-box-ad
 import { AdminService } from '../../service/admin.service';
 import { BlindBoxService } from '../../service/blind-box.service';
 import { FileService } from '../../service/file-upload.service';
+import { OfflineStateService } from '../../service/offline-state.service';
 import { HouseholdService } from '../../service/household.service';
 import { SoundService } from '../../service/sound.service';
 import type { BlindBoxItem, BlindBoxRarity, BlindBoxItemSave } from '../../model/blind-box.model';
@@ -75,6 +76,7 @@ function setupAdmin() {
   };
   const injector = Injector.create({
     providers: [
+      { provide: OfflineStateService, useValue: {} },
       { provide: BlindBoxService, useValue: api },
       { provide: MessageService, useValue: { add: vi.fn() } },
       { provide: SoundService, useValue: sound },

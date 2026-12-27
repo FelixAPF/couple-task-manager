@@ -92,7 +92,7 @@ export class AuthService {
 
         if (typeof navigator !== 'undefined' && navigator.onLine === false) {
           this.persistHasSessionFlag();
-          this.offlineState?.browserOnline.set(false);
+          this.offlineState?.reportBrowserOffline();
           this.isLoggedInSubject.next(true);
           return of(null);
         }
@@ -125,7 +125,7 @@ export class AuthService {
       return of(false);
     }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      this.offlineState?.browserOnline.set(false);
+      this.offlineState?.reportBrowserOffline();
       return of(false);
     }
 

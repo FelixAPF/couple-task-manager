@@ -1,4 +1,5 @@
 import '@angular/compiler';
+import { OfflineStateService } from '../service/offline-state.service';
 import { describe, expect, it, vi } from 'vitest';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { ConfirmationService, MessageService } from 'primeng/api';
@@ -36,7 +37,7 @@ describe('Card framing', () => {
     const injector = Injector.create({providers: [
       { provide: FileService, useValue: { postFile } },
       { provide: BlindBoxService, useValue: { saveItem, getAdminCollections: () => of([]) } },
-      ...[AdminService, HouseholdService, SoundService, ConfirmationService].map(provide => ({ provide, useValue: {} })),
+      ...[OfflineStateService, AdminService, HouseholdService, SoundService, ConfirmationService].map(provide => ({ provide, useValue: {} })),
       { provide: MessageService, useValue: { add: vi.fn() } },
     ]});
     const editor = runInInjectionContext(injector, () => new BlindBoxAdminComponent());

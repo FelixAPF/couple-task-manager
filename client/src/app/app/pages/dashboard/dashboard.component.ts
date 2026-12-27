@@ -194,7 +194,6 @@ export class DashboardComponent {
         void this.mealOfflineService.prefetchTwoWeeks();
         this.retrieveTodayMeal();
         this.retrieveNextUpcomingTrip();
-        this.financeService.loadFinanceData();
       })
     );
 

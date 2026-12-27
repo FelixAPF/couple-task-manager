@@ -149,6 +149,7 @@ function setup(initialOnline = true) {
       if (failRequests) {
         return throwError(() => ({ status: 0, message: 'Network Error' }));
       }
+      if (url.endsWith('/version')) return of('3.74');
       if (url.endsWith('/members')) return of(server.members);
       if (url.endsWith('/common-expenses')) return of(server.commonExpenses);
       if (url.endsWith('/common-expense-presets')) return of([]);
@@ -274,6 +275,16 @@ function setup(initialOnline = true) {
 describe('FinanceOfflineService & FinanceService SWR', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it('refreshes finances on recovery with no pending transactions', async () => {
+    const ctx = setup(false);
+    const load = vi.spyOn(ctx.financeService, 'loadFinanceData');
+    ctx.network.onLine = true;
+    await ctx.offlineState.checkReachabilityNow();
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(ctx.financeService.groceryFund()?.balance).toBe(250);
+    ctx.offlineState.ngOnDestroy();
   });
 
   it('caches full finance dashboard and keeps paycheck wizard ready offline', () => {

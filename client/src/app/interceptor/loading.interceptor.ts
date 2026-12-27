@@ -1,3 +1,4 @@
+import { REACHABILITY_CHECK } from '../service/offline-state.service';
 import { Injectable, inject } from '@angular/core';
 import {
   HttpRequest,
@@ -24,6 +25,7 @@ export class LoadingInterceptor implements HttpInterceptor {
   ];
 
   intercept(request: HttpRequest<any>, next: any): Observable<HttpEvent<any>> {
+    if (request.context.get(REACHABILITY_CHECK)) return next.handle(request);
     if(this.excludedLoadEndpoints.includes(request.url) || 
        this.excludedLoadEndpoints.some((endpoint) => request.url.startsWith(endpoint)) || 
        request.url.includes('travel') || 

@@ -1,5 +1,5 @@
 import '@angular/compiler';
-import { NEVER, of, throwError } from 'rxjs';
+import { NEVER, Subject, of, throwError } from 'rxjs';
 import { expect, it, vi } from 'vitest';
 import { TasksComponent } from './tasks.component';
 import { TaskService } from '../service/task-service.service';
@@ -9,9 +9,10 @@ function setup() {
   const rows: Task[] = [{id: 1, title: 'Filtre du spa'}, {id: 2, title: 'Eau du spa'}, {id: 3, title: 'Cuisine'}];
   rows.forEach(task => task.activityMode = 'ENABLED');
   const service = { getTaskLibrary: vi.fn(() => of(rows)), setActivity: vi.fn() };
-  const view = new TasksComponent(service as any, {} as any, {} as any, {} as any, {} as any, {add: vi.fn()} as any);
+  const online$ = new Subject<void>();
+  const view = new TasksComponent({ online$ } as any, service as any, { household$: of(null) } as any, { getGroups: () => of([]) } as any, {} as any, {} as any, {add: vi.fn()} as any);
   view.loadTasks();
-  return { view, rows, service };
+  return { view, rows, service, online$ };
 }
 
 it('defaults to active, pauses a group for winter and filters the library without losing tasks', () => {
@@ -114,4 +115,17 @@ it('separates inactive tasks from active rooms and respects search and filters',
   view.activityFilter = 'ACTIVE';
   view.filterTasks();
   expect(view.inactiveCount).toBe(0);
+});
+
+it('refetches a failed task library once on recovery and stops listening after leaving', () => {
+  const { view, service, online$ } = setup();
+  service.getTaskLibrary.mockClear().mockReturnValueOnce(throwError(() => ({ status: 0 })));
+  view.ngOnInit();
+  expect(view.libraryError).toBe(true);
+  online$.next();
+  expect(view.libraryError).toBe(false);
+  expect(view.allTasks.length).toBe(3);
+  view.ngOnDestroy();
+  online$.next();
+  expect(service.getTaskLibrary).toHaveBeenCalledTimes(2);
 });

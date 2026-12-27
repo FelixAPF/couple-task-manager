@@ -119,8 +119,8 @@
               (click)="offlineState.checkReachabilityNow()"
               [disabled]="offlineState.isCheckingReachability()"
               class="inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold bg-amber-100/90 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 border border-amber-300 dark:border-amber-700 hover:bg-amber-200/80 dark:hover:bg-amber-900/70 transition-colors cursor-pointer shrink-0"
-              title="Mode hors ligne — cliquer pour réessayer la connexion"
-              aria-label="Hors ligne, réessayer la connexion">
+              title="Reconnexion automatique en cours. Cliquez pour réessayer maintenant."
+              aria-label="Hors ligne, reconnexion automatique. Réessayer maintenant">
               <i class="pi pi-exclamation-triangle text-[10px]"></i>
               <span>Hors ligne</span>
               @if (offlineState.pendingSyncCount() > 0) {

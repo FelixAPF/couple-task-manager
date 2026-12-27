@@ -11,6 +11,7 @@ import { catchError, from, Observable, switchMap, tap, throwError, timeout } fro
 import { environment } from '../environment';
 import { AuthService } from '../service/auth.service';
 import {
+  REACHABILITY_CHECK,
   API_FAST_TIMEOUT_MS,
   OfflineStateService,
   isTransientNetworkError,
@@ -101,6 +102,9 @@ export class AuthInterceptor implements HttpInterceptor {
     req: HttpRequest<any>,
     next: HttpHandler
   ): Observable<HttpEvent<any>> {
+    // The public probe owns its timeout and recovery transition. Never refresh
+    // credentials or emit online before its response has been verified.
+    if (req.context.get(REACHABILITY_CHECK)) return next.handle(req);
     if (!this.requiresAuth(req.url)) {
       if (!this.isApiUrl(req.url)) {
         return next.handle(req);
@@ -123,7 +127,7 @@ export class AuthInterceptor implements HttpInterceptor {
     const token = this.authService.getToken();
     if (!token && this.authService.hasOfflineSession?.()) {
       if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        this.offlineState?.browserOnline.set(false);
+        this.offlineState?.reportBrowserOffline();
         return throwError(() => ({ status: 0, message: 'Offline' }));
       }
       return this.handle401Error(

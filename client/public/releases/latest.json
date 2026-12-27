@@ -1,11 +1,11 @@
 {
-  "version": "3.73",
+  "version": "3.74",
   "date": "2026-12-27",
-  "title": "Portraits ajustables et graphiques des tâches",
-  "summary": "Dans la gestion du foyer, suivez les tâches accomplies par chaque membre sur la semaine, le mois ou l’année.",
+  "title": "Reconnexion automatique",
+  "summary": "Après une coupure, l’application vérifie la connexion et actualise vos données dès que le serveur répond.",
   "highlights": [
-    "Comparez les totaux cumulés, les tâches par jour ou par mois et la part de chacun.",
-    "Choisissez une vue pour les tâches et une autre pour les repas. Chaque membre garde la même couleur dans les deux graphiques.",
-    "Dans le Pokédex, le haut des portraits reste visible par défaut. Ouvrez une carte en mode édition pour déplacer l’image, zoomer ou réinitialiser le cadrage sans remplacer le fichier."
+    "La connexion est vérifiée au retour du réseau et quand vous rouvrez l’application.",
+    "Les tâches, les finances et la liste de courses se mettent à jour même si vous n’avez rien modifié hors ligne.",
+    "Vous pouvez toujours toucher « Hors ligne » pour relancer la vérification immédiatement."
   ]
 }

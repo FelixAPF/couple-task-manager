@@ -1,3 +1,4 @@
+import { OfflineStateService } from '../../service/offline-state.service';
 import {
   Component,
   inject,
@@ -86,6 +87,7 @@ enum HouseholdSettingNames {
 })
 export class ManageHouseholdComponent implements OnInit, OnDestroy {
   private householdService = inject(HouseholdService);
+  private offlineState = inject(OfflineStateService);
   private messageService = inject(MessageService);
   private authService = inject(AuthService);
   private router = inject(Router);
@@ -198,6 +200,7 @@ export class ManageHouseholdComponent implements OnInit, OnDestroy {
         error: () => this.serverVersion.set('Inaccessible'),
       });
 
+    this.offlineState.online$.pipe(takeUntil(this.destroy$)).subscribe(() => this.loadHouseholdStats());
     this.loadHouseholdStats();
   }
 

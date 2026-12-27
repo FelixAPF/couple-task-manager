@@ -153,6 +153,11 @@ export class MyTasksComponent implements OnInit, OnDestroy {
       displayDuration: ['MONTH'],
     });
 
+    // A read-only visit has no queued writes, so no sync event will follow.
+    this.sub.add(this.offlineState.online$.subscribe(() => {
+      if (!this.offlineState.syncingDomains()['tasks']) this.loadDashboardTasks();
+    }));
+
     this.sub.add(
       this.taskOfflineService.syncEvents$.subscribe(({ applied, skipped }) => {
         this.loadDashboardTasks();

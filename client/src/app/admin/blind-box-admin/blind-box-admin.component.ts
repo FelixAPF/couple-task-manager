@@ -1,3 +1,4 @@
+import { OfflineStateService } from '../../service/offline-state.service';
 import { CardCropDirective, CropControlsComponent, CropSurfaceDirective, DEFAULT_CROP, sameCrop } from '../../blindbox/card-crop';
 import { ImportStudioComponent } from './import/import-studio.component';
 import {
@@ -80,6 +81,7 @@ export type AdminTab = 'rarities' | 'collections' | 'keys' | 'settings';
 })
 export class BlindBoxAdminComponent implements OnInit, OnDestroy {
   private blindBoxService = inject(BlindBoxService);
+  private offlineState = inject(OfflineStateService);
   private fileService = inject(FileService);
   private householdService = inject(HouseholdService);
   private adminService = inject(AdminService);
@@ -317,6 +319,7 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.subscription.add(this.offlineState.online$.subscribe(() => this.loadAllData()));
     this.loadAllData();
   }
 

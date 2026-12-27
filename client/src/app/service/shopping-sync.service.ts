@@ -1,3 +1,4 @@
+import { OfflineStateService } from './offline-state.service';
 import { computed, inject, Injectable, signal } from '@angular/core';
 import { firstValueFrom, timeout } from 'rxjs';
 import { ShoppingItem, ShoppingPeriod } from '../model/shopping-item';
@@ -20,7 +21,8 @@ export class ShoppingSyncService {
   readonly items = computed(() => this.state().items);
   readonly pending = computed(() => this.state().pending.length);
   readonly fetched = computed(() => this.state().fetched);
-  readonly offline = signal(!navigator.onLine);
+  private readonly connection = inject(OfflineStateService);
+  readonly offline = this.connection.isOffline;
   readonly busy = signal(false);
   readonly ready = signal(false);
   readonly failed = signal(false);
@@ -67,9 +69,7 @@ export class ShoppingSyncService {
         this.restore(localStorage.getItem(this.scope.key));
       } catch { this.storageError.set(true); }
     });
-    window.addEventListener('offline', () => this.offline.set(true));
-    window.addEventListener('online', () => {
-      this.offline.set(false);
+    this.connection.online$.subscribe(() => {
       if (this.requested || this.pending()) void this.sync();
     });
   }
@@ -124,7 +124,11 @@ export class ShoppingSyncService {
   async sync() {
     this.requested = true;
     const scope = this.scope;
-    if (!scope || !this.ready() || this.busy() || !navigator.onLine) return;
+    if (!scope || !this.ready() || this.busy() || this.offline()) return;
+    if (!navigator.onLine) {
+      this.connection.reportBrowserOffline();
+      return;
+    }
     clearTimeout(this.retry);
     this.busy.set(true);
     this.failed.set(false);

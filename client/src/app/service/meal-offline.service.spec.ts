@@ -98,7 +98,7 @@ function setup(initialOnline = true) {
   };
 
   const http = {
-    get: vi.fn(() => of(new Blob(['img'], { type: 'image/jpeg' }))),
+    get: vi.fn((url: string) => url.endsWith('/version') ? of('3.74') : of(new Blob(['img'], { type: 'image/jpeg' }))),
   };
 
   const assetCache = {

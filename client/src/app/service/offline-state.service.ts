@@ -1,11 +1,11 @@
 import { Injectable, computed, inject, signal, OnDestroy } from '@angular/core';
-import { Subject } from 'rxjs';
-import { HttpClient } from '@angular/common/http';
-import { timeout, catchError } from 'rxjs/operators';
-import { of, firstValueFrom } from 'rxjs';
+import { Subject, catchError, firstValueFrom, of, takeUntil, timeout } from 'rxjs';
+import { HttpClient, HttpContext, HttpContextToken } from '@angular/common/http';
 import { environment } from '../environment';
 
 export const API_FAST_TIMEOUT_MS = 3000;
+export const REACHABILITY_CHECK = new HttpContextToken(() => false);
+const RETRY_DELAYS = [2000, 5000, 10_000, 20_000, 30_000];
 
 export type SyncStatusMode = 'SYNCED' | 'SYNCING' | 'STALE' | 'OFFLINE';
 
@@ -85,36 +85,51 @@ export class OfflineStateService implements OnDestroy {
   private readonly onlineSubject = new Subject<void>();
   readonly online$ = this.onlineSubject.asObservable();
 
-  private probeTimer: ReturnType<typeof setInterval> | null = null;
-  private lastProbeAt = 0;
+  private probeTimer: ReturnType<typeof setTimeout> | null = null;
+  private probe?: Promise<boolean>;
+  private readonly cancelProbe = new Subject<void>();
+  private retryIndex = 0;
+  private lastRecovery = -Infinity;
+  private destroyed = false;
 
-  private readonly onBrowserOnline = () => {
-    const wasOffline = this.isOffline();
-    this.browserOnline.set(true);
-    this.serverUnreachable.set(false);
-    this.stopProbeLoop();
-    if (wasOffline) {
-      this.onlineSubject.next();
+  private readonly onBrowserOffline = () => this.reportBrowserOffline();
+
+  readonly resumeIfOffline = () => {
+    if (typeof document !== 'undefined' && document.hidden) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      this.reportBrowserOffline();
+    } else if (this.isOffline()) {
+      void this.checkReachabilityNow();
     }
-  };
-
-  private readonly onBrowserOffline = () => {
-    this.browserOnline.set(false);
-    this.stopProbeLoop();
   };
 
   constructor() {
     if (typeof window !== 'undefined') {
-      window.addEventListener('online', this.onBrowserOnline);
+      window.addEventListener('online', this.resumeIfOffline);
       window.addEventListener('offline', this.onBrowserOffline);
+      window.addEventListener('focus', this.resumeIfOffline);
+      window.addEventListener('pageshow', this.resumeIfOffline);
+      if (typeof document !== 'undefined') {
+        document.addEventListener?.('visibilitychange', this.resumeIfOffline);
+      }
+      if (this.isOffline()) this.scheduleRetry();
     }
   }
 
   ngOnDestroy(): void {
-    this.stopProbeLoop();
+    this.destroyed = true;
+    this.stopRetry();
+    this.cancelCurrentProbe();
+    this.cancelProbe.complete();
+    this.onlineSubject.complete();
     if (typeof window !== 'undefined') {
-      window.removeEventListener('online', this.onBrowserOnline);
+      window.removeEventListener('online', this.resumeIfOffline);
       window.removeEventListener('offline', this.onBrowserOffline);
+      window.removeEventListener('focus', this.resumeIfOffline);
+      window.removeEventListener('pageshow', this.resumeIfOffline);
+      if (typeof document !== 'undefined') {
+        document.removeEventListener?.('visibilitychange', this.resumeIfOffline);
+      }
     }
   }
 
@@ -133,6 +148,9 @@ export class OfflineStateService implements OnDestroy {
   }
 
   markDomainStale(domain: string, stale: boolean): void {
+    if (stale && typeof navigator !== 'undefined' && navigator.onLine === false) {
+      this.reportBrowserOffline();
+    }
     this.staleDomains.update((curr) => ({
       ...curr,
       [domain]: stale,
@@ -146,73 +164,107 @@ export class OfflineStateService implements OnDestroy {
     this.lastSyncedAt.set(Date.now());
   }
 
+  reportBrowserOffline(): void {
+    this.retryIndex = 0;
+    this.browserOnline.set(false);
+    this.cancelCurrentProbe();
+    this.scheduleRetry();
+  }
+
   reportOutage(): void {
-    if (!this.serverUnreachable()) {
-      this.serverUnreachable.set(true);
-    }
-    if (this.browserOnline()) {
-      this.startProbeLoop();
+    if (!this.isOffline() && Date.now() - this.lastRecovery >= 30_000) this.retryIndex = 0;
+    this.serverUnreachable.set(true);
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      this.reportBrowserOffline();
+    } else {
+      this.scheduleRetry();
     }
   }
 
   reportOnline(): void {
+    if (!this.isOffline() || this.destroyed) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    // A partial outage can mix successful responses with 5xxs from the same
+    // dashboard refresh. Let the timer handle a relapse instead of recursing.
+    if (Date.now() - this.lastRecovery < 30_000) return;
+    this.cancelCurrentProbe();
+    this.recover();
+  }
+
+  private recover(): void {
     const wasOffline = this.isOffline();
     this.browserOnline.set(true);
-    if (this.serverUnreachable()) {
-      this.serverUnreachable.set(false);
-    }
-    this.stopProbeLoop();
-    if (wasOffline) {
+    this.serverUnreachable.set(false);
+    this.stopRetry();
+    if (wasOffline || this.hasStaleData()) {
+      this.lastRecovery = Date.now();
       this.onlineSubject.next();
     }
   }
 
-  async checkReachabilityNow(): Promise<boolean> {
+  checkReachabilityNow(): Promise<boolean> {
+    if (this.destroyed) return Promise.resolve(false);
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      this.browserOnline.set(false);
-      return false;
+      this.reportBrowserOffline();
+      return Promise.resolve(false);
     }
-    const now = Date.now();
-    if (this.isCheckingReachability() || now - this.lastProbeAt < 1500) {
-      return !this.isOffline();
-    }
-    this.lastProbeAt = now;
+    if (this.probe) return this.probe;
+    this.stopRetry();
     this.isCheckingReachability.set(true);
-    try {
-      const ok = await firstValueFrom(
-        this.http
-          .get(`${environment.apiUrl}version`, { responseType: 'text' })
-          .pipe(
-            timeout(API_FAST_TIMEOUT_MS),
-            catchError(() => of(null))
-          )
-      );
-      if (ok !== null) {
-        this.reportOnline();
-        return true;
-      }
-      this.reportOutage();
-      return false;
-    } finally {
+    // A connectivity event alone doesn't prove that our server is back.
+    const result = firstValueFrom(
+      this.http.get(`${environment.apiUrl}version`, {
+        responseType: 'text',
+        context: new HttpContext().set(REACHABILITY_CHECK, true),
+        params: { 'ngsw-bypass': 'true', t: Date.now() },
+      }).pipe(
+        timeout(API_FAST_TIMEOUT_MS),
+        takeUntil(this.cancelProbe),
+        catchError(() => of(null))
+      ),
+      { defaultValue: null }
+    ).then(version => {
+      if (this.probe !== result) return false;
+      this.probe = undefined;
       this.isCheckingReachability.set(false);
-    }
-  }
-
-  private startProbeLoop(): void {
-    if (this.probeTimer !== null || typeof window === 'undefined') return;
-    this.probeTimer = setInterval(() => {
-      if (this.browserOnline() && this.serverUnreachable()) {
-        void this.checkReachabilityNow();
-      } else if (!this.serverUnreachable()) {
-        this.stopProbeLoop();
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        this.reportBrowserOffline();
+        return false;
       }
-    }, 10_000);
+      // Ignore captive portals and reverse proxies serving the index page.
+      if (typeof version !== 'string' || !version.trim() || version.trimStart().startsWith('<')) {
+        this.reportOutage();
+        return false;
+      }
+      this.recover();
+      return true;
+    });
+    this.probe = result;
+    return result;
   }
 
-  private stopProbeLoop(): void {
-    if (this.probeTimer !== null) {
-      clearInterval(this.probeTimer);
+  private cancelCurrentProbe(): void {
+    if (!this.probe) return;
+    this.probe = undefined;
+    this.cancelProbe.next();
+    this.isCheckingReachability.set(false);
+  }
+
+  private scheduleRetry(): void {
+    if (this.destroyed || this.probe || this.probeTimer !== null || typeof window === 'undefined') return;
+    // Re-read navigator even when the browser missed its online event.
+    const noNetwork = typeof navigator !== 'undefined' && navigator.onLine === false;
+    const delay = noNetwork ? 5000 : RETRY_DELAYS[this.retryIndex];
+    this.probeTimer = setTimeout(() => {
       this.probeTimer = null;
-    }
+      if (!this.isOffline() || (typeof document !== 'undefined' && document.hidden)) return;
+      if (!noNetwork) this.retryIndex = Math.min(this.retryIndex + 1, RETRY_DELAYS.length - 1);
+      void this.checkReachabilityNow();
+    }, delay);
+  }
+
+  private stopRetry(): void {
+    if (this.probeTimer !== null) clearTimeout(this.probeTimer);
+    this.probeTimer = null;
   }
 }

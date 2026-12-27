@@ -134,7 +134,13 @@ export class FinanceOfflineService implements OnDestroy {
 
     this.sub.add(
       this.offlineState.online$.subscribe(() => {
-        void this.replayQueue();
+        // A completed replay already refreshes balances. A read-only visit needs
+        // the same refresh even though replayQueue would have returned early.
+        if (this.pendingQueueCount() || this.isReplaying) {
+          void this.replayQueue();
+        } else if (this.householdService?.getCurrentHousehold()?.id) {
+          this.financeService.loadFinanceData();
+        }
       })
     );
 

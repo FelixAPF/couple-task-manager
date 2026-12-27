@@ -4,6 +4,7 @@ import { MessageService } from 'primeng/api';
 import { of, throwError } from 'rxjs';
 import { afterEach, expect, it, vi } from 'vitest';
 import { BlindBoxService } from '../../service/blind-box.service';
+import { OfflineStateService } from '../../service/offline-state.service';
 import { HouseholdService } from '../../service/household.service';
 import { SoundService } from '../../service/sound.service';
 import { HapticService } from '../../service/haptic.service';
@@ -44,6 +45,7 @@ function setup(chancePercent: number, reduced = false) {
   const openTen = vi.fn(() => of(tenPulls()));
   const injector = Injector.create({
     providers: [
+      { provide: OfflineStateService, useValue: {} },
       { provide: BlindBoxService, useValue: { openBox, openTen, getForgeKeys: vi.fn() } },
       { provide: HouseholdService, useValue: {} },
       { provide: MessageService, useValue: { add: vi.fn() } },

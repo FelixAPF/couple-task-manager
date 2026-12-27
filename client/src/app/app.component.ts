@@ -358,6 +358,7 @@ export class AppComponent implements OnInit, OnDestroy {
       App.addListener('appStateChange', ({ isActive }) => {
         if (isActive) {
           this.zone.run(() => {
+            this.offlineState.resumeIfOffline();
             this.checkForAppUpdates();
             if (this.isAuthenticated) {
               this.refreshPendingThawMeals();

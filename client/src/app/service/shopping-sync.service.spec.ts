@@ -1,7 +1,8 @@
 import '@angular/compiler';
+import { OfflineStateService } from './offline-state.service';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { afterEach, expect, it, vi } from 'vitest';
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, Subject, of, throwError } from 'rxjs';
 import { ItemType, ShoppingPeriod, Store } from '../model/shopping-item';
 import { HouseholdService } from './household.service';
 import { ShoppingService } from './shopping.service';
@@ -24,12 +25,14 @@ function setup() {
     applyChange: vi.fn(() => of(42)),
     retrieveShoppingListNotBought: vi.fn(() => of([])),
   };
+  const online$ = new Subject<void>();
   const injector = Injector.create({ providers: [
+    { provide: OfflineStateService, useValue: { online$, isOffline: () => !network.onLine } },
     { provide: ShoppingService, useValue: api },
     { provide: HouseholdService, useValue: { household$ } },
   ] });
   const create = () => runInInjectionContext(injector, () => new ShoppingSyncService());
-  return { api, network, household$, create, sync: create() };
+  return { api, network, online$, household$, create, sync: create() };
 }
 
 afterEach(() => vi.unstubAllGlobals());
@@ -90,4 +93,15 @@ it('does not overwrite pending edits from another tab with a stale snapshot', ()
   expect(stale.add(milk)).toBe(false);
   expect(stale.pending()).toBe(1);
   expect(stale.storageError()).toBe(true);
+});
+
+it('refreshes a read-only list after server recovery without a browser event', async () => {
+  const { sync, api, network, online$ } = setup();
+  await sync.sync();
+  expect(api.retrieveShoppingListNotBought).not.toHaveBeenCalled();
+  network.onLine = true;
+  online$.next();
+  await vi.waitFor(() => expect(sync.fetched()).toBe(true));
+  expect(api.retrieveShoppingListNotBought).toHaveBeenCalledTimes(1);
+  expect(api.applyChange).not.toHaveBeenCalled();
 });

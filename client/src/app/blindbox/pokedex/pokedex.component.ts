@@ -1,3 +1,4 @@
+import { OfflineStateService } from '../../service/offline-state.service';
 import { CardCropDirective } from '../card-crop';
 import {
   Component,
@@ -108,6 +109,7 @@ export interface RarityFilterOption {
 })
 export class PokedexComponent implements OnInit, OnDestroy {
   private readonly destroyRef = inject(DestroyRef);
+  private readonly offlineState = inject(OfflineStateService);
   private blindBoxService = inject(BlindBoxService);
   private householdService = inject(HouseholdService);
   private messageService = inject(MessageService);
@@ -232,6 +234,12 @@ export class PokedexComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.offlineState.online$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+      const hadCollection = !!this.selectedCollectionId;
+      this.loadInitialData();
+      if (hadCollection) this.loadPokedex();
+      if (this.forgeKeysError) this.loadForgeKeys();
+    });
     this.loadInitialData();
   }
 

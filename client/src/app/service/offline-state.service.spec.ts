@@ -1,9 +1,9 @@
 import '@angular/compiler';
-import { HttpClient, HttpRequest, HttpResponse } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpRequest, HttpResponse } from '@angular/common/http';
 import { Injector, runInInjectionContext } from '@angular/core';
 import { Router } from '@angular/router';
 import { Preferences } from '@capacitor/preferences';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { environment } from '../environment';
 
@@ -19,6 +19,7 @@ import { AuthService } from './auth.service';
 import { HouseholdService } from './household.service';
 import {
   OfflineStateService,
+  REACHABILITY_CHECK,
   clearAllOfflineStorage,
   isTransientNetworkError,
 } from './offline-state.service';
@@ -59,11 +60,12 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
-it('transitions syncStatus across SYNCED, STALE, SYNCING, OFFLINE and emits online$ on recovery', () => {
+it('transitions syncStatus across SYNCED, STALE, SYNCING, OFFLINE and emits online$ on recovery', async () => {
   const http = { get: vi.fn(() => of('1.0.0')) };
   const injector = Injector.create({
     providers: [{ provide: HttpClient, useValue: http }],
@@ -104,6 +106,7 @@ it('transitions syncStatus across SYNCED, STALE, SYNCING, OFFLINE and emits onli
 
   mockNavigator.onLine = true;
   mockWindow.dispatchEvent(new Event('online'));
+  await offlineState.checkReachabilityNow();
   expect(recoveries).toBe(2);
   expect(offlineState.isOffline()).toBe(false);
 
@@ -124,13 +127,10 @@ it('checkReachabilityNow probes /version and updates online/outage state', async
   expect(first).toBe(false);
   expect(offlineState.syncStatus()).toBe('OFFLINE');
 
-  // Bypass 1500ms probe throttle for unit test
-  (offlineState as unknown as { lastProbeAt: number }).lastProbeAt = 0;
-
   const second = await offlineState.checkReachabilityNow();
   expect(second).toBe(true);
   expect(offlineState.syncStatus()).toBe('SYNCED');
-  expect(get).toHaveBeenCalledWith(`${environment.apiUrl}version`, { responseType: 'text' });
+  expect(get).toHaveBeenCalledWith(`${environment.apiUrl}version`, expect.objectContaining({ responseType: 'text' }));
 
   offlineState.ngOnDestroy();
 });
@@ -307,7 +307,160 @@ it('AuthInterceptor fails fast when offline without token and tracks online/outa
 });
 
 class OfflineStateServiceMock {
-  browserOnline = { set: vi.fn() };
+  reportBrowserOffline = vi.fn();
   reportOnline = vi.fn();
   reportOutage = vi.fn();
 }
+
+function connectionWith(get: ReturnType<typeof vi.fn>) {
+  return Injector.create({ providers: [
+    { provide: HttpClient, useValue: { get } }, OfflineStateService,
+  ] }).get(OfflineStateService);
+}
+
+it('recovers after an offline launch without an online event or manual tap', async () => {
+  vi.useFakeTimers();
+  mockNavigator.onLine = false;
+  const get = vi.fn(() => of('3.74'));
+  const state = connectionWith(get);
+  const refresh = vi.fn();
+  state.online$.subscribe(refresh);
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(get).not.toHaveBeenCalled();
+  mockNavigator.onLine = true;
+  await vi.advanceTimersByTimeAsync(5_000);
+  expect(state.isOffline()).toBe(false);
+  expect(refresh).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(90_000);
+  expect(get).toHaveBeenCalledTimes(1);
+  state.ngOnDestroy();
+});
+
+it('backs off after outages, ignores portal pages and stops on success', async () => {
+  vi.useFakeTimers();
+  const get = vi.fn().mockReturnValueOnce(of('<html>Login</html>'))
+    .mockReturnValue(throwError(() => ({ status: 503 })));
+  const state = connectionWith(get);
+  const refresh = vi.fn();
+  state.online$.subscribe(refresh);
+  state.reportOutage();
+  state.reportOutage();
+  for (const [index, delay] of [2000, 5000, 10000, 20000, 30000, 30000].entries()) {
+    await vi.advanceTimersByTimeAsync(delay - 1);
+    expect(get).toHaveBeenCalledTimes(index);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(get).toHaveBeenCalledTimes(index + 1);
+    expect(state.isOffline()).toBe(true);
+  }
+  expect(refresh).not.toHaveBeenCalled();
+  get.mockReturnValueOnce(of('3.74'));
+  await vi.advanceTimersByTimeAsync(30000);
+  expect(refresh).toHaveBeenCalledTimes(1);
+  expect(vi.getTimerCount()).toBe(0);
+  state.ngOnDestroy();
+});
+
+it('waits for a real response on network return and shares simultaneous resume and manual checks', async () => {
+  vi.useFakeTimers();
+  const pending = new Subject<string>();
+  const get = vi.fn(() => pending);
+  const state = connectionWith(get);
+  const refresh = vi.fn();
+  state.online$.subscribe(refresh);
+  mockNavigator.onLine = false;
+  mockWindow.dispatchEvent(new Event('offline'));
+  mockNavigator.onLine = true;
+  mockWindow.dispatchEvent(new Event('online'));
+  mockWindow.dispatchEvent(new Event('focus'));
+  mockWindow.dispatchEvent(new Event('pageshow'));
+  const manual = state.checkReachabilityNow();
+  expect(get).toHaveBeenCalledTimes(1);
+  expect(state.isOffline()).toBe(true);
+  pending.next('3.74');
+  expect(await manual).toBe(true);
+  expect(refresh).toHaveBeenCalledTimes(1);
+  state.ngOnDestroy();
+});
+
+it('retries a timed out check, cancels on disconnect and cleans up on destroy', async () => {
+  vi.useFakeTimers();
+  const get = vi.fn(() => new Subject<string>());
+  const state = connectionWith(get);
+  state.reportOutage();
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(state.isCheckingReachability()).toBe(false);
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(state.isCheckingReachability()).toBe(true);
+  mockNavigator.onLine = false;
+  mockWindow.dispatchEvent(new Event('offline'));
+  expect(state.isCheckingReachability()).toBe(false);
+  expect(state.isOffline()).toBe(true);
+  state.ngOnDestroy();
+  mockNavigator.onLine = true;
+  mockWindow.dispatchEvent(new Event('focus'));
+  await vi.advanceTimersByTimeAsync(90000);
+  expect(get).toHaveBeenCalledTimes(2);
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it('checks immediately on foreground return even if the online event was lost', async () => {
+  vi.useFakeTimers();
+  const doc = Object.assign(new EventTarget(), { hidden: true });
+  vi.stubGlobal('document', doc);
+  const get = vi.fn(() => of('3.74'));
+  const state = connectionWith(get);
+  state.reportOutage();
+  await vi.advanceTimersByTimeAsync(30000);
+  expect(get).not.toHaveBeenCalled();
+  doc.hidden = false;
+  doc.dispatchEvent(new Event('visibilitychange'));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(get).toHaveBeenCalledTimes(1);
+  expect(state.isOffline()).toBe(false);
+  state.ngOnDestroy();
+});
+
+it('keeps reachability checks independent from token refresh and other API responses', () => {
+  const offlineState = new OfflineStateServiceMock();
+  const injector = Injector.create({ providers: [
+    { provide: AuthService, useValue: {} },
+    { provide: OfflineStateService, useValue: offlineState },
+  ] });
+  const interceptor = runInInjectionContext(injector, () => new AuthInterceptor());
+  const request = new HttpRequest('GET', environment.apiUrl + 'version', {
+    context: new HttpContext().set(REACHABILITY_CHECK, true),
+  });
+  const handle = vi.fn(() => of(new HttpResponse({ body: '3.74' })));
+  interceptor.intercept(request, { handle }).subscribe();
+  expect(handle).toHaveBeenCalledWith(request);
+  expect(offlineState.reportOnline).not.toHaveBeenCalled();
+});
+
+it('recovers after serving cached data when both network events were missed', async () => {
+  vi.useFakeTimers();
+  const state = connectionWith(vi.fn(() => of('3.74')));
+  const refresh = vi.fn();
+  state.online$.subscribe(refresh);
+  mockNavigator.onLine = false;
+  state.markDomainStale('finance', true);
+  expect(state.isOffline()).toBe(true);
+  mockNavigator.onLine = true;
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(refresh).toHaveBeenCalledTimes(1);
+  state.ngOnDestroy();
+});
+
+it('keeps a partial server failure from starting an immediate refresh loop', async () => {
+  vi.useFakeTimers();
+  const state = connectionWith(vi.fn(() => of('3.74')));
+  const refresh = vi.fn();
+  state.online$.subscribe(refresh);
+  state.reportOutage();
+  state.reportOnline();
+  state.reportOutage();
+  state.reportOnline();
+  expect(refresh).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(refresh).toHaveBeenCalledTimes(2);
+  state.ngOnDestroy();
+});

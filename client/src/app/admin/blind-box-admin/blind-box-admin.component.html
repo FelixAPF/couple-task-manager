@@ -295,7 +295,17 @@
 <!-- ========================================================= -->
 <!-- MODAL: ADD / EDIT CARD                                    -->
 <!-- ========================================================= -->
-<p-dialog [(visible)]="showItemDialog" [dismissableMask]="!savingItem()" [closable]="!savingItem()" [closeOnEscape]="!savingItem()" [modal]="true" header="Carte de Personnage" [style]="{width: '92vw', maxWidth: '440px'}" styleClass="mobile-dialog">
+<p-dialog [(visible)]="showItemDialog" [dismissableMask]="!savingItem()" [closable]="!savingItem()" [closeOnEscape]="!savingItem()" [modal]="true" [header]="cropDraft ? 'Recadrage' : 'Carte de Personnage'" [focusOnShow]="false" [draggable]="false" [resizable]="false" [style]="{width: '92vw', maxWidth: '440px'}" styleClass="mobile-dialog">
+  @if (cropDraft; as frame) {
+    <div class="crop-workspace">
+      <div class="portrait-stage" [cropSurface]="frame" (cropMoved)="cropDraft = $event"
+        [style.border-color]="editingItem.rarity?.borderColor">
+        <img [attr.src]="(editingItem.imageUrl | privateImage | async)" [cardCrop]="frame"
+          [alt]="editingItem.name || 'Illustration de la carte'" draggable="false">
+      </div>
+      <app-crop-controls [crop]="frame" (cropChange)="cropDraft = $event" />
+    </div>
+  } @else {
   <div class="dialog-body">
     <div class="grid grid-cols-3 gap-2">
       <div class="col-span-1 input-group">
@@ -369,22 +379,32 @@
           <input pInputText [ngModel]="editingItem.imageUrl" (ngModelChange)="setItemImage($event)" [disabled]="isUploadingImage || savingItem()" placeholder="Ou URL d'image..." class="min-w-0 flex-grow !rounded-2xl text-xs" />
         </div>
         @if (editingItem.imageUrl) {
-          @let frame = editingItem.crop ?? defaultCrop;
-          <fieldset class="portrait-editor" [disabled]="savingItem() || isUploadingImage">
-            <div class="portrait-stage" [cropSurface]="frame" (cropMoved)="editingItem.crop = $event"
-              [style.border-color]="editingItem.rarity?.borderColor">
-              <img [attr.src]="(editingItem.imageUrl | privateImage | async)" [cardCrop]="frame"
+          <div class="portrait-summary">
+            <div class="portrait-stage" [style.border-color]="editingItem.rarity?.borderColor">
+              <img [attr.src]="(editingItem.imageUrl | privateImage | async)" [cardCrop]="editingItem.crop"
                 [alt]="editingItem.name || 'Illustration de la carte'" draggable="false">
             </div>
-            <app-crop-controls [crop]="frame" (cropChange)="editingItem.crop = $event" />
-            <button type="button" class="preview-test-tag" (click)="openPreview(editingItem)">
-              <i class="pi pi-sparkles"></i> Tester le tirage dans cette collection
-            </button>
-          </fieldset>
+            <div>
+              <button #cropButton type="button" class="crop-button" (click)="beginCrop()"
+                [disabled]="savingItem() || isUploadingImage">
+                <i class="pi pi-expand" aria-hidden="true"></i> Recadrer
+              </button>
+              <button type="button" class="preview-test-tag" (click)="openPreview(editingItem)">
+                <i class="pi pi-sparkles"></i> Tester le tirage
+              </button>
+            </div>
+          </div>
         }
       </div>
   </div>
+  }
   <ng-template #footer>
+    @if (cropDraft) {
+      <div class="dialog-footer">
+        <p-button label="Annuler" (click)="finishCrop(false)" [text]="true" severity="secondary"></p-button>
+        <p-button label="Appliquer" icon="pi pi-check" (click)="finishCrop(true)" [rounded]="true"></p-button>
+      </div>
+    } @else {
     <div class="save-footer">
       @if (itemSaveError()) {
         <p class="save-error" role="alert">{{ itemSaveError() }}</p>
@@ -395,6 +415,7 @@
           [disabled]="savingItem() || isUploadingImage" [rounded]="true" styleClass="font-bold"></p-button>
       </div>
     </div>
+    }
   </ng-template>
 </p-dialog>
 

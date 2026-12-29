@@ -155,6 +155,9 @@ public class BlindBoxImportService {
             if (item.itemNumber() == null || item.itemNumber() < 1 || item.rarityId() == null || item.rarityId() < 1) {
                 throw invalid(label + "un numéro positif et une rareté sont requis.");
             }
+            if (item.crop() != null && !item.crop().withinBounds()) {
+                throw invalid(label + "le cadrage est invalide.");
+            }
             if (!validImageUrl(item.imageUrl())) {
                 throw invalid(label + "l’image doit provenir du catalogue de cette application.");
             }
@@ -177,6 +180,7 @@ public class BlindBoxImportService {
             throw invalid("L’effet de la carte « " + item.name() + " » est inconnu.");
         }
         card.setCombineEffects(item.combineEffects());
+        card.setCrop(item.crop());
         return card;
     }
 

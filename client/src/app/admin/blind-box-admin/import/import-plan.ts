@@ -46,5 +46,9 @@ export function distribution(cards: ImportCard[], collection: BlindBoxCollection
 
 export function toPayload(card: ImportCard) {
   const {sourceId,arc,variant,itemNumber,name,subtitle,description,rarityId,imageUrl,overrideEffectType,combineEffects} = card;
-  return {sourceId,arc,variant,itemNumber,name,subtitle,description,rarityId,imageUrl,overrideEffectType,combineEffects};
+  // Previously uploaded draft portraits already have a baked-in crop.
+  const crop = card.originalUploaded && imageUrl
+    ? { zoom: card.zoom, offsetX: card.offsetX, offsetY: card.offsetY, fit: !!card.fit }
+    : null;
+  return {sourceId,arc,variant,itemNumber,name,subtitle,description,rarityId,imageUrl,overrideEffectType,combineEffects,crop};
 }

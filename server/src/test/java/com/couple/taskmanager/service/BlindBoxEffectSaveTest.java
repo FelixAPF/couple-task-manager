@@ -77,7 +77,7 @@ class BlindBoxEffectSaveTest {
             tx = session.beginTransaction();
             var request = json.readValue("""
                     {"id":%d, "itemNumber":1, "name":"Lake", "collection":{"id":%d},
-                     "imageUrl":"lake.webp", "crop":{"offsetX":25,"offsetY":70,"zoom":1.65},
+                     "imageUrl":"lake.webp", "crop":{"offsetX":25,"offsetY":70,"zoom":1.65,"fit":true},
                      "rarity":{"id":%d}, "overrideEffectType":"CHERRY_BLOSSOM", "combineEffects":true}
                     """.formatted(card.getId(), collection.getId(), rarity.getId()), BlindBoxItem.class);
             var saved = json.valueToTree(admin.saveItem(request).getBody());
@@ -102,6 +102,7 @@ class BlindBoxEffectSaveTest {
             assertTrue(reloaded.path("combineEffects").asBoolean());
             assertEquals("lake.webp", reloaded.path("imageUrl").asText());
             assertEquals(1.65, reloaded.path("crop").path("zoom").asDouble());
+            assertTrue(reloaded.path("crop").path("fit").asBoolean());
             assertEquals(25, reloaded.path("crop").path("offsetX").asInt());
             assertEquals(70, reloaded.path("crop").path("offsetY").asInt());
             var stored = items.findById(card.getId()).orElseThrow();

@@ -5,7 +5,7 @@ export const DEFAULT_CROP: Readonly<CardCrop> = { zoom: 1, offsetX: 50, offsetY:
 
 export function sameCrop(a: CardCrop | null | undefined, b: CardCrop | null | undefined): boolean {
   const left = a ?? DEFAULT_CROP, right = b ?? DEFAULT_CROP;
-  return left.zoom === right.zoom && left.offsetX === right.offsetX && left.offsetY === right.offsetY;
+  return !!left.fit === !!right.fit && left.zoom === right.zoom && left.offsetX === right.offsetX && left.offsetY === right.offsetY;
 }
 
 // Anchor both cover and zoom at the same point, even in a differently sized thumbnail.
@@ -13,24 +13,27 @@ export function sameCrop(a: CardCrop | null | undefined, b: CardCrop | null | un
 @Directive({
   selector: 'img[cardCrop]',
   host: {
+    '[style.object-fit]': "cardCrop?.fit ? 'contain' : 'cover'",
     '[style.object-position]': 'anchor',
     '[style.transform-origin]': 'anchor',
     '[style.scale]': 'zoom',
   },
 })
 export class CardCropDirective {
-  anchor = '50% 0%';
-  zoom: number | null = null;
+  @Input() cardCrop?: CardCrop | null;
 
-  @Input() set cardCrop(value: CardCrop | null | undefined) {
-    const crop = value ?? DEFAULT_CROP;
-    this.anchor = crop.offsetX + '% ' + crop.offsetY + '%';
-    this.zoom = crop.zoom === 1 ? null : crop.zoom;
+  get anchor(): string {
+    const crop = this.cardCrop ?? DEFAULT_CROP;
+    return crop.offsetX + '% ' + crop.offsetY + '%';
+  }
+
+  get zoom(): number | null {
+    return this.cardCrop && this.cardCrop.zoom !== 1 ? this.cardCrop.zoom : null;
   }
 }
 
 export function draggedOffset(start: number, distance: number, overflow: number): number {
-  return overflow <= 1 ? start : Math.max(0, Math.min(100, Math.round(start - distance * 100 / overflow)));
+  return Math.abs(overflow) <= 1 ? start : Math.max(0, Math.min(100, Math.round(start - distance * 100 / overflow)));
 }
 
 @Directive({
@@ -58,7 +61,9 @@ export class CropSurfaceDirective {
     if (!image?.naturalWidth || !image.naturalHeight) return;
     const { clientWidth: width, clientHeight: height } = this.stage;
     const { zoom, offsetX, offsetY } = this.cropSurface;
-    const scale = Math.max(width / image.naturalWidth, height / image.naturalHeight) * zoom;
+    // When fitting the entire image, spare space reverses the pan direction.
+    const size = this.cropSurface.fit ? Math.min : Math.max;
+    const scale = size(width / image.naturalWidth, height / image.naturalHeight) * zoom;
     this.drag = {
       id: event.pointerId, startX: event.clientX, startY: event.clientY, offsetX, offsetY,
       overflowX: image.naturalWidth * scale - width,
@@ -71,6 +76,7 @@ export class CropSurfaceDirective {
     const drag = this.drag;
     if (!drag || drag.id !== event.pointerId) return;
     const next = {
+      fit: this.cropSurface.fit,
       zoom: this.cropSurface.zoom,
       offsetX: draggedOffset(drag.offsetX, event.clientX - drag.startX, drag.overflowX),
       offsetY: draggedOffset(drag.offsetY, event.clientY - drag.startY, drag.overflowY),
@@ -86,28 +92,40 @@ export class CropSurfaceDirective {
 @Component({
   selector: 'app-crop-controls',
   template: `
-    <div class="heading">
-      <strong>Recadrage</strong>
-      <button type="button" (click)="reset()">Réinitialiser</button>
+    <div class="modes" role="group" aria-label="Cadrage">
+      <button type="button" [attr.aria-pressed]="!crop.fit" (click)="reset()">Remplir</button>
+      <button type="button" [attr.aria-pressed]="!!crop.fit" (click)="fitImage()">Image entière</button>
     </div>
-    <p>Glissez l’image pour la repositionner. Zoomez pour pouvoir la déplacer davantage.</p>
     @for (field of fields; track field.key) {
       <label>
-        <span>{{ field.label }} <output>{{ percent(field.key) }} %</output></span>
+        <span>{{ field.label }} <b>{{ percent(field.key) }} %</b></span>
         <input #slider type="range" [min]="field.min" [max]="field.max" [step]="field.step"
-          [value]="percent(field.key)" (input)="update(field.key, slider.valueAsNumber)">
+          [attr.aria-label]="field.label" [attr.aria-valuetext]="percent(field.key) + ' %'"
+          [value]="percent(field.key)" (pointerdown)="focusSlider(slider)"
+          (input)="update(field.key, slider.valueAsNumber)">
       </label>
     }
+    <button type="button" class="reset" (click)="reset()">Réinitialiser</button>
   `,
   styles: [`
-    :host { display: grid; gap: .45rem; margin-top: .75rem; font-size: .82rem; }
-    .heading, span { display: flex; justify-content: space-between; align-items: center; }
-    strong { font-size: .95rem; }
-    button { font: inherit; font-weight: 600; color: inherit; border: 1px solid var(--p-content-border-color, #94a3b8);
-      padding: .5rem .65rem; background: transparent; border-radius: .65rem; cursor: pointer; }
-    p { margin: 0 0 .25rem; line-height: 1.4; color: var(--p-text-muted-color, #64748b); }
-    output { font-variant-numeric: tabular-nums; }
-    input { margin: 0; width: 100%; height: 1.65rem; cursor: pointer; accent-color: var(--p-primary-color, #4f46e5); }
+    :host { display: grid; min-width: 0; gap: .35rem; margin-top: .75rem; font-size: .82rem; }
+    .modes { display: flex; gap: .25rem; margin-bottom: .4rem; padding: .2rem; border-radius: .8rem;
+      background: color-mix(in srgb, currentColor 7%, transparent); }
+    button { font: inherit; font-weight: 650; color: inherit; border: none; padding: .55rem .3rem;
+      background: transparent; border-radius: .65rem; cursor: pointer; touch-action: manipulation; }
+    .modes button { flex: 1; }
+    button[aria-pressed="true"] { background: #5146cd; color: white; }
+    .reset { justify-self: center; padding: .35rem .8rem; text-decoration: underline; text-underline-offset: .2em; }
+    label { min-width: 0; display: grid; gap: .1rem; }
+    span { display: flex; gap: .3rem; justify-content: space-between; align-items: center; }
+    b { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+    input { display: block; margin: 0; width: 100%; min-width: 0; height: 1.75rem; cursor: pointer;
+      touch-action: none; accent-color: #635bdf; }
+    @media (max-height: 790px) {
+      :host { gap: .2rem; font-size: .75rem; }
+      .modes { margin-bottom: .2rem; }
+      input { height: 1.45rem; }
+    }
   `],
 })
 export class CropControlsComponent {
@@ -119,13 +137,22 @@ export class CropControlsComponent {
     { key: 'offsetY', label: 'Position verticale', min: 0, max: 100, step: 1 },
   ] as const;
 
-  percent(key: keyof CardCrop): number {
+  percent(key: 'zoom' | 'offsetX' | 'offsetY'): number {
     return key === 'zoom' ? Math.round(this.crop.zoom * 100) : this.crop[key];
   }
 
-  update(key: keyof CardCrop, value: number): void {
+  update(key: 'zoom' | 'offsetX' | 'offsetY', value: number): void {
     const { zoom, offsetX, offsetY } = this.crop;
-    this.cropChange.emit({ zoom, offsetX, offsetY, [key]: key === 'zoom' ? value / 100 : value });
+    this.cropChange.emit({ zoom, offsetX, offsetY, ...(this.crop.fit && { fit: true }), [key]: key === 'zoom' ? value / 100 : value });
+  }
+
+  focusSlider(slider: HTMLInputElement): void {
+    // Move focus off any text/number field without scrolling the dialog.
+    slider.focus({ preventScroll: true });
+  }
+
+  fitImage(): void {
+    this.cropChange.emit({ zoom: 1, offsetX: 50, offsetY: 50, fit: true });
   }
 
   reset(): void {

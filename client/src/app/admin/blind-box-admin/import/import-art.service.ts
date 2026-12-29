@@ -71,20 +71,21 @@ export class ImportArtService {
     image.src = url;
     await image.decode();
     const canvas = document.createElement('canvas');
-    canvas.width = 840;
-    canvas.height = 1275;
+    // Keep the full portrait so the regular editor can reframe an imported card.
+    const scale = Math.min(1, 1920 / Math.max(image.naturalWidth, image.naturalHeight));
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
     const ctx = canvas.getContext('2d')!;
-    const scale = Math.max(canvas.width / image.naturalWidth, canvas.height / image.naturalHeight) * card.zoom;
-    const width = image.naturalWidth * scale, height = image.naturalHeight * scale;
-    ctx.drawImage(image, (canvas.width - width) * card.offsetX / 100,
-      (canvas.height - height) * card.offsetY / 100, width, height);
+    ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
     const blob = await new Promise<Blob>((resolve,reject) =>
       canvas.toBlob(b => b ? resolve(b) : reject(new Error('Image illisible')), 'image/webp', .92));
     const file = new File([blob], 'portrait.' + blob.type.split('/')[1], { type: blob.type });
-    return firstValueFrom(this.files.postFile(file, true).pipe(timeout(35000), map(res => {
+    const uploaded = await firstValueFrom(this.files.postFile(file, true).pipe(timeout(35000), map(res => {
       if (!res.url) throw new Error('Envoi incomplet');
       return String(res.url);
     })));
+    card.originalUploaded = true;
+    return uploaded;
   }
 }
 

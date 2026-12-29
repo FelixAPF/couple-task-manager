@@ -24,6 +24,13 @@
   box-shadow: 0 25px 60px -15px rgba(15, 23, 42, 0.25) !important;
 }
 
+/* Leave room for the portrait and all three sliders on short phones. */
+@media (max-height: 640px) {
+  .p-dialog:has(.crop-workspace) .p-dialog-header { padding-block: .35rem; }
+  .p-dialog:has(.crop-workspace) .p-dialog-content,
+  .p-dialog:has(.crop-workspace) .p-dialog-footer { padding-bottom: .4rem; }
+}
+
 .p-dialog:has(app-recipe-dialog) {
   width: 95vw !important;
   max-width: 820px !important;

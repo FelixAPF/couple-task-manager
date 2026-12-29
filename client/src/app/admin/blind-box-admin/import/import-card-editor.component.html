@@ -37,12 +37,7 @@
         <div class="crop-surface" [class.can-drag]="hasImage" [cropSurface]="card" (cropMoved)="setCrop($event)">
           @if (hasImage) {
             <img class="preview-image" [src]="image" [alt]="card.name || 'Illustration de la carte'"
-              [style.left.%]="(1 - card.zoom) * card.offsetX"
-              [style.top.%]="(1 - card.zoom) * card.offsetY"
-              [style.width.%]="card.zoom * 100"
-              [style.height.%]="card.zoom * 100"
-              [style.object-position]="card.offsetX + '% ' + card.offsetY + '%'"
-              draggable="false" (error)="imageFailed = true">
+              [cardCrop]="card" draggable="false" (error)="imageFailed = true">
           } @else {
             <p class="art-placeholder">
               <i class="pi pi-image" aria-hidden="true"></i>

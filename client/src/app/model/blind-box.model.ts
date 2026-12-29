@@ -44,6 +44,7 @@ export interface BlindBoxCollection {
 }
 
 export interface CardCrop {
+  fit?: boolean | null;
   zoom: number;
   offsetX: number;
   offsetY: number;

@@ -1,4 +1,4 @@
-import { CropControlsComponent, CropSurfaceDirective, DEFAULT_CROP } from '../../../blindbox/card-crop';
+import { CardCropDirective, CropControlsComponent, CropSurfaceDirective, DEFAULT_CROP } from '../../../blindbox/card-crop';
 import { AsyncPipe } from '@angular/common';
 import { ChangeDetectorRef, Component, EventEmitter, Input, OnChanges, OnDestroy, Output, SimpleChanges, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -13,7 +13,7 @@ import { ImportCard } from './import.models';
 @Component({
   selector: 'app-import-card-editor',
   standalone: true,
-  imports: [AsyncPipe, CropControlsComponent, CropSurfaceDirective, FormsModule, RevealFxComponent],
+  imports: [AsyncPipe, CardCropDirective, CropControlsComponent, CropSurfaceDirective, FormsModule, RevealFxComponent],
   templateUrl: './import-card-editor.component.html',
   styleUrl: './import-card-editor.component.css',
 })
@@ -81,7 +81,7 @@ export class ImportCardEditorComponent implements OnChanges, OnDestroy {
     this.card.imageIndex = index;
     delete this.card.customImage;
     this.syncArtwork();
-    this.setCrop(DEFAULT_CROP);
+    this.replaceSource();
   }
 
   async loadReplacement(event: Event): Promise<void> {
@@ -117,7 +117,7 @@ export class ImportCardEditorComponent implements OnChanges, OnDestroy {
       if (this.artworkRevision !== revision) return;
       this.card.customImage = replacement;
       this.syncArtwork();
-      this.setCrop(DEFAULT_CROP);
+      this.replaceSource();
     } catch (error) {
       if (this.artworkRevision === revision) {
         this.uploadError = error instanceof Error && file.size > 25 * 1024 * 1024
@@ -142,11 +142,17 @@ export class ImportCardEditorComponent implements OnChanges, OnDestroy {
     this.replay++;
   }
 
+  private replaceSource(): void {
+    this.card.originalUploaded = false;
+    this.setCrop(DEFAULT_CROP);
+  }
+
   setCrop(crop: CardCrop): void {
+    this.card.fit = !!crop.fit;
     this.card.zoom = crop.zoom;
     this.card.offsetX = crop.offsetX;
     this.card.offsetY = crop.offsetY;
-    this.card.imageUrl = '';
+    if (!this.card.originalUploaded) this.card.imageUrl = '';
     this.changed.emit();
   }
 

@@ -1,5 +1,6 @@
 package com.couple.taskmanager.model.dto.blindbox;
 
+import com.couple.taskmanager.model.blindbox.CardCrop;
 import java.util.List;
 
 public final class BlindBoxImportDto {
@@ -9,7 +10,7 @@ public final class BlindBoxImportDto {
 
     public record Item(String sourceId, String arc, boolean variant, Integer itemNumber, String name,
                        String subtitle, String description, Long rarityId, String imageUrl,
-                       String overrideEffectType, boolean combineEffects) {}
+                       String overrideEffectType, boolean combineEffects, CardCrop crop) {}
 
     public record Result(String batchId, int count) {}
 

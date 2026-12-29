@@ -46,6 +46,10 @@ describe('Import studio', () => {
     expect(draft.variant).toBe(true);
     expect(toPayload({...draft,customImage:'local'})).not.toHaveProperty('customImage');
     expect(toPayload(draft)).not.toHaveProperty('images');
+    const uploaded = { ...draft, imageUrl: 'portrait.webp', fit: true, offsetY: 50 };
+    expect(toPayload(uploaded).crop).toBeNull();
+    expect(toPayload({ ...uploaded, originalUploaded: true }).crop)
+      .toEqual({ zoom: 1, offsetX: 50, offsetY: 50, fit: true });
     expect(conflicts([draft],existing,ranks).size).toBe(0);
     expect(conflicts([{...draft,itemNumber:1}],existing,ranks).size).toBe(1);
     expect(conflicts([draft,{...draft,sourceId:'other'}],existing,ranks).size).toBe(2);

@@ -15,6 +15,8 @@ export interface ImportCard {
   subtitle: string; description: string; rarityId: number; imageUrl: string;
   overrideEffectType: CardEffectType | null; combineEffects: boolean;
   images: string[]; imageIndex: number; zoom: number; offsetX: number; offsetY: number;
+  fit?: boolean;
+  originalUploaded?: boolean;
   customImage?: string;
 }
 export interface Batch {

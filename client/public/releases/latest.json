@@ -1,11 +1,11 @@
 {
-  "version": "3.75",
-  "date": "2026-12-27",
-  "title": "Votre bilan du foyer, année par année",
-  "summary": "Dans la gestion du foyer, sélectionnez « Année » et utilisez les flèches pour parcourir vos bilans.",
+  "version": "3.76",
+  "date": "2026-12-29",
+  "title": "Un cadrage plus précis dans le Pokédex",
+  "summary": "Dans la fiche d’une carte, touchez « Recadrer » pour ajuster le portrait sans faire défiler le formulaire.",
   "highlights": [
-    "Remontez jusqu’à l’année de la première tâche accomplie dans votre foyer.",
-    "Consultez les tâches, les repas, les dépenses et les graphiques de chaque année.",
-    "La nouvelle année devient disponible automatiquement en janvier."
+    "Choisissez « Image entière » pour voir le personnage de la tête aux pieds ou « Remplir » pour couvrir le cadre.",
+    "Touchez « Appliquer » pour revenir à la fiche, puis « Sauvegarder » pour enregistrer la carte.",
+    "Les nouveaux imports conservent l’image complète pour que vous puissiez modifier le cadrage plus tard."
   ]
 }

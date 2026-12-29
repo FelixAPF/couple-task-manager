@@ -37,6 +37,7 @@ import { AdminService } from '../../service/admin.service';
 import {
   BlindBoxRarity,
   BlindBoxItem,
+  CardCrop,
   BlindBoxItemSave,
   BlindBoxKey,
   BlindBoxCollection,
@@ -178,7 +179,9 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
   replay = 0;
   demoImage = '';
   demoCrop: BlindBoxItem['crop'];
-  readonly defaultCrop = DEFAULT_CROP;
+  cropDraft: CardCrop | null = null;
+  private formScroll = 0;
+  @ViewChild('cropButton') private cropButton?: ElementRef<HTMLButtonElement>;
 
   openEffectsShowcase(target: 'gallery' | 'rarity' | 'item' = 'gallery') {
     this.galleryTarget = target;
@@ -666,14 +669,35 @@ export class BlindBoxAdminComponent implements OnInit, OnDestroy {
     if (!this.activeCollection) return;
     this.editingItem = this.getEmptyItem();
     this.itemSaveError.set('');
+    this.cropDraft = null;
     this.showItemDialog = true;
   }
 
   openEditItem(item: BlindBoxItem, event?: Event): void {
     if (event) event.stopPropagation();
+    this.cropDraft = null;
     this.editingItem = { ...item, collectionId: this.activeCollection?.id };
     this.itemSaveError.set('');
     this.showItemDialog = true;
+  }
+
+  beginCrop(): void {
+    const content = this.cropButton?.nativeElement.closest('.p-dialog-content');
+    this.formScroll = content?.scrollTop ?? 0;
+    this.cropDraft = { ...(this.editingItem.crop ?? DEFAULT_CROP) };
+    if (content) content.scrollTop = 0;
+  }
+
+  finishCrop(apply: boolean): void {
+    if (apply && this.cropDraft) this.editingItem.crop = this.cropDraft;
+    this.cropDraft = null;
+    requestAnimationFrame(() => {
+      const button = this.cropButton?.nativeElement;
+      const content = button?.closest('.p-dialog-content');
+      if (!content || !this.showItemDialog || this.cropDraft) return;
+      content.scrollTop = this.formScroll;
+      button?.focus({ preventScroll: true });
+    });
   }
 
   setItemImage(url: string): void {

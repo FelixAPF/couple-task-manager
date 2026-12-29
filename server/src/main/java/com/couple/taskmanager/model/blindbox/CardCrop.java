@@ -13,6 +13,8 @@ public class CardCrop {
     private Integer offsetX;
     @Column(name = "crop_offset_y")
     private Integer offsetY;
+    @Column(name = "crop_fit")
+    private Boolean fit;
 
     public boolean withinBounds() {
         return zoom != null && zoom >= 1 && zoom <= 3

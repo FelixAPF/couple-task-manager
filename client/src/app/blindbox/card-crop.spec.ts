@@ -11,7 +11,7 @@ import { FileService } from '../service/file-upload.service';
 import { HouseholdService } from '../service/household.service';
 import { SoundService } from '../service/sound.service';
 import { BlindBoxItem, BlindBoxRarity } from '../model/blind-box.model';
-import { CardCropDirective, CropControlsComponent, DEFAULT_CROP, draggedOffset } from './card-crop';
+import { CardCropDirective, CropControlsComponent, DEFAULT_CROP, draggedOffset, sameCrop } from './card-crop';
 
 describe('Card framing', () => {
   it('keeps unedited images top-aligned and removes zoom when a view is reused', () => {
@@ -24,11 +24,32 @@ describe('Card framing', () => {
     expect(image.zoom).toBeNull();
   });
 
+  it('fits the full source, preserves the mode when zooming and resets to the top', () => {
+    const controls = new CropControlsComponent();
+    controls.crop = DEFAULT_CROP;
+    controls.cropChange.subscribe(frame => controls.crop = frame);
+    controls.fitImage();
+    expect(controls.crop).toEqual({ zoom: 1, offsetX: 50, offsetY: 50, fit: true });
+    expect(sameCrop(controls.crop, { ...controls.crop, fit: false })).toBe(false);
+    controls.update('zoom', 135);
+    expect(controls.crop).toMatchObject({ zoom: 1.35, fit: true });
+    controls.reset();
+    expect(controls.crop).toEqual(DEFAULT_CROP);
+    expect(sameCrop(null, { ...controls.crop, fit: false })).toBe(true);
+  });
+
+  it('focuses the touched slider without scrolling any parent', () => {
+    const focus = vi.fn();
+    new CropControlsComponent().focusSlider({ focus } as unknown as HTMLInputElement);
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true });
+  });
+
   it('uses actual overflow for dragging and clamps edges', () => {
     expect(draggedOffset(50, -40, 200)).toBe(70);
     expect(draggedOffset(50, 120, 200)).toBe(0);
     expect(draggedOffset(50, -120, 200)).toBe(100);
     expect(draggedOffset(50, 20, 0)).toBe(50);
+    expect(draggedOffset(50, 20, -100)).toBe(70);
   });
 
   it('edits an existing image without changing the original or uploading a file', () => {
@@ -46,9 +67,21 @@ describe('Card framing', () => {
     editor.activeCollection = { id: 1, name: 'Nature', items: [item] };
     editor.openEditItem(item);
     const controls = new CropControlsComponent();
-    controls.crop = editor.editingItem.crop!;
-    controls.cropChange.subscribe(crop => editor.editingItem.crop = crop);
-    controls.update('zoom', 155);
+    vi.stubGlobal('requestAnimationFrame', vi.fn());
+    try {
+      editor.beginCrop();
+      editor.cropDraft = { ...DEFAULT_CROP };
+      editor.finishCrop(false);
+      expect(editor.editingItem.crop).toEqual(item.crop);
+      editor.beginCrop();
+      controls.crop = editor.cropDraft!;
+      controls.cropChange.subscribe(crop => editor.cropDraft = crop);
+      controls.update('zoom', 155);
+      expect(editor.editingItem.crop?.zoom).toBe(1.2);
+      editor.finishCrop(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
     expect(item.crop?.zoom).toBe(1.2);
     editor.saveItem();
     expect(saveItem).toHaveBeenCalledWith(expect.objectContaining({
@@ -56,8 +89,7 @@ describe('Card framing', () => {
     }));
     expect(postFile).not.toHaveBeenCalled();
     expect(editor.showItemDialog).toBe(false);
-    controls.reset();
-    expect(editor.editingItem.crop).toEqual(DEFAULT_CROP);
+    expect(editor.cropDraft).toBeNull();
     editor.setItemImage('new.webp');
     expect(editor.editingItem.crop).toBeNull();
   });

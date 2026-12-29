@@ -60,6 +60,7 @@ class BlindBoxImportServiceTest {
             assertEquals("Arc", initialHistory.items().getFirst().arc());
             var card = items.findById(initialHistory.items().getFirst().id()).orElseThrow();
             assertEquals(catalogUrl, card.getImageUrl());
+            assertEquals(original.items().getFirst().crop(), card.getCrop());
             assertEquals(CardEffectType.FLAMES, card.getOverrideEffectType());
             assertTrue(card.getCombineEffects());
 
@@ -113,8 +114,13 @@ class BlindBoxImportServiceTest {
 
     private static BlindBoxImportDto.Item item(BlindBoxRarity rarity, String source, int number,
                                                 boolean variant, String image) {
+        var frame = new CardCrop();
+        frame.setZoom(1.0);
+        frame.setOffsetX(50);
+        frame.setOffsetY(0);
+        frame.setFit(true);
         return new BlindBoxImportDto.Item(source, "Arc", variant, number, "Original name", "", "",
-                rarity.getId(), image, "FLAMES", true);
+                rarity.getId(), image, "FLAMES", true, frame);
     }
 
     private static void assertStatus(HttpStatus expected, Runnable operation) {

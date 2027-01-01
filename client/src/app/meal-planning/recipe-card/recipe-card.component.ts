@@ -25,10 +25,12 @@ import { SelectStoreComponent } from '../../shopping-planning/select-store/selec
 import { RecipeCreationComponent } from '../recipe-creation/recipe-creation.component';
 import { RecipeService } from '../../service/recipe.service';
 
+import { RecipeSourceLinkComponent } from '../recipe-source-link.component';
+
 @Component({
   selector: 'app-recipe-card',
   standalone: true,
-  imports: [SharedModule, FormsModule, InputNumberModule],
+  imports: [RecipeSourceLinkComponent, SharedModule, FormsModule, InputNumberModule],
   templateUrl: './recipe-card.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./recipe-card.component.css'],

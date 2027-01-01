@@ -1,5 +1,6 @@
 package com.couple.taskmanager.controller;
 
+import com.couple.taskmanager.utils.RecipeSourceUrl;
 import com.couple.taskmanager.model.CTMUser;
 import com.couple.taskmanager.model.Recipe;
 import com.couple.taskmanager.model.dto.RecipeDto;
@@ -49,12 +50,13 @@ public class RecipeController extends GenericController<Recipe, RecipeDto, Recip
 
     @PostMapping("/smart-import-url")
     public ResponseEntity<RecipeDto> smartImportUrl(@RequestBody Map<String, String> payload) {
-        String url = payload.get("url");
-        if (url == null || url.isEmpty()) {
+        String url = RecipeSourceUrl.normalize(payload.get("url"));
+        if (url == null) {
             return ResponseEntity.badRequest().build();
         }
         try {
             RecipeDto recipe = aiParserService.parseRecipeFromUrl(url);
+            recipe.setSourceUrl(url);
             return ResponseEntity.ok(recipe);
         } catch (Exception e) {
             return ResponseEntity.internalServerError().build();

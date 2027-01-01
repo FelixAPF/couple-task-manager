@@ -1,11 +1,11 @@
 {
-  "version": "3.76",
-  "date": "2026-12-29",
-  "title": "Un cadrage plus précis dans le Pokédex",
-  "summary": "Dans la fiche d’une carte, touchez « Recadrer » pour ajuster le portrait sans faire défiler le formulaire.",
+  "version": "3.77",
+  "date": "2027-01-01",
+  "title": "Vos recettes gardent leur lien d’origine",
+  "summary": "Depuis une fiche ou le calendrier des repas, touchez le lien pour retrouver la recette originale ou revoir la vidéo.",
   "highlights": [
-    "Choisissez « Image entière » pour voir le personnage de la tête aux pieds ou « Remplir » pour couvrir le cadre.",
-    "Touchez « Appliquer » pour revenir à la fiche, puis « Sauvegarder » pour enregistrer la carte.",
-    "Les nouveaux imports conservent l’image complète pour que vous puissiez modifier le cadrage plus tard."
+    "Collez le lien dans la fiche. « Importer depuis le lien » remplit les champs si le site le permet.",
+    "Pour garder une vidéo sans saisir les ingrédients, ajoutez simplement un nom et une catégorie. Vous pouvez aussi importer une capture d’écran.",
+    "Recherchez une recette par site, par exemple « tiktok.com », ou ajoutez un lien à une recette existante."
   ]
 }

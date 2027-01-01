@@ -1,5 +1,6 @@
 package com.couple.taskmanager.service;
 
+import com.couple.taskmanager.utils.RecipeSourceUrl;
 import com.couple.taskmanager.model.CTMUser;
 import com.couple.taskmanager.model.Meal;
 import com.couple.taskmanager.model.Recipe;
@@ -102,6 +103,7 @@ public class MealService implements IGenericService<Meal, MealDto> {
             if(recipe.getHousehold() == null){
                 recipe.setHousehold(user.getHousehold());
             }
+            recipe.setSourceUrl(RecipeSourceUrl.normalize(recipe.getSourceUrl()));
             recipe = recipeRepository.save(recipe);
         }
         Meal newMeal = new Meal();
@@ -131,6 +133,7 @@ public class MealService implements IGenericService<Meal, MealDto> {
                 if(recipe.getHousehold() == null){
                     recipe.setHousehold(user.getHousehold());
                 }
+                recipe.setSourceUrl(RecipeSourceUrl.normalize(recipe.getSourceUrl()));
                 recipe = recipeRepository.save(recipe);
             }
 

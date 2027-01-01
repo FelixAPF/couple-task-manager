@@ -212,6 +212,7 @@ export class RecipesListComponent implements OnInit {
       const matchesSearch =
         !term ||
         recipe.name.toLowerCase().includes(term) ||
+        recipe.sourceUrl?.toLowerCase().includes(term) ||
         (recipe.description &&
           recipe.description.toLowerCase().includes(term)) ||
         (recipe.ingredients &&

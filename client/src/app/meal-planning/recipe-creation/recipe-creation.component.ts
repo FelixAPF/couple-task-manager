@@ -12,7 +12,7 @@ import {
   Validators,
   AbstractControl,
   ReactiveFormsModule,
-  FormsModule,
+  FormControl,
 } from '@angular/forms';
 import { DynamicDialogRef, DynamicDialogConfig } from 'primeng/dynamicdialog';
 import { MessageService } from 'primeng/api';
@@ -35,6 +35,23 @@ import { SelectModule } from 'primeng/select';
 import { TranslateService } from '@ngx-translate/core';
 import { InputNumberModule } from 'primeng/inputnumber';
 
+import { recipeSource } from '../recipe-source';
+import { RecipeSourceLinkComponent } from '../recipe-source-link.component';
+
+// A bookmark can omit the initial blank row. A quantity or unit still requires a name.
+function isBlankRow(rows: Partial<Ingredient>[]): boolean {
+  if (rows.length !== 1) return false;
+  const { name, unit, quantity } = rows[0];
+  return !name?.trim() && !unit?.trim() && quantity == null;
+}
+
+function validateIngredients(form: AbstractControl) {
+  const { ingredients, sourceUrl } = form.value;
+  if (sourceUrl.trim() && isBlankRow(ingredients)) return null;
+  return ingredients.length && ingredients.every((row: Ingredient) => row.name?.trim())
+    ? null : { missingIngredient: true };
+}
+
 interface RecipeTypeOption {
   label: string;
   value: string;
@@ -56,7 +73,7 @@ interface FileUploadResponse {
     ToastModule,
     InputTextModule,
     InputNumberModule,
-    FormsModule,
+    RecipeSourceLinkComponent,
     TextareaModule,
     SelectModule,
     ButtonModule,
@@ -75,19 +92,18 @@ export class RecipeCreationComponent implements OnInit, OnDestroy {
   recipeTypes: RecipeTypeOption[] = [];
 
   isScanning = false;
+  isSaving = false;
   isGeneratingImage: boolean = false;
 
-  importOptions: any[] = [
-    { label: 'Image', value: 'image', icon: 'pi pi-image' },
-    { label: 'Lien / Vidéo', value: 'url', icon: 'pi pi-link' },
-  ];
-
-  importUrl: string = '';
+  linkImportFailed = false;
+  readonly sourceUrl = new FormControl('', {
+    nonNullable: true,
+    validators: control => !control.value.trim() || recipeSource(control.value) ? null : { url: true },
+  });
   selectedFile: File | null = null;
   imagePreviewUrl: string | ArrayBuffer | null = null;
   initialImageUrl: string | null = null;
   ingredientSuggestions: string[] = [];
-  private _importMode: string = 'image';
   private subscriptions = new Subscription();
 
   constructor(
@@ -106,6 +122,7 @@ export class RecipeCreationComponent implements OnInit, OnDestroy {
     this.recipeToEdit = this.config.data?.recipe;
     this.isEditMode = !!this.recipeToEdit;
     this.initForm();
+    this.subscriptions.add(this.sourceUrl.valueChanges.subscribe(() => this.linkImportFailed = false));
     this.recipeTypes = Object.keys(RecipeType).map((key) => ({
       label: this.translateService.instant(`RECIPE_CATEGORY.${key}`),
       value: key,
@@ -122,28 +139,24 @@ export class RecipeCreationComponent implements OnInit, OnDestroy {
     this.subscriptions.unsubscribe();
   }
 
-  get importMode(): string {
-    return this._importMode;
-  }
-
-  set importMode(value: string) {
-    if (value) {
-      this._importMode = value;
-    }
-  }
-
   // --- Form Initialization and Management ---
 
   private initForm(): void {
     this.recipeForm = this.fb.group({
       id: [null],
-      name: ['', Validators.required],
+      name: ['', [Validators.required, Validators.pattern(/\S/)]],
+      sourceUrl: this.sourceUrl,
       category: [null, Validators.required],
       description: [''],
       basePortionRatio: [null as number | null],
       imageUrl: [null],
       ingredients: this.fb.array([]),
-    });
+    }, { validators: validateIngredients });
+  }
+
+  get canBookmark(): boolean {
+    return !this.isEditMode && this.sourceUrl.valid && !!this.sourceUrl.value.trim()
+      && isBlankRow(this.ingredients.value);
   }
 
   get recipeName(): string {
@@ -153,6 +166,7 @@ export class RecipeCreationComponent implements OnInit, OnDestroy {
   private loadRecipeData(recipe: Recipe): void {
     this.recipeForm.patchValue({
       id: recipe.id,
+      sourceUrl: recipe.sourceUrl ?? '',
       name: recipe.name,
       category: recipe.category,
       description: recipe.description,
@@ -210,7 +224,9 @@ export class RecipeCreationComponent implements OnInit, OnDestroy {
   // --- Smart Import ---
 
   onUrlImport() {
-    if (!this.importUrl) return;
+    const url = recipeSource(this.sourceUrl.value);
+    if (!url || this.isScanning) return;
+    this.linkImportFailed = false;
 
     this.isScanning = true;
     this.messageService.add({
@@ -219,7 +235,7 @@ export class RecipeCreationComponent implements OnInit, OnDestroy {
       detail: 'Récupération de la recette en ligne...',
     });
 
-    this.recipeService.smartImportUrl(this.importUrl).subscribe({
+    this.subscriptions.add(this.recipeService.smartImportUrl(url.href).subscribe({
       next: (recipeData) => {
         this.populateForm(recipeData);
         this.isScanning = false;
@@ -228,27 +244,21 @@ export class RecipeCreationComponent implements OnInit, OnDestroy {
           summary: 'Succès',
           detail: 'Recette importée !',
         });
-        this.importUrl = '';
       },
-      error: (err) => {
-        console.error(err);
+      error: () => {
         this.isScanning = false;
-        this.messageService.add({
-          severity: 'error',
-          summary: 'Erreur',
-          detail: 'Impossible de lire ce lien.',
-        });
+        this.linkImportFailed = true;
       },
-    });
+    }));
   }
 
   onSmartImport(event: any) {
     const file = event.files[0];
-    if (!file) return;
+    if (!file || this.isScanning) return;
 
     this.isScanning = true;
 
-    this.recipeService.smartImport(file).subscribe({
+    this.subscriptions.add(this.recipeService.smartImport(file).subscribe({
       next: (recipeData) => {
         this.populateForm(recipeData);
         this.isScanning = false;
@@ -257,10 +267,11 @@ export class RecipeCreationComponent implements OnInit, OnDestroy {
         console.error(err);
         this.isScanning = false;
       },
-    });
+    }));
   }
 
   populateForm(data: Recipe) {
+    this.linkImportFailed = false;
     this.recipeForm.patchValue({
       name: data.name,
       description: data.description,
@@ -274,13 +285,7 @@ export class RecipeCreationComponent implements OnInit, OnDestroy {
 
     if (data.ingredients) {
       data.ingredients.forEach((ing) => {
-        ingredientsArray.push(
-          this.fb.group({
-            name: [ing.name, Validators.required],
-            quantity: [ing.quantity],
-            unit: [ing.unit],
-          })
-        );
+        ingredientsArray.push(this.createIngredientGroup(ing));
       });
     }
   }
@@ -293,8 +298,8 @@ export class RecipeCreationComponent implements OnInit, OnDestroy {
 
   createIngredientGroup(ingredient?: Ingredient): FormGroup {
     return this.fb.group({
-      name: [ingredient?.name || '', Validators.required],
-      quantity: [ingredient?.quantity || ''],
+      name: [ingredient?.name || ''],
+      quantity: [ingredient?.quantity ?? null],
       unit: [ingredient?.unit || ''],
     });
   }
@@ -376,6 +381,7 @@ export class RecipeCreationComponent implements OnInit, OnDestroy {
   // --- Form Submission ---
 
   onSubmit(): void {
+    if (this.isScanning || this.isSaving) return;
     this.recipeForm.markAllAsTouched();
 
     if (this.recipeForm.invalid) {
@@ -387,8 +393,9 @@ export class RecipeCreationComponent implements OnInit, OnDestroy {
       return;
     }
 
+    this.isSaving = true;
     const uploadNeeded = !!this.selectedFile;
-    const recipeData = { ...this.recipeForm.value };
+    const recipeData = { ...this.recipeForm.value, sourceUrl: recipeSource(this.sourceUrl.value)?.href ?? '' };
 
     const operation$ = uploadNeeded
       ? this.fileService.postFile(this.selectedFile!).pipe(
@@ -438,6 +445,7 @@ export class RecipeCreationComponent implements OnInit, OnDestroy {
       operation$
         .pipe(
           finalize(() => {
+            this.isSaving = false;
             this.cdRef.detectChanges();
           })
         )

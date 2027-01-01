@@ -1,5 +1,6 @@
 package com.couple.taskmanager.service;
 
+import com.couple.taskmanager.utils.RecipeSourceUrl;
 import com.couple.taskmanager.model.CTMUser;
 import com.couple.taskmanager.model.Household;
 import com.couple.taskmanager.model.Recipe;
@@ -58,6 +59,9 @@ public class RecipeService implements IGenericService<Recipe, RecipeDto> {
             throw new AccessDeniedException("Household is not yours");
         }
         Household household = householdRepository.findById(user.getHousehold().getId()).orElseThrow(() -> new NoSuchElementException("No household with id "));
+        // Older clients omit the link. An empty string explicitly removes it.
+        recipe.setSourceUrl(recipe.getSourceUrl() == null ? existing.getSourceUrl()
+                : RecipeSourceUrl.normalize(recipe.getSourceUrl()));
         recipe.setId(id);
         recipe.setHousehold(household);
 
@@ -80,6 +84,7 @@ public class RecipeService implements IGenericService<Recipe, RecipeDto> {
 
     @Override
     public RecipeDto create(Recipe recipe, CTMUser user) {
+        recipe.setSourceUrl(RecipeSourceUrl.normalize(recipe.getSourceUrl()));
         if(recipe.getHousehold() == null){
             recipe.setHousehold(user.getHousehold());
         }
@@ -94,6 +99,7 @@ public class RecipeService implements IGenericService<Recipe, RecipeDto> {
     public List<RecipeDto> create(List<Recipe> recipes, CTMUser user) {
         Household household = householdRepository.findById(user.getHousehold().getId()).orElseThrow(NoSuchElementException::new);
         recipes.forEach(recipe -> {
+            recipe.setSourceUrl(RecipeSourceUrl.normalize(recipe.getSourceUrl()));
             if(recipe.getHousehold() == null){
                 recipe.setHousehold(household);
             }

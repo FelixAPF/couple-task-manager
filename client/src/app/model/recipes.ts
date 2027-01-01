@@ -29,6 +29,7 @@ export interface Recipe {
     description: string;
     category: RecipeType;
     imageUrl: string;
+    sourceUrl?: string | null;
     ingredients: Ingredient[];
     basePortionRatio: number;   
 }

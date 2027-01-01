@@ -3,6 +3,7 @@ export default {
   oxc: { decorator: { legacy: true } },
   test: {
     include: [
+      'src/app/meal-planning/recipe-source.spec.ts',
       'src/app/household/manage-household/household-year.spec.ts',
       'src/app/blindbox/card-crop.spec.ts',
       'src/app/household/manage-household/household-trend.component.spec.ts',

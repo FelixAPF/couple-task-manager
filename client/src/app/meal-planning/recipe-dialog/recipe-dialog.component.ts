@@ -36,10 +36,13 @@ import {
   Store,
 } from '../../model/shopping-item';
 
+import { RecipeSourceLinkComponent } from '../recipe-source-link.component';
+
 @Component({
   selector: 'app-recipe-dialog',
   standalone: true,
   imports: [
+    RecipeSourceLinkComponent,
     CommonModule,
     FormsModule,
     SharedModule,

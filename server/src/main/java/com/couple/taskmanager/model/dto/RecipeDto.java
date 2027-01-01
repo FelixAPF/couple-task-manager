@@ -20,6 +20,7 @@ public class RecipeDto {
     private String description;
     private RecipeType category;
     private String imageUrl;
+    private String sourceUrl;
     private List<IngredientDto> ingredients;
     private Integer basePortionRatio;
 
@@ -29,7 +30,8 @@ public class RecipeDto {
         this.description = recipe.getDescription();
         this.category = recipe.getCategory();
         this.imageUrl = recipe.getImageUrl();
-        this.ingredients = recipe.getIngredients().stream().map(IngredientDto::new).toList();
+        this.sourceUrl = recipe.getSourceUrl();
+        this.ingredients = recipe.getIngredients() == null ? List.of() : recipe.getIngredients().stream().map(IngredientDto::new).toList();
         this.basePortionRatio = recipe.getBasePortionRatio();
     }
 }

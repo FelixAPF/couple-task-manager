@@ -1,56 +1,46 @@
 <div class="p-4 md:p-6 bg-surface-0 dark:bg-surface-900">
   <p-toast></p-toast>
 
-  <div class="mb-6 p-4 border border-blue-200 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-      <div class="flex items-center gap-3">
-        <i class="pi pi-sparkles text-blue-600 dark:text-blue-400 text-xl"></i>
-        <h4 class="font-semibold text-blue-900 dark:text-blue-100 m-0">Importation IA</h4>
-      </div>
-
-      <p-selectbutton [options]="importOptions" [(ngModel)]="importMode" optionLabel="label" optionValue="value"
-        [unselectable]="false" styleClass="w-full sm:w-auto">
-        <ng-template let-item pTemplate>
-          <i [class]="item.icon + ' mr-2'"></i>
-          <span>{{item.label}}</span>
-        </ng-template>
-      </p-selectbutton>
+  <section class="mb-6 rounded-2xl border border-surface-200 dark:border-surface-700 p-4">
+    <label for="recipe-source" class="block text-sm font-semibold mb-2">
+      Lien de la recette ou de la vidéo <span class="font-normal text-surface-500">(facultatif)</span>
+    </label>
+    <div class="flex items-center gap-1">
+      <input id="recipe-source" type="url" inputmode="url" pInputText [formControl]="sourceUrl"
+        placeholder="https://…" autocapitalize="off" spellcheck="false" autocomplete="off"
+        aria-describedby="source-help" [readOnly]="isScanning" class="min-w-0 w-full text-base" />
+      @if (sourceUrl.value) {
+        <p-button type="button" icon="pi pi-times" aria-label="Retirer le lien" severity="secondary"
+          [text]="true" [rounded]="true" [disabled]="isScanning" (onClick)="sourceUrl.setValue('')" />
+      }
     </div>
-
-    @if (importMode === 'image') {
-      <div class="fade-in">
-        <div class="flex flex-col gap-3">
-          <small class="text-gray-500">Analysez une capture d'écran de recette.</small>
-          <div class="flex items-center gap-3">
-            <p-fileupload mode="basic" chooseLabel="Choisir une image" chooseIcon="pi pi-camera" accept="image/*"
-              [auto]="true" [customUpload]="true" (uploadHandler)="onSmartImport($event)" [disabled]="isScanning"
-              styleClass="w-full sm:w-auto">
-            </p-fileupload>
-            @if (isScanning) {
-              <div class="flex items-center gap-2 text-primary">
-                <i class="pi pi-spin pi-spinner"></i>
-                <span class="hidden sm:inline">Analyse...</span>
-              </div>
-            }
-          </div>
-        </div>
-      </div>
-    }
-
-    @if (importMode === 'url') {
-      <div class="fade-in">
-        <div class="flex flex-col gap-3">
-          <small class="text-gray-500">Collez un lien TikTok, YouTube ou Blog.</small>
-          <div class="flex flex-col sm:flex-row gap-2 w-full">
-            <input type="text" pInputText placeholder="https://..." [(ngModel)]="importUrl" class="w-full p-3">
-            <p-button icon="pi pi-download" label="Importer" (onClick)="onUrlImport()"
-              [disabled]="!importUrl || isScanning" [loading]="isScanning" styleClass="w-full sm:w-auto p-3">
-            </p-button>
-          </div>
-        </div>
-      </div>
-    }
-  </div>
+    <div id="source-help" class="mt-2 text-sm" aria-live="polite">
+      @if (sourceUrl.invalid) {
+        <span class="text-red-600 dark:text-red-300">Utilisez un lien Web valide, sans identifiants (4 096 caractères maximum).</span>
+      } @else if (linkImportFailed) {
+        <span>Impossible de lire la recette. Le lien reste dans la fiche. Ajoutez un nom et une catégorie ou importez une capture d’écran.</span>
+      } @else if (sourceUrl.value.trim()) {
+        <app-recipe-source-link [source]="sourceUrl.value" />
+        @if (canBookmark) {
+          <p class="mt-2 mb-0">Pour garder le lien seul, indiquez le nom et la catégorie, puis enregistrez.</p>
+        }
+      } @else {
+        <span class="text-surface-600 dark:text-surface-300">Collez un lien pour le retrouver sur la fiche, même si vous importez une photo.</span>
+      }
+    </div>
+    <div class="mt-4 flex flex-col sm:flex-row sm:flex-wrap gap-2 sm:items-center">
+      @if (sourceUrl.value.trim()) {
+        <p-button type="button" icon="pi pi-sparkles" label="Importer depuis le lien"
+          (onClick)="onUrlImport()" [disabled]="sourceUrl.invalid || isScanning" styleClass="w-full" />
+      }
+      <p-fileupload mode="basic" chooseLabel="Importer une image" chooseIcon="pi pi-camera" accept="image/*"
+        [auto]="true" [customUpload]="true" (uploadHandler)="onSmartImport($event)" [disabled]="isScanning"
+        styleClass="w-full sm:w-auto" />
+      @if (isScanning) {
+        <span role="status" class="text-sm"><i class="pi pi-spin pi-spinner mr-1"></i>Analyse…</span>
+      }
+    </div>
+  </section>
 
   <form [formGroup]="recipeForm" (ngSubmit)="onSubmit()">
     <h3
@@ -87,11 +77,16 @@
               La catégorie est requise.
             </small>
           }
+          @if (canBookmark) {
+            <p-button type="submit" label="Enregistrer le lien" icon="pi pi-bookmark"
+              class="block mt-3" styleClass="w-full" [loading]="isSaving"
+              [disabled]="recipeForm.invalid || recipeForm.pending || isScanning || isSaving" />
+          }
         </div>
 
         <div>
           <label for="basePortionRatio" class="block text-sm font-medium mb-1.5 text-surface-700 dark:text-surface-300">
-            Portions de base <span class="text-red-500">*</span>
+            Portions de base
           </label>
           <p-inputnumber inputId="basePortionRatio" formControlName="basePortionRatio" mode="decimal" [showButtons]="true"
             [min]="1" class="w-full" styleClass="w-full" inputStyleClass="w-full" placeholder="Ex: 4"
@@ -100,7 +95,7 @@
           @if (basePortionRatio?.invalid && (basePortionRatio?.dirty || basePortionRatio?.touched)) {
             <small
               class="p-error block mt-1.5 text-xs">
-              Le nombre de portions est requis (minimum 1).
+              Le nombre de portions doit être d’au moins 1.
             </small>
           }
         </div>
@@ -177,7 +172,7 @@
                 class="grid grid-cols-[1fr_auto] sm:grid-cols-[minmax(0,_1fr)_max-content_auto] gap-x-3 gap-y-2 items-end p-3 rounded-lg border border-surface-100 dark:border-surface-700 bg-surface-50 dark:bg-surface-800 shadow-sm hover:border-surface-200 dark:hover:border-surface-600 transition-colors duration-150 ease-in-out">
                 <div class="col-span-full sm:col-span-1">
                   <label [for]="'name' + i" class="block text-xs font-medium mb-1 text-surface-600 dark:text-surface-300">
-                    Nom <span class="text-red-500">*</span>
+                    Nom @if (!sourceUrl.value.trim() || ingredients.length > 1) { <span class="text-red-500">*</span> }
                   </label>
                   <p-autocomplete
                     [inputId]="'name' + i"
@@ -220,6 +215,9 @@
                   </div>
                 }
               </div>
+              @if (recipeForm.hasError('missingIngredient') && (ingredients.dirty || sourceUrl.value.trim())) {
+                <small role="alert" class="text-red-600 dark:text-red-300">Indiquez le nom de chaque ingrédient ou retirez les lignes inutilisées.</small>
+              }
               <div class="flex justify-start mt-4">
                 <p-button type="button" icon="pi pi-plus" label="Ajouter un ingrédient" (click)="addIngredient()" size="small" [outlined]="true">
                 </p-button>
@@ -230,7 +228,7 @@
               <p-button type="button" label="Annuler" (click)="closeDialog()" severity="secondary">
               </p-button>
               <p-button type="submit" [label]="isEditMode ? 'Mettre à jour' : 'Créer'"
-                [disabled]="recipeForm.invalid || recipeForm.pending">
+                [disabled]="recipeForm.invalid || recipeForm.pending || isScanning || isSaving">
               </p-button>
             </div>
           </form>

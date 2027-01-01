@@ -29,6 +29,9 @@ public class Recipe {
 
     private String imageUrl;
 
+    @Column(name = "source_url", length = 4096)
+    private String sourceUrl;
+
     @OneToMany(cascade = CascadeType.ALL)
     private List<Ingredient> ingredients;
 

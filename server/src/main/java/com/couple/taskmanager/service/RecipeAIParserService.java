@@ -452,6 +452,7 @@ public class RecipeAIParserService {
             throw new IllegalArgumentException("Recipe requires a name and ingredients.");
         }
         recipe.setId(null);
+        recipe.setSourceUrl(null); // Only a user-supplied URL can be the source.
         recipe.setName(limitText(recipe.getName(), 255));
         recipe.setDescription(limitText(recipe.getDescription(), 10_000));
         if (recipe.getCategory() == null) recipe.setCategory(RecipeType.AUTRE);

@@ -13,7 +13,7 @@ import { ConfirmationService, MessageService } from 'primeng/api';
 import { ConfirmDialogModule } from 'primeng/confirmdialog';
 import { ToastModule } from 'primeng/toast';
 import { AccordionModule } from 'primeng/accordion';
-import { DialogService, DynamicDialogRef } from 'primeng/dynamicdialog';
+import { DialogService } from 'primeng/dynamicdialog';
 import { RecipeCreationComponent } from '../recipe-creation/recipe-creation.component';
 import { RecipeCardComponent } from '../recipe-card/recipe-card.component';
 import { RecipeRandomDialogComponent } from '../recipe-random-dialog/recipe-random-dialog.component';
@@ -21,6 +21,10 @@ import { FormsModule } from '@angular/forms';
 import { TooltipModule } from 'primeng/tooltip';
 import { ButtonModule } from 'primeng/button';
 import { InputTextModule } from 'primeng/inputtext';
+
+import { RecipeBookmarkComponent } from '../recipe-bookmark.component';
+import { RecipeSourceLinkComponent } from '../recipe-source-link.component';
+import { isRecipeBookmark } from '../recipe-source';
 
 export type TagSeverity =
   | 'success'
@@ -49,6 +53,7 @@ export interface CategoryFilterItem {
     ToastModule,
     AccordionModule,
     RecipeCardComponent,
+    RecipeSourceLinkComponent,
     TooltipModule,
     ButtonModule,
     InputTextModule,
@@ -68,7 +73,6 @@ export class RecipesListComponent implements OnInit {
   allRecipes: Recipe[] = [];
   filteredRecipes: Recipe[] = [];
   errorLoading: boolean = false;
-  ref: DynamicDialogRef | null;
 
   searchTerm: string = '';
   selectedCategory: string = 'ALL';
@@ -80,6 +84,7 @@ export class RecipesListComponent implements OnInit {
 
   categoryEmojis: Record<string, string> = {
     ALL: '🍽️',
+    BOOKMARKS: '🔖',
     PATES: '🍝',
     POULET: '🍗',
     BOEUF: '🥩',
@@ -99,6 +104,7 @@ export class RecipesListComponent implements OnInit {
 
   categoryLabels: Record<string, string> = {
     ALL: 'Toutes',
+    BOOKMARKS: 'Liens enregistrés',
     PATES: 'Pâtes',
     POULET: 'Poulet',
     BOEUF: 'Boeuf',
@@ -179,13 +185,13 @@ export class RecipesListComponent implements OnInit {
   }
 
   buildCategoryCounts(): void {
-    const rawCategories = ['ALL', ...Object.keys(RecipeType)];
+    const rawCategories = ['ALL', 'BOOKMARKS', ...Object.keys(RecipeType)];
     this.categoriesWithCounts = rawCategories
       .map((cat) => {
         const count =
           cat === 'ALL'
             ? this.allRecipes.length
-            : this.allRecipes.filter((r) => r.category === cat).length;
+            : this.allRecipes.filter(r => this.matchesCategory(r, cat)).length;
 
         return {
           value: cat,
@@ -197,6 +203,10 @@ export class RecipesListComponent implements OnInit {
       .filter((c) => c.value === 'ALL' || c.count > 0);
   }
 
+  private matchesCategory(recipe: Recipe, category: string): boolean {
+    return category === 'ALL' || (category === 'BOOKMARKS' ? isRecipeBookmark(recipe) : recipe.category === category);
+  }
+
   selectCategory(category: string): void {
     this.selectedCategory = category;
     this.applyFilters();
@@ -206,9 +216,7 @@ export class RecipesListComponent implements OnInit {
     const term = this.searchTerm.trim().toLowerCase();
 
     this.filteredRecipes = this.allRecipes.filter((recipe) => {
-      const matchesCategory =
-        this.selectedCategory === 'ALL' ||
-        recipe.category === this.selectedCategory;
+      const matchesCategory = this.matchesCategory(recipe, this.selectedCategory);
       const matchesSearch =
         !term ||
         recipe.name.toLowerCase().includes(term) ||
@@ -264,39 +272,50 @@ export class RecipesListComponent implements OnInit {
     });
   }
 
-  openCreateRecipeDialog(): void {
-    this.ref = this.dialogService.open(RecipeCreationComponent, {
-      header: 'Créer une nouvelle recette',
-      width: '90%',
-      contentStyle: { 'max-height': '80vh', overflow: 'auto' },
-      baseZIndex: 10000,
-    });
+  readonly isBookmark = isRecipeBookmark;
 
-    this.ref?.onClose.subscribe((savedRecipe?: Recipe) => {
-      if (savedRecipe) {
-        this.loadRecipes();
-      }
-    });
-  }
-
-  openEditRecipeDialog(recipe: Recipe): void {
-    this.ref = this.dialogService.open(RecipeCreationComponent, {
-      header: `Modifier : ${recipe.name}`,
-      width: '90%',
-      contentStyle: { 'max-height': '80vh', overflow: 'auto' },
+  openBookmark(recipe?: Recipe): void {
+    const ref = this.dialogService.open(RecipeBookmarkComponent, {
+      header: recipe ? 'Modifier le lien' : 'Enregistrer un lien',
+      width: '94vw',
+      style: { maxWidth: '460px' },
+      modal: true,
+      closable: true,
+      closeOnEscape: true,
       baseZIndex: 10000,
       data: { recipe },
     });
-
-    this.ref?.onClose.subscribe((savedRecipe?: Recipe) => {
-      if (savedRecipe) {
-        this.loadRecipes();
-      }
+    ref?.onClose.subscribe((saved?: Recipe) => {
+      if (saved) this.showSaved(saved);
     });
   }
 
-  editRecipe(recipe: Recipe): void {
-    this.openEditRecipeDialog(recipe);
+  openRecipeEditor(recipe?: Recipe, importing = false): void {
+    const header = recipe
+      ? (isRecipeBookmark(recipe) ? 'Compléter la recette' : 'Modifier la recette')
+      : (importing ? 'Importer une recette' : 'Créer une recette');
+    const ref = this.dialogService.open(RecipeCreationComponent, {
+      header,
+      width: '96vw',
+      style: { maxWidth: '850px' },
+      contentStyle: { 'max-height': '80vh', overflow: 'auto' },
+      modal: true,
+      closable: true,
+      closeOnEscape: true,
+      baseZIndex: 10000,
+      data: { recipe, importing },
+    });
+    ref?.onClose.subscribe((saved?: Recipe) => {
+      if (saved) this.showSaved(saved);
+    });
+  }
+
+  private showSaved(saved: Recipe): void {
+    this.allRecipes = [saved, ...this.allRecipes.filter(item => item.id !== saved.id)];
+    this.buildCategoryCounts();
+    this.applyFilters();
+    if (!this.filteredRecipes.includes(saved)) this.resetAllFilters();
+    this.cdRef.detectChanges();
   }
 
   confirmDelete(event: Event, recipe: Recipe): void {
@@ -327,6 +346,7 @@ export class RecipesListComponent implements OnInit {
         });
         this.allRecipes = this.allRecipes.filter((r) => r.id !== id);
         this.buildCategoryCounts();
+        if (!this.categoriesWithCounts.some(c => c.value === this.selectedCategory)) this.selectedCategory = 'ALL';
         this.applyFilters(false);
       },
       error: (err) => {

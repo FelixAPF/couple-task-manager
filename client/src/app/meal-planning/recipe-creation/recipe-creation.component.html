@@ -1,9 +1,9 @@
 <div class="p-4 md:p-6 bg-surface-0 dark:bg-surface-900">
   <p-toast></p-toast>
 
-  <section class="mb-6 rounded-2xl border border-surface-200 dark:border-surface-700 p-4">
+  <ng-template #sourceField>
     <label for="recipe-source" class="block text-sm font-semibold mb-2">
-      Lien de la recette ou de la vidéo <span class="font-normal text-surface-500">(facultatif)</span>
+      Lien d’origine <span class="font-normal">(facultatif)</span>
     </label>
     <div class="flex items-center gap-1">
       <input id="recipe-source" type="url" inputmode="url" pInputText [formControl]="sourceUrl"
@@ -17,37 +17,33 @@
     <div id="source-help" class="mt-2 text-sm" aria-live="polite">
       @if (sourceUrl.invalid) {
         <span class="text-red-600 dark:text-red-300">Utilisez un lien Web valide, sans identifiants (4 096 caractères maximum).</span>
-      } @else if (linkImportFailed) {
-        <span>Impossible de lire la recette. Le lien reste dans la fiche. Ajoutez un nom et une catégorie ou importez une capture d’écran.</span>
       } @else if (sourceUrl.value.trim()) {
         <app-recipe-source-link [source]="sourceUrl.value" />
-        @if (canBookmark) {
-          <p class="mt-2 mb-0">Pour garder le lien seul, indiquez le nom et la catégorie, puis enregistrez.</p>
-        }
-      } @else {
-        <span class="text-surface-600 dark:text-surface-300">Collez un lien pour le retrouver sur la fiche, même si vous importez une photo.</span>
       }
     </div>
-    <div class="mt-4 flex flex-col sm:flex-row sm:flex-wrap gap-2 sm:items-center">
-      @if (sourceUrl.value.trim()) {
-        <p-button type="button" icon="pi pi-sparkles" label="Importer depuis le lien"
-          (onClick)="onUrlImport()" [disabled]="sourceUrl.invalid || isScanning" styleClass="w-full" />
-      }
+  </ng-template>
+
+  @if (importing) {
+    <section class="flex flex-col gap-4">
+      <p class="m-0 text-sm">Collez un lien ou choisissez une capture d’écran. Vous pourrez vérifier la fiche avant de l’enregistrer.</p>
+      <div><ng-container [ngTemplateOutlet]="sourceField" /></div>
+      <p-button type="button" icon="pi pi-sparkles" label="Importer depuis le lien"
+        (onClick)="onUrlImport()" [disabled]="!sourceUrl.value.trim() || sourceUrl.invalid || isScanning" [fluid]="true" />
       <p-fileupload mode="basic" chooseLabel="Importer une image" chooseIcon="pi pi-camera" accept="image/*"
         [auto]="true" [customUpload]="true" (uploadHandler)="onSmartImport($event)" [disabled]="isScanning"
-        styleClass="w-full sm:w-auto" />
+        styleClass="w-full" />
       @if (isScanning) {
         <span role="status" class="text-sm"><i class="pi pi-spin pi-spinner mr-1"></i>Analyse…</span>
+      } @else if (linkImportFailed) {
+        <p role="alert" class="m-0 text-sm text-orange-700 dark:text-orange-300">
+          Impossible de lire la recette. Le lien est conservé. Essayez une capture d’écran ou complétez la fiche à la main.
+        </p>
       }
-    </div>
-  </section>
-
+      <p-button type="button" label="Saisir la recette manuellement" [text]="true" [fluid]="true"
+        [disabled]="isScanning" (onClick)="importing = false" />
+    </section>
+  } @else {
   <form [formGroup]="recipeForm" (ngSubmit)="onSubmit()">
-    <h3
-      class="text-xl lg:text-2xl font-semibold mb-6 text-surface-800 dark:text-surface-100 border-b border-surface-200 dark:border-surface-700 pb-3">
-      {{ isEditMode ? 'Modifier la recette' : 'Créer une recette' }}
-    </h3>
-
     <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-5 mb-6">
 
       <div class="md:col-span-2">
@@ -77,11 +73,6 @@
               La catégorie est requise.
             </small>
           }
-          @if (canBookmark) {
-            <p-button type="submit" label="Enregistrer le lien" icon="pi pi-bookmark"
-              class="block mt-3" styleClass="w-full" [loading]="isSaving"
-              [disabled]="recipeForm.invalid || recipeForm.pending || isScanning || isSaving" />
-          }
         </div>
 
         <div>
@@ -106,6 +97,12 @@
           </label>
           <textarea id="description" pTextarea formControlName="description" rows="4" class="w-full"
           [autoResize]="true" placeholder="Ajoutez une brève description ou des notes sur la recette..."></textarea>
+        </div>
+
+        <div class="md:col-span-2 min-w-0">
+          <ng-container [ngTemplateOutlet]="sourceField" />
+          <p-button type="button" icon="pi pi-download" label="Importer depuis un lien ou une image"
+            [disabled]="isSaving || isGeneratingImage" [text]="true" size="small" (onClick)="importing = true" />
         </div>
 
         <!-- SECTION IMAGE MISE À JOUR -->
@@ -232,4 +229,5 @@
               </p-button>
             </div>
           </form>
-        </div>
+  }
+</div>

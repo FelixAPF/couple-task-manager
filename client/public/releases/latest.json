@@ -1,11 +1,11 @@
 {
-  "version": "3.77",
+  "version": "3.78",
   "date": "2027-01-01",
-  "title": "Vos recettes gardent leur lien d’origine",
-  "summary": "Depuis une fiche ou le calendrier des repas, touchez le lien pour retrouver la recette originale ou revoir la vidéo.",
+  "title": "Un lien à garder pour plus tard ?",
+  "summary": "Dans Recettes, choisissez « Enregistrer un lien » pour retrouver une vidéo ou une recette sans remplir la fiche.",
   "highlights": [
-    "Collez le lien dans la fiche. « Importer depuis le lien » remplit les champs si le site le permet.",
-    "Pour garder une vidéo sans saisir les ingrédients, ajoutez simplement un nom et une catégorie. Vous pouvez aussi importer une capture d’écran.",
-    "Recherchez une recette par site, par exemple « tiktok.com », ou ajoutez un lien à une recette existante."
+    "Collez le lien et enregistrez. Le titre est facultatif.",
+    "Le filtre « Liens enregistrés » regroupe les liens à compléter, y compris ceux déjà sauvegardés.",
+    "Touchez « Compléter la recette » pour importer les ingrédients ou les saisir à la main. Le lien reste sur la même fiche."
   ]
 }

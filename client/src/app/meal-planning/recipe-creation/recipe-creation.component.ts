@@ -91,6 +91,7 @@ export class RecipeCreationComponent implements OnInit, OnDestroy {
   recipeToEdit?: Recipe;
   recipeTypes: RecipeTypeOption[] = [];
 
+  importing = false;
   isScanning = false;
   isSaving = false;
   isGeneratingImage: boolean = false;
@@ -119,6 +120,7 @@ export class RecipeCreationComponent implements OnInit, OnDestroy {
   ) {}
 
   ngOnInit(): void {
+    this.importing = !!this.config.data?.importing;
     this.recipeToEdit = this.config.data?.recipe;
     this.isEditMode = !!this.recipeToEdit;
     this.initForm();
@@ -152,11 +154,6 @@ export class RecipeCreationComponent implements OnInit, OnDestroy {
       imageUrl: [null],
       ingredients: this.fb.array([]),
     }, { validators: validateIngredients });
-  }
-
-  get canBookmark(): boolean {
-    return !this.isEditMode && this.sourceUrl.valid && !!this.sourceUrl.value.trim()
-      && isBlankRow(this.ingredients.value);
   }
 
   get recipeName(): string {
@@ -255,6 +252,7 @@ export class RecipeCreationComponent implements OnInit, OnDestroy {
   onSmartImport(event: any) {
     const file = event.files[0];
     if (!file || this.isScanning) return;
+    this.linkImportFailed = false;
 
     this.isScanning = true;
 
@@ -263,14 +261,15 @@ export class RecipeCreationComponent implements OnInit, OnDestroy {
         this.populateForm(recipeData);
         this.isScanning = false;
       },
-      error: (err) => {
-        console.error(err);
+      error: () => {
         this.isScanning = false;
+        this.messageService.add({ severity: 'error', summary: 'Image illisible', detail: 'Essayez une autre capture ou saisissez la recette à la main.' });
       },
     }));
   }
 
   populateForm(data: Recipe) {
+    this.importing = false;
     this.linkImportFailed = false;
     this.recipeForm.patchValue({
       name: data.name,

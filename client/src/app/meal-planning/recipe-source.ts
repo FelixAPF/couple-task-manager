@@ -1,3 +1,5 @@
+import type { Recipe } from '../model/recipes';
+
 // Parse locally. Merely saving or viewing a recipe must never fetch the site.
 export function recipeSource(value?: string | null): URL | null {
   let text = value?.trim();
@@ -20,4 +22,27 @@ export function isVideoSource(host: string): boolean {
     'facebook.com', 'fb.watch', 'dailymotion.com'].some(
     domain => host === domain || host.endsWith('.' + domain)
   );
+}
+
+// Link-only entries from V3.77 have the same shape. Keep their IDs when filling in the recipe.
+export function isRecipeBookmark(recipe: Recipe): boolean {
+  return !!recipe.sourceUrl && !recipe.ingredients?.length && !recipe.description?.trim()
+    && !recipe.imageUrl && !recipe.basePortionRatio;
+}
+
+export function bookmarkTitle(url: URL): string {
+  const site = url.hostname.replace(/^www\./, '');
+  if (isVideoSource(site)) {
+    const code = url.searchParams.get('v') || url.pathname.split('/').filter(Boolean).pop();
+    if (code && /^[a-zA-Z0-9_-]{6,}$/.test(code) && code !== 'shorts') {
+      return site + ' · ' + code.slice(-6);
+    }
+  } else {
+    const slug = url.pathname.split('/').filter(Boolean).pop();
+    if (slug && /^[\p{L}\d]+(?:[-_][\p{L}\d]+)+$/u.test(slug)) {
+      const title = slug.replace(/[-_]/g, ' ');
+      return (title.charAt(0).toUpperCase() + title.slice(1)).slice(0, 180);
+    }
+  }
+  return site;
 }
